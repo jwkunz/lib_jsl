@@ -5,11 +5,11 @@
 | | |
 |---|---|
 | **Problem** | Store, multiply and solve with large matrices that are mostly zeros, and find a few of their eigenvalues or singular values |
-| **Devised by** | Magnus Hestenes and Eduard Stiefel (1952), conjugate gradients; Cornelius Lanczos (1950), the Lanczos process; Walter Arnoldi (1951), the Arnoldi process; Danny Sorensen (1992) and G. W. Stewart (2001), restarted Arnoldi; Elizabeth Cuthill and James McKee (1969), bandwidth reduction; Christopher Paige and Michael Saunders (1975, 1982), MINRES and LSQR; Youcef Saad and Martin Schultz (1986), GMRES; Allison Baker, Elizabeth Jessup and Thomas Manteuffel (2005), LGMRES; Henk van der Vorst (1992), BiCGSTAB; John Gilbert and Tim Peierls (1988), sparse LU in time proportional to the arithmetic; William Tinney and John Walker (1967), minimum degree; Koos Meijerink and Henk van der Vorst (1977) and Yousef Saad (1994), incomplete LU; Awad Al-Mohy and Nicholas Higham (2011), the action of the matrix exponential |
+| **Devised by** | Magnus Hestenes and Eduard Stiefel (1952), conjugate gradients; Cornelius Lanczos (1950), the Lanczos process; Walter Arnoldi (1951), the Arnoldi process; Danny Sorensen (1992) and G. W. Stewart (2001), restarted Arnoldi; Elizabeth Cuthill and James McKee (1969), bandwidth reduction; Christopher Paige and Michael Saunders (1975, 1982), MINRES and LSQR; Youcef Saad and Martin Schultz (1986), GMRES; Allison Baker, Elizabeth Jessup and Thomas Manteuffel (2005), LGMRES; Henk van der Vorst (1992), BiCGSTAB; John Gilbert and Tim Peierls (1988), sparse LU in time proportional to the arithmetic; William Tinney and John Walker (1967), minimum degree; Alan George (1973), nested dissection; Timothy Davis, John Gilbert, Stefan Larimore and Esmond Ng (2004), COLAMD; Koos Meijerink and Henk van der Vorst (1977), Thomas Manteuffel (1980) and Yousef Saad (1994), incomplete LU and Cholesky; Awad Al-Mohy and Nicholas Higham (2011), the action of the matrix exponential |
 | **Accuracy** | Direct solves agree with SciPy to $10^{-14}$; iterative solves reach the requested residual and take the same number of iterations as SciPy within a few; eigenvalues and singular values agree to $10^{-13}$ |
 | **Cost** | Storage and a product with $A$: $O(\text{nnz})$. Iterative solvers: one or two products per iteration, plus $O(n)$ (CG, MINRES, BiCGSTAB) or $O(jn)$ at inner step $j$ (GMRES). Sparse LU: proportional to the arithmetic on the fill |
 | **Read first** | [Gaussian elimination and LU factorisation](lu.md), [Eigenvalue algorithms](eigen-iterations.md), [The singular value decomposition](svd.md) |
-| **API** | [`sparse`](../../api/lib_jsl_linalg/sparse/index.html): [`CsrMatrix`](../../api/lib_jsl_linalg/sparse/struct.CsrMatrix.html), [`spsolve`](../../api/lib_jsl_linalg/sparse/fn.spsolve.html), [`SparseLu`](../../api/lib_jsl_linalg/sparse/struct.SparseLu.html), [`cg`](../../api/lib_jsl_linalg/sparse/fn.cg.html), [`minres`](../../api/lib_jsl_linalg/sparse/fn.minres.html), [`gmres`](../../api/lib_jsl_linalg/sparse/fn.gmres.html), [`lgmres`](../../api/lib_jsl_linalg/sparse/fn.lgmres.html), [`LgmresSolver`](../../api/lib_jsl_linalg/sparse/struct.LgmresSolver.html), [`bicgstab`](../../api/lib_jsl_linalg/sparse/fn.bicgstab.html), [`lsqr`](../../api/lib_jsl_linalg/sparse/fn.lsqr.html), [`eigsh`](../../api/lib_jsl_linalg/sparse/fn.eigsh.html), [`svds`](../../api/lib_jsl_linalg/sparse/fn.svds.html), [`eigsh_shift_invert`](../../api/lib_jsl_linalg/sparse/fn.eigsh_shift_invert.html), [`eigs`](../../api/lib_jsl_linalg/sparse/fn.eigs.html), [`eigs_shift_invert`](../../api/lib_jsl_linalg/sparse/fn.eigs_shift_invert.html), [`reverse_cuthill_mckee`](../../api/lib_jsl_linalg/sparse/fn.reverse_cuthill_mckee.html), [`minimum_degree`](../../api/lib_jsl_linalg/sparse/fn.minimum_degree.html), [`Ilu`](../../api/lib_jsl_linalg/sparse/struct.Ilu.html), [`expm_multiply`](../../api/lib_jsl_linalg/sparse/fn.expm_multiply.html) |
+| **API** | [`sparse`](../../api/lib_jsl_linalg/sparse/index.html): [`CsrMatrix`](../../api/lib_jsl_linalg/sparse/struct.CsrMatrix.html), [`spsolve`](../../api/lib_jsl_linalg/sparse/fn.spsolve.html), [`SparseLu`](../../api/lib_jsl_linalg/sparse/struct.SparseLu.html), [`cg`](../../api/lib_jsl_linalg/sparse/fn.cg.html), [`minres`](../../api/lib_jsl_linalg/sparse/fn.minres.html), [`gmres`](../../api/lib_jsl_linalg/sparse/fn.gmres.html), [`lgmres`](../../api/lib_jsl_linalg/sparse/fn.lgmres.html), [`LgmresSolver`](../../api/lib_jsl_linalg/sparse/struct.LgmresSolver.html), [`bicgstab`](../../api/lib_jsl_linalg/sparse/fn.bicgstab.html), [`lsqr`](../../api/lib_jsl_linalg/sparse/fn.lsqr.html), [`eigsh`](../../api/lib_jsl_linalg/sparse/fn.eigsh.html), [`svds`](../../api/lib_jsl_linalg/sparse/fn.svds.html), [`eigsh_shift_invert`](../../api/lib_jsl_linalg/sparse/fn.eigsh_shift_invert.html), [`eigs`](../../api/lib_jsl_linalg/sparse/fn.eigs.html), [`eigs_shift_invert`](../../api/lib_jsl_linalg/sparse/fn.eigs_shift_invert.html), [`reverse_cuthill_mckee`](../../api/lib_jsl_linalg/sparse/fn.reverse_cuthill_mckee.html), [`minimum_degree`](../../api/lib_jsl_linalg/sparse/fn.minimum_degree.html), [`colamd`](../../api/lib_jsl_linalg/sparse/fn.colamd.html), [`nested_dissection`](../../api/lib_jsl_linalg/sparse/fn.nested_dissection.html), [`Ilu`](../../api/lib_jsl_linalg/sparse/struct.Ilu.html), [`IncompleteCholesky`](../../api/lib_jsl_linalg/sparse/struct.IncompleteCholesky.html), [`expm_multiply`](../../api/lib_jsl_linalg/sparse/fn.expm_multiply.html) |
 
 </div>
 
@@ -112,7 +112,16 @@ $A \approx LU$ keeps the factors sparse by discarding fill, and is applied by tw
   $p$ largest entries in each of the $L$ and $U$ parts of the row. Smaller $\tau$ and larger $p$ give a more accurate and more expensive factorisation; with
   $\tau = 0$ and $p = n$ it is the exact LU without pivoting.
 
-SciPy's `spilu` uses SuperLU's threshold ILU, which also pivots and orders the columns, so the two are compared by their effect (Table 7.22) rather than entry by entry.
+SciPy's `spilu` uses SuperLU's threshold ILU, which also pivots and orders the columns, so the two are compared by their effect (Table 7.25) rather than entry by entry.
+
+### Incomplete Cholesky preconditioning
+
+For a symmetric positive definite $A$ an incomplete factor $A \approx LL^{\mathsf T}$ needs half the storage of ILU and keeps the preconditioner symmetric positive definite, as conjugate gradients require. The factors are the same two kinds:
+
+- **IC(0)** keeps the pattern of the lower triangle of $A$. It is the Cholesky recurrences $\ell_{ij} = (a_{ij} - \sum_{k<j}\ell_{ik}\ell_{jk})/\ell_{jj}$, $\ell_{ii} = (a_{ii} - \sum_{k<i}\ell_{ik}^2)^{1/2}$, evaluated only at entries inside the pattern.
+- **ICT(τ, p)** allows fill, but drops each entry of row $i$ below $\tau\|\mathbf a_i\|_2$ and keeps only the $p$ largest. With $\tau = 0$ and $p = n$ it is the exact Cholesky factor.
+
+Unlike the complete factorisation, an incomplete one can break down on a positive definite matrix: the dropped terms leave a pivot $a_{ii} - \sum\ell_{ik}^2$ that is zero or negative, and the square root fails. **Manteuffel's shift** (1980) factorises $A + \alpha\operatorname{diag}(A)$ instead. As $\alpha$ grows the matrix becomes diagonally dominant, for which the incomplete factorisation always exists. The library tries $\alpha = 0$, then $10^{-3}$, doubling after each failure, and reports the value used.
 
 ### Other Krylov methods
 
@@ -211,6 +220,31 @@ least fill locally. `minimum_degree` does this on an explicit elimination graph 
 similar orderings faster, with quotient graphs, supervariables and approximate degrees. On a 2-D grid, the fill grows like $n^{3/2}$ for any banded
 order but close to $n\log n$ for minimum degree (Figure 7.16). **Nested dissection** achieves $O(n\log n)$ provably.
 
+**COLAMD** (Davis, Gilbert, Larimore and Ng, 2004) orders the columns of an unsymmetric, even rectangular, matrix for LU with partial pivoting. Whatever rows the pivoting chooses, the
+fill of $L$ and $U$ lies within the pattern of the Cholesky factor of $A^{\mathsf T}A$, so a good ordering of the columns is a minimum-degree ordering of the graph of $A^{\mathsf T}A$. That graph is
+never formed, since $A^{\mathsf T}A$ can be far denser than $A$. Instead each row of $A$ is an *element*, a clique of the columns it touches, as in the quotient-graph form of minimum degree.
+Eliminating a column merges the elements that contain it into one new element. The degree of any other column is bounded using only the sizes of its elements, so it is never computed exactly. Three devices keep this cheap and accurate:
+
+- **Absorption.** An element contained in a new element is deleted, which keeps the element lists short.
+- **Supercolumns.** Columns left with identical element lists are indistinguishable. They are merged into one weighted column and eliminated together.
+- **Dense rows and columns.** Rows with more than $\max(16, 10\sqrt n)$ entries are ignored, since each would join almost every column into a clique. Dense columns, and empty ones, are placed last.
+
+SciPy uses COLAMD as the default ordering of `splu`, so on unsymmetric matrices it is the one to compare with. On a symmetric matrix, a minimum-degree ordering of $A + A^{\mathsf T}$ does better, because it uses the symmetry that COLAMD must assume away.
+
+**Nested dissection** (George, 1973) is divide and conquer on the graph. A small set $S$ of vertices, a **separator**, splits the rest into two parts $A$ and $B$ with no edge between them. Numbering $A$, then $B$,
+then $S$ last confines the fill: no elimination in $A$ can touch $B$, and what remains is a dense block on $S$. Applying the same idea inside $A$ and $B$ gives the ordering. On an $m \times m$ grid the separator is one line of $m$ points,
+the parts have $m^2/2$ points each, and the fill satisfies $F(m) = 2F(m/\sqrt 2) + O(m^2)$, which solves to $O(m^2\log m) = O(n\log n)$ for $n = m^2$ unknowns. The arithmetic is $O(n^{3/2})$, against $O(n^2)$ for banded orders. In three dimensions the
+separators are planes, giving $O(n^{4/3})$ fill and $O(n^2)$ arithmetic.
+
+Finding a small balanced separator is itself hard, and the practical methods are multilevel, as in METIS (Karypis and Kumar, 1998). `nested_dissection` follows that scheme:
+
+1. **Coarsen.** Match each vertex with the neighbour across its heaviest edge, in random order, and merge the pairs into one vertex whose weight is the sum. Repeat until the graph has about 40 vertices.
+2. **Partition** the small graph. Grow a region from each of a dozen seed vertices, adding vertices breadth first until it holds half the weight, and keep the partition with the smallest cut.
+3. **Uncoarsen and refine.** Project the partition onto the finer graph, and improve it there with passes of *Fiduccia-Mattheyses*: move the boundary vertex that most reduces the number of cut edges (even to a worse state, to climb over bumps) while keeping the parts balanced, and return to the best state seen.
+4. **From edges to vertices.** The cut edges form a bipartite graph between the two boundaries. The smallest set of vertices that touches every cut edge is a minimum vertex cover of that graph, and König's theorem finds it from a maximum matching. It is the separator.
+
+Pieces with at most 200 vertices are ordered by minimum degree, and disconnected pieces are handled one component at a time.
+
 ## Algorithm
 
 **Conjugate gradients** `cg(A, b, x₀, M)`:
@@ -226,6 +260,21 @@ order but close to $n\log n$ for minimum degree (Figure 7.16). **Nested dissecti
 1. Find the rows that the column's non-zeros reach in the graph of the $L$ found so far, by depth-first search. These are exactly the rows that can be non-zero after the triangular solve, and the search returns them in a valid order.
 2. Solve with the columns of $L$ for those rows only.
 3. Entries in already-pivoted rows go to column $k$ of $U$. Of the others, the largest in magnitude becomes the pivot, and the rest, divided by it, form column $k$ of $L$.
+
+**COLAMD** `colamd(A)`: put every row of $A$ in the element list of each of its columns, and score each column by a bound on its degree in the graph of $A^{\mathsf T}A$: the sum, over the rows it meets, of the row length minus one. Then repeat:
+
+1. Take the column $p$ of least score. Its new element $L_p$ is the union of the elements containing $p$, which are removed. $p$ and the columns merged into it come next in the order.
+2. For every column $c \in L_p$ and every other element $e$ containing $c$, find $|L_e \setminus L_p|$. If it is zero, absorb $e$.
+3. Set the score of $c$ to the least of $\text{(columns left)} - 1$, the old score plus $|L_p| - 1$, and $\sum_e |L_e \setminus L_p| + |L_p| - 1$.
+4. Merge columns of $L_p$ with identical element lists into supercolumns.
+
+**Nested dissection** `nested_dissection(A)`, on the graph of $A + A^{\mathsf T}$:
+
+1. If the graph is disconnected, order each component separately. If it has at most 200 vertices, order it by minimum degree.
+2. Bisect it by the multilevel scheme and take the vertex separator $S$ from the cut edges.
+3. Order the two parts recursively, then $S$ by minimum degree on its own induced graph.
+
+**IC(0)** `IncompleteCholesky::ic0(A)`, for each row $i$ in turn: let $\mathbf w$ be the entries of row $i$ of $A$ left of the diagonal. For each non-zero $w_j$ in increasing $j$, set $\ell_{ij} = w_j/\ell_{jj}$, and subtract $\ell_{ij}\ell_{mj}$ from $w_m$ for each entry $\ell_{mj}$ of column $j$ of $L$ already computed, if $w_m$ is in the pattern. Then $\ell_{ii} = (a_{ii}(1 + \alpha) - \sum_j\ell_{ij}^2)^{1/2}$. ICT is the same with the pattern test replaced by dropping.
 
 **`eigsh(A, k)`**: Lanczos with full reorthogonalisation for $m = \max(2k + 1, 20)$ steps; the eigenvalues of $T_m$; if the $k$ wanted Ritz residuals $|\beta_m s_{m,i}|$ exceed
 $\text{tol}\cdot\max|\theta|$, double $m$ and repeat; then deflate as above.
@@ -283,6 +332,18 @@ The reordering swaps two adjacent eigenvalues of the triangular factor with one 
 ```
 
 ```rust,ignore
+{{#include ../../../crates/linalg/src/sparse/colamd.rs:colamd}}
+```
+
+```rust,ignore
+{{#include ../../../crates/linalg/src/sparse/dissection.rs:nested_dissection}}
+```
+
+```rust,ignore
+{{#include ../../../crates/linalg/src/sparse/ichol.rs:ic_factor}}
+```
+
+```rust,ignore
 {{#include ../../../crates/linalg/src/sparse/expm.rs:expm_multiply}}
 ```
 
@@ -290,14 +351,17 @@ The reordering swaps two adjacent eigenvalues of the triangular factor with one 
 - Every solver counts iterations as SciPy's callbacks do, and returns the residual history. GMRES records one entry per inner iteration.
 - The stopping rule of `cg`, `minres`, `gmres` and `bicgstab` is $\|\mathbf b - A\mathbf x\| \le \max(\text{rtol}\,\|\mathbf b\|, \text{atol})$. SciPy's `minres` uses a looser
   test relative to $\|A\|\|\mathbf x\| + \|\mathbf b\|$, so it stops earlier (Table 7.18).
-- `spsolve` orders the columns by minimum degree. `SparseLu::factor` also accepts the natural order or reverse Cuthill-McKee.
+- `spsolve` orders the columns by minimum degree. `SparseLu::factor` also accepts the natural order or reverse Cuthill-McKee, and `SparseLu::factor_with_order` takes any column order, such as the output of `colamd` or `nested_dissection`. `SparseLu::flops` counts the arithmetic of a factorisation, which is what an ordering is for.
+- `colamd` returns an order for the columns of any matrix, and treats rows and columns of $A$ as SuperLU's does. It does not post-order the elimination tree, which changes the order but not the fill.
+- `nested_dissection` is deterministic: its pseudo-random choices use fixed seeds.
+- `IncompleteCholesky` implements `LinearOperator` as $M = (LL^{\mathsf T})^{-1}$. `ic0_shifted` takes a fixed shift and reports a breakdown instead of retrying.
 - `Ilu` implements `LinearOperator` as $M = (LU)^{-1}$, so it is passed to any solver as the preconditioner. A zero pivot is replaced by $10^{-8}$ times the row norm.
 - `expm_multiply` takes one time point and one vector; SciPy's version also accepts several columns and a grid of times.
 - `eigsh`, `svds` and `eigs` use a deterministic start vector, so results are reproducible. `eigs` also accepts one, `v0`, as SciPy does.
 - `eigs` returns the eigenvalues in order of preference, a real eigenvalue with an exactly zero imaginary part. Each eigenvector is scaled so that its largest component is real and
   positive, which makes the vectors of a conjugate pair exact conjugates.
 - A residual estimate of a converged pair settles at a few times $\varepsilon|\theta|$, and can stay just above $\varepsilon|\theta|$. So the default tolerance is $8\varepsilon$ rather than ARPACK's $\varepsilon$.
-- `eigs`'s default subspace is $\max(2k + 1, 30)$ vectors, against SciPy's $\max(2k + 1, 20)$. Keeping half of a 20-vector subspace, the library needed 17,654 products on one case of Table 7.24, where SciPy needs 3,449.
+- `eigs`'s default subspace is $\max(2k + 1, 30)$ vectors, against SciPy's $\max(2k + 1, 20)$. Keeping half of a 20-vector subspace, the library needed 17,654 products on one case of Table 7.27, where SciPy needs 3,449.
   With 30 vectors it needs 750. Keeping fewer vectors at each restart, as ARPACK does, made that case faster but missed one of the six wanted values.
 
 ## In practice
@@ -359,16 +423,55 @@ SuperLU's default, COLAMD, which orders for unsymmetric pivoting:
 
 <p class="caption" id="fig-7-16"><strong>Figure 7.16.</strong> Fill of the LU factors of the Laplacian on grids from 10 × 10 to 80 × 80. The banded orders grow like $n^{3/2}$ (the natural order exactly as $2n^{3/2}$); minimum degree grows roughly like $n\log n$.</p>
 
+COLAMD and nested dissection, added in 2.22, against SuperLU on matrices whose patterns the library reproduces exactly (the random matrices come from a 64-bit linear congruential generator, `book/generator/data/make_dir222_refs.py`):
+
+<p class="caption" id="tab-7-22"><strong>Table 7.22.</strong> Fill (nnz(L) + nnz(U)) under COLAMD, minimum degree and nested dissection.</p>
+
+{{#include ../generated/linear_algebra/dir222_fill.md}}
+
+The natural-order fill is identical to SuperLU's, which shows that the factorisations agree. COLAMD is within about 1 % of SuperLU's on the grids, 11 % lower on the sparser random matrix and 3 % lower on the denser one. On the symmetric grids it is 50–100 % above minimum degree, as expected, since it cannot use the symmetry, and on the random matrices 18–31 % above.
+Those graphs have no small separators, and nested dissection does no better than COLAMD on the sparser one and worse on the denser. It needs a graph that can be cut. On the 3-D grid the separators are planes, and at this size minimum degree is still ahead.
+
+The value of nested dissection appears with size:
+
+<p class="caption" id="tab-7-23"><strong>Table 7.23.</strong> Fill, arithmetic and ordering time on grids of growing size.</p>
+
+{{#include ../generated/linear_algebra/dir222_scaling.md}}
+
+![Fill per unknown against the number of unknowns for minimum degree and nested dissection](../generated/linear_algebra/dir222_fill_growth.svg)
+
+<p class="caption" id="fig-7-17"><strong>Figure 7.17.</strong> Fill per unknown against the number of unknowns for minimum degree and nested dissection.</p>
+
+Minimum degree's fill per unknown climbs faster. Nested dissection has the lesser arithmetic from 200 × 200 (13 % lower, then 19 % at 300 × 300 and 28 % at 400 × 400) and the lesser fill at 400 × 400 (3.5 % lower). Its ordering is also faster: at 400 × 400 it takes 2 s against 74 s for the explicit-graph minimum degree. SuperLU's MMD gives lower fill than both at every size here: 6 % below the library's minimum degree at 50 × 50, 16 % at 100 × 100 and 26 % at 400 × 400. So at these sizes a better minimum-degree implementation matters more than the asymptotic class. We think the reason is MMD's multiple elimination and tie-breaking, which the library's lowest-index rule lacks, but have not tested that.
+
+![Position of each point of a 33 × 33 grid in the nested dissection elimination order](../generated/linear_algebra/dir222_dissection.svg)
+
+<p class="caption" id="fig-7-18"><strong>Figure 7.18.</strong> Position of each point of a 33 × 33 grid in the nested dissection elimination order.</p>
+
+The picture shows the recursion: the parts are eliminated first, the separators last, with the longest at the end. Each level's separators are straight lines on the grid, and the multilevel partitioner finds them.
+
+Incomplete Cholesky as a preconditioner for CG, with rtol $= 10^{-10}$:
+
+<p class="caption" id="tab-7-24"><strong>Table 7.24.</strong> CG with IC(0) and ICT preconditioning: iterations (and stored entries of the factor).</p>
+
+{{#include ../generated/linear_algebra/dir222_ichol.md}}
+
+The unpreconditioned and Jacobi counts equal SciPy's. Jacobi changes nothing, since the diagonals are constant. IC(0), which stores just the lower triangle of $A$, cuts the iterations by a factor of 3 on the Laplacians and by 12 on the anisotropic problem. ICT(10⁻², 15) roughly halves the count again on the Laplacians, at 5–7 entries per row, and ICT(10⁻³, 30) reaches 16 to 22 iterations at 11–15 entries per row. More fill is not always better, though: on the anisotropic problem the cheap ICT needs 44 iterations against IC(0)'s 39, because it drops entries along the strong direction that IC(0) keeps. For scale, the complete Cholesky factor of the 100 × 100 Laplacian has about 19 entries per row (half the 371,346 entries of SuperLU's LU, plus the diagonal), and solves in one iteration.
+
+The check against the textbook recurrences is exact to rounding:
+
+{{#include ../generated/linear_algebra/dir222_ic0_check.md}}
+
 Incomplete LU preconditioning on two nonsymmetric problems with 1600 unknowns, against SciPy's `spilu`. Jacobi does nothing here, because the diagonal is constant:
 
-<p class="caption" id="tab-7-22"><strong>Table 7.22.</strong> GMRES(30) with incomplete-LU preconditioners, rtol = 10⁻⁸.</p>
+<p class="caption" id="tab-7-25"><strong>Table 7.25.</strong> GMRES(30) with incomplete-LU preconditioners, rtol = 10⁻⁸.</p>
 
 {{#include ../generated/linear_algebra/sparse_ilu.md}}
 
 ILU(0), with no more storage than $A$, cuts the iterations by a factor of 8 to 16. ILUT with $\tau = 10^{-4}$ needs 4–5 iterations. SuperLU's
 threshold ILU, which also pivots and reorders, reaches 3–9 iterations with a similar amount of fill. Finally, `expm_multiply` and shift-invert `eigsh`:
 
-<p class="caption" id="tab-7-23"><strong>Table 7.23.</strong> The action of the matrix exponential and interior eigenvalues against SciPy.</p>
+<p class="caption" id="tab-7-26"><strong>Table 7.26.</strong> The action of the matrix exponential and interior eigenvalues against SciPy.</p>
 
 {{#include ../generated/linear_algebra/sparse_expm_eigsh.md}}
 
@@ -377,7 +480,7 @@ At $t = 40$ the norm $\|tB\|_1 = 160$ is beyond the simple bound, so the paramet
 `eigs` on three nonsymmetric matrices, with the error measured against the exact spectrum. That spectrum comes from dense `numpy.linalg.eigvals` for the first two matrices, and in closed form,
 $\lambda = 4 - 2\sqrt{1 - \gamma^2}\,(\cos\tfrac{i\pi}{31} + \cos\tfrac{j\pi}{31})$, for the convection-diffusion operator. Both programs start from the vector of ones, with $k = 6$ and each program's default tolerance:
 
-<p class="caption" id="tab-7-24"><strong>Table 7.24.</strong> `eigs` against SciPy's ARPACK.</p>
+<p class="caption" id="tab-7-27"><strong>Table 7.27.</strong> `eigs` against SciPy's ARPACK.</p>
 
 {{#include ../generated/linear_algebra/sparse_eigs.md}}
 
@@ -388,20 +491,21 @@ ARPACK's results are more accurate on this operator, and we have not established
 
 ![The spectrum of a pseudo-random sparse matrix in the complex plane, with the eigenvalues found by eigs for several choices of which](../generated/linear_algebra/sparse_eigs_spectrum.svg)
 
-<p class="caption" id="fig-7-17"><strong>Figure 7.17.</strong> The eigenvalues `eigs` returns for each choice of `which`, on the pseudo-random matrix of Table 7.24. Extreme eigenvalues (largest or smallest real part, largest imaginary part) converge in a few hundred products. The six nearest $\sigma = 0.3$, in the interior of the spectrum, need shift-invert: 52 solves with the LU factors of $A - 0.3I$.</p>
+<p class="caption" id="fig-7-19"><strong>Figure 7.19.</strong> The eigenvalues `eigs` returns for each choice of `which`, on the pseudo-random matrix of Table 7.24. Extreme eigenvalues (largest or smallest real part, largest imaginary part) converge in a few hundred products. The six nearest $\sigma = 0.3$, in the interior of the spectrum, need shift-invert: 52 solves with the LU factors of $A - 0.3I$.</p>
 
 **Strengths**
 
 - One `LinearOperator` interface for every solver, so matrix-free operators and preconditioners plug in directly.
 - Iteration counts and solutions that match SciPy, and a strict, documented stopping rule.
-- A sparse LU with partial pivoting whose fill equals SuperLU's under the same ordering.
+- A sparse LU with partial pivoting whose fill equals SuperLU's under the same ordering, and the orderings to feed it: COLAMD, minimum degree and nested dissection.
+- Incomplete Cholesky, with automatic shifting, for conjugate gradients.
 - `eigsh` and `svds` that find repeated eigenvalues and singular values, by deflation.
-- `eigs` for nonsymmetric matrices, with real arithmetic throughout and fewer products than ARPACK on every test of Table 7.24.
+- `eigs` for nonsymmetric matrices, with real arithmetic throughout and fewer products than ARPACK on every test of Table 7.27.
 
 **Weaknesses**
 
-- The minimum-degree ordering works on an explicit elimination graph, which is slower than AMD's quotient graph for large problems. There is no nested dissection, and no supernodes or BLAS-3 kernels.
-- No incomplete Cholesky, algebraic multigrid or other advanced preconditioners.
+- The minimum-degree ordering works on an explicit elimination graph, which is slower than AMD's quotient graph for large problems. The library's nested dissection and minimum degree both give more fill than SuperLU's MMD on the grids tested, and there are no supernodes or BLAS-3 kernels.
+- No algebraic multigrid or other advanced preconditioners, and the incomplete Cholesky factors have no ordering of their own: reorder $A$ first (reverse Cuthill-McKee, for example) if the iteration count matters.
 - `eigsh`'s full reorthogonalisation costs $O(nk^2)$, where ARPACK's implicit restarts keep the subspace small.
 - No complex sparse matrices, and `eigs_shift_invert` accepts only a real shift.
 - `eigs` finds one copy of a repeated eigenvalue per Krylov subspace, like ARPACK; it has no deflation like `eigsh`'s.
@@ -417,6 +521,9 @@ ARPACK's results are more accurate on this operator, and we have not established
 6. Why can a Krylov subspace of a symmetric matrix contain only one vector from each eigenspace?
 7. Show that if $AV_m = V_mH_m + \mathbf f\mathbf e_m^{\mathsf T}$ and $H_m\mathbf y = \theta\mathbf y$, then $\|A V_m\mathbf y - \theta V_m\mathbf y\| = \|\mathbf f\|\,|y_m|$.
 8. Let $Z_p$ be the first $p$ columns of a unitary $Z$, and suppose their span is closed under complex conjugation. Show that $[\operatorname{Re}Z_p,\ \operatorname{Im}Z_p]$ has rank $p$ and spans a real subspace invariant under the real matrix $H$ whenever $\operatorname{span}Z_p$ is.
+9. Show that the fill of nested dissection on an $m \times m$ grid is $O(m^2\log m)$.
+10. Why can IC(0) of a symmetric positive definite matrix fail, when the exact Cholesky factorisation cannot? Why does adding $\alpha\operatorname{diag}(A)$ with $\alpha$ large enough always succeed?
+11. For an $m \times n$ matrix $A$ with $m > n$, bound the fill of $R$ in $A = QR$ by that of the Cholesky factor of $A^{\mathsf T}A$, and explain why COLAMD works for QR as well as LU.
 
 <details>
 <summary>Hints and answers</summary>
@@ -430,6 +537,10 @@ ARPACK's results are more accurate on this operator, and we have not established
 7. $AV_m\mathbf y - \theta V_m\mathbf y = V_m(H_m\mathbf y - \theta\mathbf y) + \mathbf f\,(\mathbf e_m^{\mathsf T}\mathbf y) = y_m\mathbf f$.
 8. If $\mathbf z \in \mathcal S = \operatorname{span}Z_p$, then $\bar{\mathbf z} \in \mathcal S$, so $\operatorname{Re}\mathbf z = (\mathbf z + \bar{\mathbf z})/2$ and $\operatorname{Im}\mathbf z$ lie in $\mathcal S$. Hence the real vectors $\operatorname{Re}\mathbf z$, $\operatorname{Im}\mathbf z$ span the real subspace $\mathcal S \cap \mathbb R^m$, whose complex span is $\mathcal S$, so its real dimension is $p$. Invariance: $H$ is real, so $H\operatorname{Re}\mathbf z = \operatorname{Re}(H\mathbf z) \in \mathcal S \cap \mathbb R^m$.
 
+9. At depth $k$ there are $2^k$ pieces, each cut by a separator of about $m/2^{k/2}$ vertices. Its dense block holds about $(m/2^{k/2})^2$ entries, so a level holds $O(m^2)$ entries in all, and there are $\log_2 m^2$ levels. The coupling of each piece to the separators above it adds entries of the same order.
+10. In the exact factorisation every pivot is a diagonal entry of a Schur complement, which is positive definite. IC(0) discards updates outside the pattern, so what remains is no longer a Schur complement, and a pivot can reach zero. If $A + \alpha\operatorname{diag}(A)$ is strictly diagonally dominant with positive diagonal, as it is for $\alpha$ large, then every pivot of the incomplete factorisation stays positive (Manteuffel, 1980).
+11. $R^{\mathsf T}R = A^{\mathsf T}A$, so $R$ is the Cholesky factor of $A^{\mathsf T}A$ and its pattern is the one COLAMD minimises. George and Ng showed that for any row pivoting the patterns of $L$ and $U$ lie inside those of $R^{\mathsf T}$ and $R$.
+
 </details>
 
 ## Further reading
@@ -441,6 +552,12 @@ ARPACK's results are more accurate on this operator, and we have not established
 - A. H. Baker, E. R. Jessup and T. Manteuffel, "A technique for accelerating the convergence of restarted GMRES", *SIAM Journal on Matrix Analysis and Applications* 26 (2005) 962–984.
 - Y. Saad and M. H. Schultz, "GMRES: a generalized minimal residual algorithm for solving nonsymmetric linear systems", *SIAM Journal on Scientific and Statistical Computing* 7 (1986) 856–869.
 - H. A. van der Vorst, "Bi-CGSTAB: a fast and smoothly converging variant of Bi-CG for the solution of nonsymmetric linear systems", *SIAM Journal on Scientific and Statistical Computing* 13 (1992) 631–644.
+- A. George, "Nested dissection of a regular finite element mesh", *SIAM Journal on Numerical Analysis* 10 (1973) 345–363.
+- T. A. Davis, J. R. Gilbert, S. I. Larimore and E. G. Ng, "A column approximate minimum degree ordering algorithm", *ACM Transactions on Mathematical Software* 30 (2004) 353–376.
+- G. Karypis and V. Kumar, "A fast and high quality multilevel scheme for partitioning irregular graphs", *SIAM Journal on Scientific Computing* 20 (1998) 359–392.
+- C. M. Fiduccia and R. M. Mattheyses, "A linear-time heuristic for improving network partitions", *Proceedings of the 19th Design Automation Conference* (1982) 175–181.
+- J. A. Meijerink and H. A. van der Vorst, "An iterative solution method for linear systems of which the coefficient matrix is a symmetric M-matrix", *Mathematics of Computation* 31 (1977) 148–162.
+- T. A. Manteuffel, "An incomplete factorization technique for positive definite linear systems", *Mathematics of Computation* 34 (1980) 473–497.
 - E. Cuthill and J. McKee, "Reducing the bandwidth of sparse symmetric matrices", *Proceedings of the 24th ACM National Conference* (1969) 157–172.
 - J. R. Gilbert and T. Peierls, "Sparse partial pivoting in time proportional to arithmetic operations", *SIAM Journal on Scientific and Statistical Computing* 9 (1988) 862–874.
 - M. Embree, "The tortoise and the hare restart GMRES", *SIAM Review* 45 (2003) 259–266.

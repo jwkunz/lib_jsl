@@ -12,6 +12,22 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.22.0] - unreleased
+
+### Added
+
+- `linalg::sparse`: sparse direct solver orderings and preconditioners.
+  - `colamd`, the column approximate minimum degree ordering (the default of SciPy's `splu`), for
+    unsymmetric and rectangular matrices; its fill is within about 1 % of SuperLU's on grids.
+  - `nested_dissection`, a multilevel graph-bisection ordering with a vertex separator from a minimum
+    vertex cover of the cut; on grids it needs 13–28 % fewer operations than minimum degree from
+    200 × 200 up, and it orders 400 × 400 in 2 s against 74 s.
+  - `SparseLu::factor_with_order` (any column order, validated), and `SparseLu::flops`.
+  - `IncompleteCholesky` with `ic0`, `ic0_shifted` and `ict`: incomplete Cholesky preconditioners for
+    conjugate gradients, with Manteuffel's shift on breakdown. Implements `LinearOperator`.
+- Book: "Sparse matrices and iterative solvers" gains COLAMD, nested dissection and incomplete
+  Cholesky, with SuperLU comparisons, scaling tables and a figure of the dissection order.
+
 ## [2.21.1] - 2026-11-22
 
 ### Changed

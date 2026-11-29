@@ -65,6 +65,7 @@ mod geo217;
 mod glob218;
 mod spl219;
 mod wave220;
+mod dir222;
 mod optim2;
 mod signal2;
 mod quadode;
@@ -96,7 +97,7 @@ fn main() {
     // `GEN_ONLY=name` (a comma-separated list) regenerates only the named chapters.
     let only = std::env::var("GEN_ONLY").ok();
     let wanted = |name: &str| only.as_deref().is_none_or(|list| list.split(',').any(|n| n == name));
-    let chapters: [(&str, fn()); 63] = [
+    let chapters: [(&str, fn()); 64] = [
         ("derivatives", derivatives::generate),
         ("interpolation", interpolation::generate),
         ("b_splines", b_splines::generate),
@@ -136,6 +137,7 @@ fn main() {
         ("glob218", glob218::generate),
         ("spl219", spl219::generate),
         ("wave220", wave220::generate),
+        ("dir222", dir222::generate),
         ("fft", fft::generate),
         ("random", random::generate),
         ("statistics", statistics::generate),

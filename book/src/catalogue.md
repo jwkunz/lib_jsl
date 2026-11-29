@@ -303,7 +303,10 @@ Crate `lib_jsl_linalg`: [API reference](../api/lib_jsl_linalg/index.html) · [bo
 - [Krylov solvers: CG, MINRES, GMRES, BiCGSTAB and LSQR with preconditioning](linear_algebra/sparse.md#krylov-subspaces-and-conjugate-gradients)
 - [LSMR for damped sparse least squares](optimization/constrained.md#large-problems-trust-krylov-and-lsmr)
 - [Minimum-degree fill-reducing ordering](linear_algebra/sparse.md#ordering-and-fill-in)
+- [COLAMD column ordering for unsymmetric and rectangular matrices](linear_algebra/sparse.md#ordering-and-fill-in)
+- [Nested dissection ordering by multilevel graph bisection](linear_algebra/sparse.md#ordering-and-fill-in)
 - [Incomplete LU preconditioners: ILU(0) and ILUT](linear_algebra/sparse.md#incomplete-lu-preconditioning)
+- [Incomplete Cholesky preconditioners: IC(0) and ICT, with Manteuffel shifts](linear_algebra/sparse.md#incomplete-cholesky-preconditioning)
 - [The action of the matrix exponential (`expm_multiply`)](linear_algebra/sparse.md#the-action-of-the-matrix-exponential)
 - [Interior eigenvalues by shift-invert Lanczos](linear_algebra/sparse.md#the-lanczos-process-for-eigenvalues)
 - [A few eigenvalues and singular values of large matrices (Lanczos with deflation: `eigsh`, `svds`)](linear_algebra/sparse.md#the-lanczos-process-for-eigenvalues)
@@ -1046,7 +1049,7 @@ Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · b
 
 ## What the library does not cover
 
-- Nested-dissection orderings, incomplete Cholesky and multigrid preconditioners, and complex sparse matrices
+- Multigrid preconditioners and complex sparse matrices
 - Calling external BLAS or LAPACK, and distributed computing; parallelism is limited to the optional multithreaded matrix multiply (the `threading` feature)
 - Hand-written SIMD intrinsics, except in the FFT engines
 - Single precision and generic floating-point types: numerical routines compute in `f64` and `Complex<f64>` (`f32` appears only in data containers and file formats)

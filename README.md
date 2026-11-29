@@ -14,15 +14,15 @@ work as well as use them.
   implemented), written for advanced undergraduates.
 - **API reference:** <https://jwkunz.github.io/lib_jsl/api/>
 - **Catalogue:** the book's [catalogue of algorithms](https://jwkunz.github.io/lib_jsl/book/catalogue.html) lists everything the library
-  implements (655 items), grouped by subject, and what it deliberately does not cover.
+  implements (658 items), grouped by subject, and what it deliberately does not cover.
 
 ## Status
 
 | | |
 |---|---|
-| Version | 2.21.1 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
-| Algorithms | 655 algorithms and components across 23 library crates |
-| Tests | 1,510 unit tests, doctests and example builds; `cargo clippy` clean |
+| Version | 2.22.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Algorithms | 658 algorithms and components across 23 library crates |
+| Tests | 1,515 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -180,11 +180,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.21 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.22 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
-- **Next releases:** sparse direct solvers (COLAMD, nested dissection, incomplete Cholesky;
-  [#32](https://github.com/jwkunz/lib_jsl/issues/32)), the remaining file formats (IDL `.sav`, MATLAB v4;
+- **Next releases:** the remaining file formats (IDL `.sav`, MATLAB v4;
   [#33](https://github.com/jwkunz/lib_jsl/issues/33)) and NumPy `.npz` archives
   ([#34](https://github.com/jwkunz/lib_jsl/issues/34)).
 - **Deferred:** HDF5-based formats ([#35](https://github.com/jwkunz/lib_jsl/issues/35)), complex sparse matrices

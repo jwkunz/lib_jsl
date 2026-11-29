@@ -93,23 +93,23 @@ So $A = \operatorname{reverse}\big(\operatorname{irfft}(u \cdot \operatorname{rf
 
 The references are from SciPy 1.17.1, written by `book/generator/data/make_qz213_refs.py`:
 
-<p class="caption" id="tab-7-25"><strong>Table 7.25.</strong> The real QZ algorithm, `ordqz` and sorted Schur forms against SciPy: backward error, eigenvalues (matched, relative), the number selected for each sort, and the largest difference between the projectors onto the leading subspaces.</p>
+<p class="caption" id="tab-7-28"><strong>Table 7.28.</strong> The real QZ algorithm, `ordqz` and sorted Schur forms against SciPy: backward error, eigenvalues (matched, relative), the number selected for each sort, and the largest difference between the projectors onto the leading subspaces.</p>
 
 {{#include ../generated/linear_algebra/qz213_qz.md}}
 
 The leading invariant and deflating subspaces agree with LAPACK's to $10^{-14}$ for every sort. One case differs. When $B$ is singular, LAPACK leaves the infinite eigenvalues with $\beta$ of rounding size ($4 \times 10^{-32}$) rather than zero, so the sign of that rounding error decides whether they count as left-half-plane or outside the unit circle. The library deflates them with $\beta = 0$ exactly, and only the unaffected sorts are compared for that pencil.
 
-<p class="caption" id="tab-7-26"><strong>Table 7.26.</strong> `hfft`, `ihfft` and the fast Hankel transform against `scipy.fft`.</p>
+<p class="caption" id="tab-7-29"><strong>Table 7.29.</strong> `hfft`, `ihfft` and the fast Hankel transform against `scipy.fft`.</p>
 
 {{#include ../generated/linear_algebra/qz213_transforms.md}}
 
 ![Generalised eigenvalues of a random 30 by 30 pencil, those inside the unit circle highlighted](../generated/linear_algebra/ordqz_eigenvalues.svg)
 
-<p class="caption" id="fig-7-18"><strong>Figure 7.18.</strong> The generalised eigenvalues of a random 30 × 30 pencil after `ordqz` with `'iuc'`. The 13 inside the unit circle occupy the leading block, so the first 13 columns of $Z$ span their right deflating subspace (eigenvalues beyond the axes are not shown).</p>
+<p class="caption" id="fig-7-20"><strong>Figure 7.20.</strong> The generalised eigenvalues of a random 30 × 30 pencil after `ordqz` with `'iuc'`. The 13 inside the unit circle occupy the leading block, so the first 13 columns of $Z$ span their right deflating subspace (eigenvalues beyond the axes are not shown).</p>
 
 ![The fast Hankel transform of r exp(-r²/2) against the exact k exp(-k²/2)](../generated/linear_algebra/fht_gaussian.svg)
 
-<p class="caption" id="fig-7-19"><strong>Figure 7.19.</strong> FFTLog with 128 samples at spacing 0.05 in $\ln r$. The transform matches the exact $ke^{-k^2/2}$ over most of the range. Near the ends it deviates, because FFTLog treats the samples as periodic in $\ln r$.</p>
+<p class="caption" id="fig-7-21"><strong>Figure 7.21.</strong> FFTLog with 128 samples at spacing 0.05 in $\ln r$. The transform matches the exact $ke^{-k^2/2}$ over most of the range. Near the ends it deviates, because FFTLog treats the samples as periodic in $\ln r$.</p>
 
 **Strengths**
 

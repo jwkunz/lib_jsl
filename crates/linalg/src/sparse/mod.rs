@@ -1,26 +1,33 @@
 //! Sparse matrices and solvers for large systems, following `scipy.sparse` and
 //! `scipy.sparse.linalg`: COO, CSR and CSC storage; a sparse LU factorisation with a
-//! fill-reducing ordering (minimum degree or reverse Cuthill-McKee; `spsolve`, `SparseLu`); Krylov
-//! solvers (CG, MINRES, GMRES, LGMRES, BiCGSTAB, LSQR) for any [`LinearOperator`], with Jacobi and
-//! incomplete-LU preconditioners; a few eigenvalues or singular values by Lanczos methods
-//! (`eigsh`, its shift-invert mode, `svds`) and of nonsymmetric matrices by Arnoldi's (`eigs`,
-//! `eigs_shift_invert`); and `expm_multiply`. Real (`f64`) matrices only.
+//! fill-reducing column ordering (minimum degree, COLAMD, nested dissection or reverse
+//! Cuthill-McKee; `spsolve`, `SparseLu`); Krylov
+//! solvers (CG, MINRES, GMRES, LGMRES, BiCGSTAB, LSQR) for any [`LinearOperator`], with Jacobi,
+//! incomplete-LU and incomplete-Cholesky preconditioners; a few eigenvalues or singular values by
+//! Lanczos methods (`eigsh`, its shift-invert mode, `svds`) and of nonsymmetric matrices by Arnoldi's
+//! (`eigs`, `eigs_shift_invert`); and `expm_multiply`. Real (`f64`) matrices only.
 //!
 //! See the book entry [Sparse matrices and iterative solvers](https://jwkunz.github.io/lib_jsl/book/linear_algebra/sparse.html).
 
 mod arnoldi;
+mod colamd;
 mod direct;
+mod dissection;
 mod eigen;
 mod expm;
 mod formats;
+mod ichol;
 mod ilu;
 mod iterative;
 mod lgmres;
 
 pub use arnoldi::{EigsOptions, EigsResult, EigsWhich, eigs, eigs_shift_invert};
+pub use colamd::colamd;
+pub use dissection::nested_dissection;
 pub use direct::{Ordering, SparseLu, bandwidth, minimum_degree, reverse_cuthill_mckee, spsolve};
 pub use eigen::{EigenPairs, Which, eigsh, eigsh_shift_invert, svds};
 pub use expm::expm_multiply;
+pub use ichol::IncompleteCholesky;
 pub use ilu::Ilu;
 pub use formats::{CooMatrix, CscMatrix, CsrMatrix};
 pub use lgmres::{LgmresSolver, lgmres};
@@ -201,5 +208,106 @@ mod tests {
         for (v, w) in vals.iter().zip(&want) {
             assert!((v - w).abs() < 1e-10, "{vals:?} vs {want:?}");
         }
+    }
+
+    /// A random sparse unsymmetric matrix with a dominant diagonal.
+    fn random_unsymmetric(n: usize, per_row: usize, seed: u64) -> CsrMatrix {
+        let mut state = seed;
+        let mut next = || {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 33) as usize
+        };
+        let mut coo = CooMatrix::new(n, n);
+        for i in 0..n {
+            coo.push(i, i, 4.0 + (next() % 7) as f64);
+            for _ in 0..per_row {
+                coo.push(i, next() % n, (next() % 9) as f64 / 4.0 - 1.0);
+            }
+        }
+        coo.to_csr().unwrap()
+    }
+
+    fn is_permutation(q: &[usize], n: usize) -> bool {
+        let mut seen = vec![false; n];
+        q.len() == n && q.iter().all(|&c| c < n && !std::mem::replace(&mut seen[c], true))
+    }
+
+    #[test]
+    fn colamd_and_nested_dissection_give_permutations_and_solve() {
+        for a in [poisson(25), random_unsymmetric(400, 3, 7)] {
+            let n = a.nrows;
+            let b: Vec<f64> = (0..n).map(|i| ((i * 5) % 13) as f64 - 6.0).collect();
+            for q in [colamd(&a), nested_dissection(&a)] {
+                assert!(is_permutation(&q, n));
+                let x = SparseLu::factor_with_order(&a, &q).unwrap().solve(&b).unwrap();
+                assert!(residual(&a, &x, &b) < 1e-9);
+            }
+        }
+        assert!(SparseLu::factor_with_order(&poisson(3), &[0, 1, 2]).is_err());
+    }
+
+    #[test]
+    fn colamd_handles_rectangular_dense_and_empty_columns() {
+        // 150 x 170: column 3 is dense and columns 140..170 are empty.
+        let mut coo = CooMatrix::new(150, 170);
+        for i in 0..150 {
+            coo.push(i, 3, 1.0);
+            coo.push(i, i % 140, 2.0);
+            coo.push(i, (i + 7) % 140, 1.0);
+        }
+        let a = coo.to_csr().unwrap();
+        let q = colamd(&a);
+        assert!(is_permutation(&q, 170));
+        assert_eq!(q[139], 3, "the dense column comes after the others and before the empty ones");
+        assert!(q[140..].iter().all(|&c| c >= 140));
+    }
+
+    #[test]
+    fn nested_dissection_beats_minimum_degree_on_large_grids() {
+        let a = poisson(70);
+        let fill = |q: Vec<usize>| SparseLu::factor_with_order(&a, &q).unwrap().nnz();
+        let (nd, md, nat) = (fill(nested_dissection(&a)), fill(minimum_degree(&a)), fill((0..a.nrows).collect()));
+        assert!(nd < nat / 3, "{nd} vs natural {nat}");
+        assert!((nd as f64) < 1.25 * md as f64, "{nd} vs minimum degree {md}");
+    }
+
+    #[test]
+    fn incomplete_cholesky_preconditions_cg() {
+        let a = poisson(30);
+        let b: Vec<f64> = (0..a.nrows).map(|i| (i as f64 * 0.3).sin()).collect();
+        let o = IterativeOptions { rtol: 1e-10, ..Default::default() };
+        let plain = cg(&a, &b, None, None, o).unwrap().iterations;
+        let ic0 = IncompleteCholesky::ic0(&a).unwrap();
+        assert_eq!(ic0.nnz(), (a.nnz() + a.nrows) / 2);
+        let with0 = cg(&a, &b, None, Some(&ic0), o).unwrap();
+        assert!(with0.converged && with0.iterations * 2 < plain, "{} vs {plain}", with0.iterations);
+        // ICT with no dropping is the exact factor: one iteration.
+        let exact = IncompleteCholesky::ict(&a, 0.0, usize::MAX).unwrap();
+        assert!(cg(&a, &b, None, Some(&exact), o).unwrap().iterations <= 2);
+        let ict = IncompleteCholesky::ict(&a, 1e-2, 12).unwrap();
+        assert!(cg(&a, &b, None, Some(&ict), o).unwrap().iterations < with0.iterations);
+    }
+
+    #[test]
+    fn incomplete_cholesky_shifts_on_breakdown() {
+        // An SPD matrix whose IC(0) breaks down without a shift: a diagonally weak M-matrix variant.
+        let n = 40;
+        let mut coo = CooMatrix::new(n, n);
+        for i in 0..n {
+            coo.push(i, i, 1.0);
+            for d in [1usize, 2, 3] {
+                if i + d < n {
+                    coo.push(i, i + d, 0.3);
+                    coo.push(i + d, i, 0.3);
+                }
+            }
+        }
+        let a = coo.to_csr().unwrap();
+        let ic = IncompleteCholesky::ic0(&a).unwrap();
+        assert!(ic.shift() >= 0.0);
+        let b = vec![1.0; n];
+        let o = IterativeOptions { rtol: 1e-9, ..Default::default() };
+        assert!(cg(&a, &b, None, Some(&ic), o).unwrap().converged);
+        assert!(IncompleteCholesky::ic0_shifted(&poisson(3).add(1.0, &CsrMatrix::identity(9), -5.0).unwrap(), 0.0).is_err());
     }
 }

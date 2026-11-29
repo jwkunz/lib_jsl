@@ -72,6 +72,12 @@ pub fn minimum_degree(a: &CsrMatrix) -> Vec<usize> {
             }
         }
     }
+    minimum_degree_graph(adj)
+}
+
+/// Minimum degree on an explicit undirected graph given by adjacency sets.
+pub(super) fn minimum_degree_graph(mut adj: Vec<HashSet<usize>>) -> Vec<usize> {
+    let n = adj.len();
     let mut heap: BinaryHeap<Reverse<(usize, usize)>> = (0..n).map(|v| Reverse((adj[v].len(), v))).collect();
     let mut eliminated = vec![false; n];
     let mut order = Vec::with_capacity(n);
@@ -155,12 +161,29 @@ impl SparseLu {
         if a.ncols != n {
             return Err(LinalgError::NotSquare { rows: a.nrows, cols: a.ncols });
         }
-        let csc: CscMatrix = a.to_csc();
         let q = match ordering {
             Ordering::Natural => (0..n).collect(),
             Ordering::ReverseCuthillMcKee => reverse_cuthill_mckee(a),
             Ordering::MinimumDegree => minimum_degree(a),
         };
+        SparseLu::factor_with_order(a, &q)
+    }
+
+    /// As [`SparseLu::factor`], with the column order given explicitly: `q[k]` is the original
+    /// column eliminated at step `k`. This takes the orderings that are separate functions,
+    /// [`colamd`](super::colamd) and [`nested_dissection`](super::nested_dissection), or any other
+    /// permutation.
+    pub fn factor_with_order(a: &CsrMatrix, q: &[usize]) -> Result<SparseLu> {
+        let n = a.nrows;
+        if a.ncols != n {
+            return Err(LinalgError::NotSquare { rows: a.nrows, cols: a.ncols });
+        }
+        let mut seen = vec![false; n];
+        if q.len() != n || q.iter().any(|&c| c >= n || std::mem::replace(&mut seen[c], true)) {
+            return Err(LinalgError::Shape(format!("the column order must be a permutation of 0..{n}")));
+        }
+        let q = q.to_vec();
+        let csc: CscMatrix = a.to_csc();
         let scale = a.data.iter().fold(0.0f64, |m, v| m.max(v.abs())).max(f64::MIN_POSITIVE);
         let mut l: Vec<Vec<(usize, f64)>> = Vec::with_capacity(n);
         let mut u: Vec<Vec<(usize, f64)>> = Vec::with_capacity(n);
@@ -276,6 +299,22 @@ impl SparseLu {
             x[col] = y[k];
         }
         Ok(x)
+    }
+
+    /// The floating-point operations of the factorisation: for each pivot, one division per entry
+    /// below it and a multiply and an add per entry of its rank-one update, so
+    /// `ℓₖ + 2 ℓₖ uₖ` with `ℓₖ` the entries of `L` below the pivot and `uₖ` those of `U` to its
+    /// right. A measure of the cost an ordering leads to, independent of the machine.
+    pub fn flops(&self) -> f64 {
+        let n = self.n;
+        // The number of entries of row k of U (right of the diagonal), from the columns of U.
+        let mut right = vec![0usize; n];
+        for col in &self.u {
+            for &(i, _) in &col[..col.len() - 1] {
+                right[i] += 1;
+            }
+        }
+        (0..n).map(|k| 2.0 * (self.l[k].len() - 1) as f64 * right[k] as f64 + (self.l[k].len() - 1) as f64).sum()
     }
 
     /// The number of stored entries of `L` and `U` together (the fill).

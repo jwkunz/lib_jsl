@@ -1,0 +1,1 @@
+`IncompleteCholesky::ic0` on the 20 × 20 Laplacian: the solve `(L Lᵀ)⁻¹ b` agrees with a dense NumPy implementation of the same recurrences to a relative 5e-16; both factors hold 1160 entries (1160 / 1160) with shift 0.

@@ -162,6 +162,9 @@ cargo package --workspace --exclude lib_jsl_book_generator   # builds each packa
 cargo publish --workspace --exclude lib_jsl_book_generator
 ```
 
+Pushing a tag `vX.Y.Z` on a commit that is on `main` runs the release workflow, which deletes every earlier
+GitHub Release (the tags stay) and creates the new one from the changelog.
+
 Published versions cannot be deleted, only yanked, and the metadata of an uploaded version (such as its
 homepage) cannot change, so a fix to it needs a new version. crates.io limits how fast *new* crate names are
 created (one every ten minutes), but not new versions of existing crates. The release checklist for new

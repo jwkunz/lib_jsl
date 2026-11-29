@@ -32,7 +32,7 @@ All crates in the workspace share one version. The format follows
 ### Not done
 
 - HDF5 extensible-array chunk indexes and layout version 5 (new in HDF5 2.0), writing HDF5, `.npz`
-  streaming; a MATLAB-written v7.3 file is still needed to test the MATLAB mapping on real files (#45).
+  streaming (#45).
 
 ## [2.36.0] - unreleased
 

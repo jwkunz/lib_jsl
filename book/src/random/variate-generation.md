@@ -75,6 +75,10 @@ The quantile function $x(u) = F^{-1}(u)$ has derivative $dx/du = 1/f(x)$. At the
 
 Ratio of uniforms needs a bounding rectangle, which for a unimodal density with its mode at $m$ is $[0, \sqrt{f(m)}] \times [v_-, v_+]$ with $v_+ = \sup_{x > m}(x - m)\sqrt{f(x)}$ and $v_- = \inf_{x < m}(x - m)\sqrt{f(x)}$ (Leydold's SROU). The library finds the two suprema numerically, by a scan over geometrically spaced points and a golden-section search, so the density needs neither normalising nor a derivative.
 
+### Reproducing NumPy's streams
+
+`lib_jsl_random::numpy::Pcg64::from_seed(seed)` is NumPy's `default_rng(seed)`: the `SeedSequence` mixing of the seed into four 64-bit words, then the PCG64 generator (a 128-bit linear congruential generator with the XSL-RR output function), with `next_f64` equal to `Generator.random()`. It is checked against NumPy's `random()` and `random_raw()` for seeds of one to three words. Any function here that takes a generator then draws the numbers SciPy draws for `random_state=seed`, so the library's output can be compared with SciPy's value for value where the algorithms agree.
+
 ### Numerical inversion by polynomial interpolation
 
 When only the density is known, the distribution function is built from it: the integral of the density over each interval, by adaptive Gauss-Legendre quadrature. On an interval $[a, b]$ of mass $M$, take the Chebyshev-Lobatto points $x_j$, find the probabilities $s_j = \int_a^{x_j} f / M$ at them, and interpolate $x$ as a polynomial in $s$ through $(s_j, x_j)$ (Newton's form, degree 5 by default). The interval is accepted when the polynomial inverts the integral to within $\varepsilon/2$ of the whole mass at three interior points, and otherwise halved. The result is the same table as before, built from the density alone (Derflinger, Hörmann and Leydold's PINV). `FastGeneratorInversion` is this method with a location and a scale.

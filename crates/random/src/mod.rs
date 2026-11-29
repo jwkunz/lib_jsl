@@ -5,6 +5,7 @@
 pub mod distributions;
 pub mod histogram;
 pub mod mcmc;
+pub mod numpy;
 pub mod qmc;
 pub mod sampling;
 pub mod quasi_random;

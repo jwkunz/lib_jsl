@@ -103,7 +103,7 @@ Bridson's algorithm keeps a background grid with cells of side $r/\sqrt d$, each
 {{#include ../../../crates/random/src/qmc.rs:poisson_disk}}
 ```
 
-- The quasi-Monte Carlo functions take a random generator for the lattice shifts, so results are reproducible for a seed but are not SciPy's numbers for the same seed. They differ from SciPy's by about the error estimate.
+- The quasi-Monte Carlo functions take a random generator for the lattice shifts, so results are reproducible for a seed. With `lib_jsl_random::numpy::Pcg64::from_seed(seed)`, which reproduces NumPy's `default_rng(seed)` bit for bit, the shifts are SciPy's: a single estimate (`_qmvn` for a given number of points) equals SciPy's to rounding. The full `cdf` can still differ from SciPy's in about the sixth digit: SciPy chooses the lattice vector of some sizes by an `argmin` over values that tie to rounding, and its FFT breaks the tie differently from the library's. The difference is within the error estimate.
 - The normal distribution function repeats the estimate with $\sqrt2$ times more points until the error estimate is below `abseps` (SciPy's `_qauto`). The t distribution function makes a single estimate of $1000d$ points, as SciPy does.
 - The random generator is an argument of every quasi-Monte Carlo function, so a seeded `UniformRNG` makes the results repeatable. `dunnett_confidence_interval` draws one seed from the generator you pass and reuses it throughout its root finding.
 - `MultivariateNormalQmc` takes any `SobolSequence`. With an unscrambled one it reproduces SciPy's samples exactly.

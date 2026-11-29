@@ -359,7 +359,11 @@ fn qmc_estimate<U: UniformGenerator>(m: usize, cov: &[Vec<f64>], low: &[f64], hi
     let (mut prob, mut err_var) = (0.0, 0.0);
     let mut y = vec![0.0; n];
     for j in 0..n_batches {
-        let shift: Vec<f64> = (0..qdim.max(1)).map(|_| rng.next_f64()).collect();
+        // SciPy draws one row of `n` numbers per batch (`rng.random(size=(n_batches, n))`). The normal
+        // integrand uses columns 1 to n − 1 (column 0 is not used), the t integrand columns 0 to n − 1,
+        // so a seeded generator gives SciPy's shifts.
+        let drawn: Vec<f64> = (0..n).map(|_| rng.next_f64()).collect();
+        let shift = if nu.is_some() { &drawn[..] } else { &drawn[1..] };
         let mut sum = 0.0;
         for k in 0..nq {
             let point = |d: usize| -> f64 {
@@ -695,5 +699,22 @@ mod tests {
         let down = dunnett_confidence_interval(&[&a, &b], &control, DunnettAlternative::Less, 0.95, &mut rng).unwrap();
         assert!(down[1].0 == f64::NEG_INFINITY && down[1].1.is_finite());
         assert!(dunnett_confidence_interval(&[&a], &control, DunnettAlternative::TwoSided, 1.5, &mut rng).is_err());
+    }
+
+    /// With NumPy's generator (`Pcg64::from_seed`) a single estimate is SciPy's to rounding:
+    /// `_qmvn(5657, ...)` with `default_rng(7)` gives 0.26992899873152054 in SciPy 1.17. (The full
+    /// `cdf` can differ from SciPy's in the sixth digit: the lattice vectors of some sizes are chosen
+    /// by an `argmin` over values that tie to rounding, and SciPy's FFT breaks the tie differently.)
+    #[test]
+    fn a_seeded_estimate_is_scipys() {
+        use lib_jsl_random::numpy::Pcg64;
+        let cov = vec![vec![2.0, 0.5, 0.3, 0.1], vec![0.5, 1.5, 0.4, 0.2], vec![0.3, 0.4, 1.0, 0.25], vec![0.1, 0.2, 0.25, 0.8]];
+        let mean = [0.1, -0.2, 0.3, 0.0];
+        let hi: Vec<f64> = [0.5, 0.2, 1.0, 0.4].iter().zip(&mean).map(|(a, b)| a - b).collect();
+        let lo = vec![f64::NEG_INFINITY; 4];
+        let mut rng = Pcg64::from_seed(7);
+        let (p, e, n) = qmc_estimate(5657, &cov, &lo, &hi, None, &mut rng);
+        assert!((p - 0.26992899873152054).abs() < 1e-13, "{p}");
+        assert!((e - 1.6337898722562712e-05).abs() < 1e-12 && n == 5630, "{e} {n}");
     }
 }

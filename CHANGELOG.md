@@ -12,6 +12,25 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.39.0] - 2026-11-29
+
+### Added
+
+- `random::numpy::{Pcg64, SeedSequence}`: NumPy's `default_rng(seed)` stream, bit for bit (checked against NumPy).
+
+### Changed
+
+- Multivariate normal and t distribution functions draw their lattice shifts as SciPy does (one row of `n`
+  numbers per batch, column 0 unused for the normal), so with `Pcg64` a single estimate equals SciPy's to
+  rounding. The full `cdf` may still differ from SciPy's in the sixth digit, where SciPy's lattice vector
+  depends on how its FFT breaks a rounding-level tie.
+
+### Not done
+
+- Cheaper `pro_rad2`/`obl_rad2` for small c and large |λ|/c (needs a different algorithm than the
+  asymptotic start and inward integration), and reuse of the numeric factorisation structure in
+  `solve_ivp_sparse` (#47).
+
 ## [2.38.0] - 2026-11-29
 
 ### Added

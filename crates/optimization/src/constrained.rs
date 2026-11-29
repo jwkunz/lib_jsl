@@ -83,6 +83,13 @@ pub trait ConstrainedProblem {
     fn lagrangian_hessian(&self, _x: &[f64], _equality_multipliers: &[f64], _inequality_multipliers: &[f64]) -> Option<Vec<Vec<f64>>> {
         None
     }
+    /// The product of the Lagrangian Hessian with a vector `v`, for problems where forming the
+    /// matrix is too costly (SciPy's `hessp`). Used by `trust_constr_with` and
+    /// `HessianUpdate::Exact` when [`ConstrainedProblem::lagrangian_hessian`] gives `None`; the
+    /// default, `None`, means that it is not available.
+    fn lagrangian_hessian_vector(&self, _x: &[f64], _equality_multipliers: &[f64], _inequality_multipliers: &[f64], _v: &[f64]) -> Option<Vec<f64>> {
+        None
+    }
 }
 
 /// Settings for the constrained solvers.

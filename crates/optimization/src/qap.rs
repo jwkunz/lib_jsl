@@ -19,6 +19,10 @@ pub enum QapMethod {
     /// 2-opt from the given starting permutation (identity if empty): repeatedly apply the first
     /// improving swap in the order `(0,0), (0,1), …, (n−1,n−1)` (SciPy's `2opt`).
     TwoOpt { initial: Vec<usize> },
+    /// FAQ with the options of [`FaqOptions`]: iteration limits and seeds (`partial_match`). It
+    /// is deterministic: `shuffle_input` and a randomised start need a random source, which only
+    /// [`quadratic_assignment_seeded`] takes.
+    FaqWith(FaqOptions),
 }
 
 impl Default for QapMethod {
@@ -58,6 +62,7 @@ pub fn quadratic_assignment(a: &Array2<f64>, b: &Array2<f64>, method: QapMethod,
     }
     let sign = if maximize { -1.0 } else { 1.0 };
     match method {
+        QapMethod::FaqWith(options) => quadratic_assignment_seeded(a, b, &options, maximize, None),
         QapMethod::Faq { maxiter, tol } => {
             let mut p = Array2::from_elem((n, n), 1.0 / n as f64);
             let mut nit = 0;
@@ -122,7 +127,7 @@ pub fn quadratic_assignment(a: &Array2<f64>, b: &Array2<f64>, method: QapMethod,
 // ANCHOR_END: qap
 
 /// Options of [`quadratic_assignment_seeded`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct FaqOptions {
     /// The largest number of Frank-Wolfe iterations (SciPy's `maxiter`).
@@ -299,6 +304,23 @@ mod tests {
         let r = quadratic_assignment(&a, &b, QapMethod::TwoOpt { initial: Vec::new() }, true).unwrap();
         assert_eq!((r.perm, r.fun, r.nit), (hidden.to_vec(), best, 144));
         assert_eq!(qap_score(&a, &b, &f.perm), f.fun);
+    }
+
+    #[test]
+    fn the_plain_function_takes_seeds_through_faq_with() {
+        let n = 10;
+        let a = Array2::from_shape_fn((n, n), |(i, j)| ((i * 5 + j * 11 + i * j) % 13) as f64);
+        let b = Array2::from_shape_fn((n, n), |(i, j)| ((i * 3 + j * 7 + 2 * i * j) % 17) as f64);
+        let opts = FaqOptions::with_partial_match(vec![(0, 5), (3, 1)]);
+        let via_method = quadratic_assignment(&a, &b, QapMethod::FaqWith(opts.clone()), true).unwrap();
+        let direct = quadratic_assignment_seeded(&a, &b, &opts, true, None).unwrap();
+        assert_eq!((via_method.perm.clone(), via_method.nit), (direct.perm, direct.nit));
+        assert!(via_method.perm[0] == 5 && via_method.perm[3] == 1);
+        // Without seeds it is the default method.
+        let plain = quadratic_assignment(&a, &b, QapMethod::default(), false).unwrap();
+        assert_eq!(quadratic_assignment(&a, &b, QapMethod::FaqWith(FaqOptions::default()), false).unwrap().perm, plain.perm);
+        // Shuffling needs the random source.
+        assert!(quadratic_assignment(&a, &b, QapMethod::FaqWith(FaqOptions::default().with_shuffle_input()), false).is_err());
     }
 
     #[test]

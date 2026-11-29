@@ -216,6 +216,16 @@ fn positive(v: f64, what: &'static str) -> Result<f64, ErrorsJSL> {
 // ------------------------------------------------------------------------------------ traits
 
 // ANCHOR: traits
+/// A generator by fast numerical inversion of a distribution (SciPy's `FastGeneratorInversion`):
+/// polynomial inversion of the density of `dist` on its support (order 5, resolution 1e-12), with
+/// `ppf`, `cdf`, `rvs` and `qrvs_sobol`. The centre, where the density is positive, is the median.
+pub fn fast_generator_inversion<'a>(dist: &'a dyn ContinuousDistribution) -> Result<lib_jsl_random::sampling::FastGeneratorInversion<'a>, ErrorsJSL> {
+    let median = dist.ppf(0.5);
+    let (lo, hi) = dist.support();
+    let center = if median.is_finite() { median } else if lo.is_finite() && hi.is_finite() { 0.5 * (lo + hi) } else { dist.mean() };
+    lib_jsl_random::sampling::FastGeneratorInversion::new(move |x| dist.pdf(x), (lo, hi), center, 0.0, 1.0)
+}
+
 /// A continuous probability distribution on the real line.
 pub trait ContinuousDistribution {
     /// The probability density.
@@ -2387,5 +2397,31 @@ mod tests {
                 assert!((acc - c).abs() < 1e-12, "k = {k}: {acc} vs {c}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod fast_generator_tests {
+    use super::*;
+    use lib_jsl_random::uniform_generator::UniformRNG;
+
+    #[test]
+    fn a_distribution_object_gives_a_fast_generator() {
+        let g = Gamma::new(2.5, 1.0).unwrap();
+        let f = fast_generator_inversion(&g).unwrap();
+        assert!(f.u_error(2000) < 1e-11);
+        for p in [0.01, 0.3, 0.5, 0.9, 0.999] {
+            assert!((f.ppf(p) - g.ppf(p)).abs() < 1e-8 * (1.0 + g.ppf(p)), "{p}: {} vs {}", f.ppf(p), g.ppf(p));
+        }
+        assert!((f.cdf(2.0) - g.cdf(2.0)).abs() < 1e-11);
+        let mut rng = UniformRNG::from_seed(5);
+        let sample = f.rvs(20_000, &mut rng);
+        let mean = sample.iter().sum::<f64>() / sample.len() as f64;
+        assert!((mean - 2.5).abs() < 0.05, "{mean}");
+        // A distribution on a bounded interval, and a heavy-tailed one.
+        let b = Beta::new(2.0, 3.0).unwrap();
+        assert!(fast_generator_inversion(&b).unwrap().u_error(1000) < 1e-11);
+        let t = StudentT::new(5.0, 0.0, 1.0).unwrap();
+        assert!(fast_generator_inversion(&t).unwrap().u_error(1000) < 1e-10);
     }
 }

@@ -33,7 +33,7 @@ pub use amd::minimum_degree;
 pub use direct::{Ordering, SparseLu, bandwidth, minimum_degree_exact, reverse_cuthill_mckee, spsolve};
 pub use eigen::{EigenPairs, Which, eigsh, eigsh_shift_invert, svds};
 pub use expm::expm_multiply;
-pub use ichol::IncompleteCholesky;
+pub use ichol::{IcOrdering, IncompleteCholesky};
 pub use ilu::Ilu;
 pub use formats::{CooMatrix, CscMatrix, CsrMatrix};
 pub use lgmres::{LgmresSolver, lgmres};
@@ -367,6 +367,36 @@ mod tests {
         let back = mic.solve(&a.matvec(&ones));
         assert!(back.iter().all(|v| (v - 1.0).abs() < 1e-9), "{:?}", &back[..3]);
         assert!(iters(&mic) < iters(&l0), "{} vs {}", iters(&mic), iters(&l0));
+    }
+
+    #[test]
+    fn ordered_incomplete_cholesky_preconditions_the_original_system() {
+        // A Laplacian numbered in a scrambled order: the same matrix up to a permutation.
+        let m = 25;
+        let a0 = poisson(m);
+        let n = a0.nrows;
+        let scramble: Vec<usize> = (0..n).map(|i| (i * 211) % n).collect(); // 211 is coprime with 625
+        let (mut r, mut c, mut v) = (Vec::new(), Vec::new(), Vec::new());
+        for i in 0..n {
+            for p in a0.indptr[i]..a0.indptr[i + 1] {
+                r.push(scramble[i]);
+                c.push(scramble[a0.indices[p]]);
+                v.push(a0.data[p]);
+            }
+        }
+        let a = CsrMatrix::from_triplets(n, n, &r, &c, &v).unwrap();
+        let b: Vec<f64> = (0..n).map(|i| (i as f64 * 0.3).sin()).collect();
+        let o = IterativeOptions { rtol: 1e-10, ..Default::default() };
+        let iters = |ic: &IncompleteCholesky| cg(&a, &b, None, Some(ic), o).unwrap().iterations;
+        let natural = IncompleteCholesky::ordered(&a, IcOrdering::Natural, |m| IncompleteCholesky::ic_k(m, 1, false)).unwrap();
+        let rcm = IncompleteCholesky::ordered(&a, IcOrdering::ReverseCuthillMcKee, |m| IncompleteCholesky::ic_k(m, 1, false)).unwrap();
+        let amd = IncompleteCholesky::ordered(&a, IcOrdering::MinimumDegree, |m| IncompleteCholesky::ic_k(m, 1, false)).unwrap();
+        // The exact factor, in any order, solves in one or two iterations: the permutation is applied right.
+        let exact = IncompleteCholesky::ordered(&a, IcOrdering::MinimumDegree, |m| IncompleteCholesky::ic_k(m, 1000, false)).unwrap();
+        assert!(iters(&exact) <= 2, "{}", iters(&exact));
+        // Ordering restores the structure that the scrambled numbering hid.
+        assert!(iters(&rcm) < iters(&natural), "{} vs {}", iters(&rcm), iters(&natural));
+        assert!(iters(&amd) > 0 && cg(&a, &b, None, Some(&amd), o).unwrap().converged);
     }
 
     #[test]

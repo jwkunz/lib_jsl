@@ -150,7 +150,9 @@ pub enum HessianUpdate {
     Exact,
 }
 
-/// What the callback of [`trust_constr_with`] sees after each iteration.
+/// What the callback of [`trust_constr_with`] sees after each iteration. `Display` gives the line
+/// that SciPy prints with `verbose=2`, so a callback that prints it is the verbosity option:
+/// `Some(&mut |s| { println!("{s}"); false })`.
 #[derive(Clone, Copy, Debug)]
 pub struct TrustConstrState<'a> {
     pub x: &'a [f64],
@@ -158,6 +160,12 @@ pub struct TrustConstrState<'a> {
     pub iterations: usize,
     /// The trust-region radius.
     pub radius: f64,
+}
+
+impl std::fmt::Display for TrustConstrState<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "iter {:4}  f = {:+.8e}  radius = {:.2e}", self.iterations, self.objective_value, self.radius)
+    }
 }
 
 /// [`trust_constr`] with a choice of the Hessian and a callback. The callback is called after every
@@ -214,13 +222,26 @@ pub fn trust_constr_with<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, optio
                 break;
             }
             iterations += 1;
+            // The exact Hessian: as a matrix if the problem has one, else through products.
+            let mut exact_hv: Option<(Vec<f64>, Vec<f64>)> = None;
             if hessian == HessianUpdate::Exact {
                 let (ne, ni) = (problem.equalities(&x).len(), ng);
                 let (eq, ineq): (Vec<f64>, Vec<f64>) = if lambda.len() == ne + ni { (lambda[..ne].to_vec(), lambda[ne..].to_vec()) } else { (vec![0.0; ne], vec![0.0; ni]) };
-                bfgs = problem.lagrangian_hessian(&x, &eq, &ineq).ok_or(ErrorsJSL::Misconfiguration("HessianUpdate::Exact needs the problem's lagrangian_hessian"))?;
+                match problem.lagrangian_hessian(&x, &eq, &ineq) {
+                    Some(h) => bfgs = h,
+                    None => {
+                        if problem.lagrangian_hessian_vector(&x, &eq, &ineq, &vec![0.0; n]).is_none() {
+                            return Err(ErrorsJSL::Misconfiguration("HessianUpdate::Exact needs the problem's lagrangian_hessian or lagrangian_hessian_vector"));
+                        }
+                        exact_hv = Some((eq, ineq));
+                    }
+                }
             }
             let hmul = |d: &[f64]| -> Vec<f64> {
-                let mut out = matvec(&bfgs, &d[..n]);
+                let mut out = match &exact_hv {
+                    Some((eq, ineq)) => problem.lagrangian_hessian_vector(&x, eq, ineq, &d[..n]).unwrap_or_else(|| vec![0.0; n]),
+                    None => matvec(&bfgs, &d[..n]),
+                };
                 out.extend(d[n..].iter().map(|t| mu * t));
                 out
             };
@@ -388,6 +409,41 @@ mod tests {
         fn lagrangian_hessian(&self, _x: &[f64], eq: &[f64], _ineq: &[f64]) -> Option<Vec<Vec<f64>>> {
             Some(vec![vec![2.0 * eq[0], 0.0], vec![0.0, 2.0 * eq[0]]])
         }
+    }
+
+    /// Circle with only Hessian-vector products.
+    struct HessianVectorCircle;
+    impl ConstrainedProblem for HessianVectorCircle {
+        fn objective(&self, x: &[f64]) -> f64 {
+            x[0] + x[1]
+        }
+        fn gradient(&self, _x: &[f64]) -> Vec<f64> {
+            vec![1.0, 1.0]
+        }
+        fn equalities(&self, x: &[f64]) -> Vec<f64> {
+            vec![x[0] * x[0] + x[1] * x[1] - 1.0]
+        }
+        fn equality_jacobian(&self, x: &[f64]) -> Vec<Vec<f64>> {
+            vec![vec![2.0 * x[0], 2.0 * x[1]]]
+        }
+        fn lagrangian_hessian_vector(&self, _x: &[f64], eq: &[f64], _ineq: &[f64], v: &[f64]) -> Option<Vec<f64>> {
+            Some(v.iter().map(|t| 2.0 * eq[0] * t).collect())
+        }
+    }
+
+    #[test]
+    fn hessian_vector_products_and_the_printing_callback() {
+        let o = ConstrainedOptions { tolerance: 1e-8, max_iterations: 1000 };
+        let s = 0.5f64.sqrt();
+        let r = trust_constr_with(&HessianVectorCircle, vec![2.0, 0.5], o, HessianUpdate::Exact, None).unwrap();
+        assert!(r.converged && (r.parameters[0] + s).abs() < 1e-7 && (r.parameters[1] + s).abs() < 1e-7);
+        let mut lines = Vec::new();
+        let mut cb = |st: &TrustConstrState| {
+            lines.push(st.to_string());
+            false
+        };
+        trust_constr_with(&Circle, vec![2.0, 0.5], o, HessianUpdate::Bfgs, Some(&mut cb)).unwrap();
+        assert!(lines.len() > 3 && lines[0].starts_with("iter    1  f = "), "{:?}", lines.first());
     }
 
     #[test]

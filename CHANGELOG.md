@@ -12,6 +12,16 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.38.0] - 2026-11-29
+
+### Added
+
+- `QapMethod::FaqWith(FaqOptions)`: seeds and iteration limits through `quadratic_assignment`.
+- `ConstrainedProblem::lagrangian_hessian_vector` (SciPy's `hessp`) for `HessianUpdate::Exact`, and a `Display`
+  for `TrustConstrState` that prints SciPy's `verbose=2` line (a callback that prints it is the verbosity option).
+- `IncompleteCholesky::ordered` with `IcOrdering` (natural, reverse Cuthill-McKee, minimum degree).
+- `statistics::distributions::fast_generator_inversion(&dist)`: a `FastGeneratorInversion` from a distribution object.
+
 ## [2.37.0] - unreleased
 
 ### Added

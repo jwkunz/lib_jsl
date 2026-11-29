@@ -17,6 +17,23 @@ pub struct IncompleteCholesky {
     /// The diagonal of `L`.
     diag: Vec<f64>,
     shift: f64,
+    /// The ordering the matrix was permuted by before factoring: `order[k]` is the original index
+    /// at position `k`.
+    order: Option<Vec<usize>>,
+}
+
+/// The ordering applied before an incomplete factorisation: the factor of `P A Pᵀ` is a different
+/// (and often better) preconditioner than that of `A`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum IcOrdering {
+    /// The matrix as given.
+    Natural,
+    /// Reverse Cuthill-McKee: a small bandwidth.
+    ReverseCuthillMcKee,
+    /// Minimum degree (approximate): little fill, which makes IC(k) and ICT keep more of what
+    /// matters.
+    MinimumDegree,
 }
 
 #[derive(Clone, Copy)]
@@ -83,8 +100,58 @@ impl IncompleteCholesky {
         }
     }
 
-    /// Solves `L Lᵀ x = b` by forward and back substitution.
+    // ANCHOR: ic_ordered
+    /// The factorisation of `P A Pᵀ` for the ordering `P` chosen by `ordering`, with `factor` (for
+    /// example `|m| IncompleteCholesky::ic_k(m, 1, false)`); [`IncompleteCholesky::solve`] applies
+    /// the permutation, so the result is used exactly like an unordered factor. Ordering helps
+    /// ICT and IC(k) most; IC(0) keeps the pattern of `A`, which an ordering changes.
+    pub fn ordered(a: &CsrMatrix, ordering: IcOrdering, factor: impl FnOnce(&CsrMatrix) -> Result<IncompleteCholesky>) -> Result<IncompleteCholesky> {
+        let order = match ordering {
+            IcOrdering::Natural => return factor(a),
+            IcOrdering::ReverseCuthillMcKee => super::direct::reverse_cuthill_mckee(a),
+            IcOrdering::MinimumDegree => super::amd::minimum_degree(a),
+        };
+        let n = a.nrows;
+        if a.ncols != n || order.len() != n {
+            return Err(LinalgError::NotSquare { rows: a.nrows, cols: a.ncols });
+        }
+        let mut position = vec![0usize; n];
+        for (k, &o) in order.iter().enumerate() {
+            position[o] = k;
+        }
+        let (mut rows, mut cols, mut vals) = (Vec::with_capacity(a.nnz()), Vec::with_capacity(a.nnz()), Vec::with_capacity(a.nnz()));
+        for i in 0..n {
+            for p in a.indptr[i]..a.indptr[i + 1] {
+                rows.push(position[i]);
+                cols.push(position[a.indices[p]]);
+                vals.push(a.data[p]);
+            }
+        }
+        let permuted = CsrMatrix::from_triplets(n, n, &rows, &cols, &vals)?;
+        let mut ic = factor(&permuted)?;
+        ic.order = Some(order);
+        Ok(ic)
+    }
+    // ANCHOR_END: ic_ordered
+
+    /// Solves `L Lᵀ x = b` by forward and back substitution (with the permutation, if the factor was
+    /// made by [`IncompleteCholesky::ordered`]).
     pub fn solve(&self, b: &[f64]) -> Vec<f64> {
+        match &self.order {
+            None => self.solve_natural(b),
+            Some(order) => {
+                let permuted: Vec<f64> = order.iter().map(|&o| b[o]).collect();
+                let z = self.solve_natural(&permuted);
+                let mut x = vec![0.0; b.len()];
+                for (k, &o) in order.iter().enumerate() {
+                    x[o] = z[k];
+                }
+                x
+            }
+        }
+    }
+
+    fn solve_natural(&self, b: &[f64]) -> Vec<f64> {
         let mut x = b.to_vec();
         for i in 0..self.n {
             let s: f64 = self.rows[i].iter().map(|&(j, v)| v * x[j]).sum();
@@ -190,7 +257,7 @@ fn factor_right_looking(a: &CsrMatrix, pattern: &[Vec<usize>], modified: bool, s
             rows[i].push((j, v));
         }
     }
-    Ok(IncompleteCholesky { n, rows, diag: l_diag, shift })
+    Ok(IncompleteCholesky { n, rows, diag: l_diag, shift, order: None })
 }
 
 // ANCHOR: ic_factor
@@ -267,7 +334,7 @@ fn factor(a: &CsrMatrix, mode: Mode, shift: f64) -> Result<IncompleteCholesky> {
         rows.push(kept);
         diag.push(dii);
     }
-    Ok(IncompleteCholesky { n, rows, diag, shift })
+    Ok(IncompleteCholesky { n, rows, diag, shift, order: None })
 }
 // ANCHOR_END: ic_factor
 

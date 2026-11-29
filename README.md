@@ -198,9 +198,13 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 2.1 to 2.31 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
-- **Open follow-ups:** optimisation, ODE, interpolation and geometry items ([#42](https://github.com/jwkunz/lib_jsl/issues/42)),
-  the remaining `stats.sampling` methods ([#37](https://github.com/jwkunz/lib_jsl/issues/37)) and the dense eigensolver and LU
-  performance gap ([#9](https://github.com/jwkunz/lib_jsl/issues/9), [#10](https://github.com/jwkunz/lib_jsl/issues/10)).
+- **Scheduled releases:**
+  2.32, general eigensolver performance ([#9](https://github.com/jwkunz/lib_jsl/issues/9));
+  2.33, LU and inverse performance ([#10](https://github.com/jwkunz/lib_jsl/issues/10));
+  2.34, the remaining `stats.sampling` methods ([#37](https://github.com/jwkunz/lib_jsl/issues/37));
+  2.35, optimisation, ODE and interpolation follow-ups ([#43](https://github.com/jwkunz/lib_jsl/issues/43));
+  2.36, geometry, sparse solvers and special functions ([#44](https://github.com/jwkunz/lib_jsl/issues/44));
+  2.37, file format follow-ups: HDF5, MATLAB, npz ([#45](https://github.com/jwkunz/lib_jsl/issues/45)).
 - **Known limitations** of recent features are listed in [#38](https://github.com/jwkunz/lib_jsl/issues/38).
 - The SciPy gap issues ([#13](https://github.com/jwkunz/lib_jsl/issues/13) to
   [#18](https://github.com/jwkunz/lib_jsl/issues/18)) record, item by item, what has been implemented.

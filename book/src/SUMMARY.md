@@ -102,6 +102,7 @@
 - [Random numbers](random/index.md)
     - [Pseudo-random number generators](random/generators.md)
     - [Sampling from probability distributions](random/distributions.md)
+    - [Random variate generation from a given density](random/variate-generation.md)
     - [Quasi-random sequences](random/quasi-random.md)
 - [Markov chain Monte Carlo](random/mcmc.md)
 - [Statistics](statistics/index.md)

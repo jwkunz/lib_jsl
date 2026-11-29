@@ -14,15 +14,15 @@ work as well as use them.
   implemented), written for advanced undergraduates.
 - **API reference:** <https://jwkunz.github.io/lib_jsl/api/>
 - **Catalogue:** the book's [catalogue of algorithms](https://jwkunz.github.io/lib_jsl/book/catalogue.html) lists everything the library
-  implements (676 items), grouped by subject, and what it deliberately does not cover.
+  implements (680 items), grouped by subject, and what it deliberately does not cover.
 
 ## Status
 
 | | |
 |---|---|
-| Version | 2.29.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
-| Algorithms | 676 algorithms and components across 23 library crates |
-| Tests | 1,544 unit tests, doctests and example builds; `cargo clippy` clean |
+| Version | 2.30.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Algorithms | 680 algorithms and components across 23 library crates |
+| Tests | 1,548 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -195,12 +195,11 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.29 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.30 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases:**
     2.28, optimisation, ODE, interpolation and geometry follow-ups ([#42](https://github.com/jwkunz/lib_jsl/issues/42));
-  2.30, the `stats.sampling` generators ([#37](https://github.com/jwkunz/lib_jsl/issues/37));
   2.31, HDF5-based formats ([#35](https://github.com/jwkunz/lib_jsl/issues/35)).
 - **Known limitations** of recent features are listed in [#38](https://github.com/jwkunz/lib_jsl/issues/38).
 - The SciPy gap issues ([#13](https://github.com/jwkunz/lib_jsl/issues/13) to

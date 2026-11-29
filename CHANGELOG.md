@@ -12,6 +12,19 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.30.0] - unreleased
+
+### Added
+
+- `random::sampling`: random variate generation from a given density, mass or distribution
+  function, after UNU.RAN's methods: `DiscreteAliasUrn` and `DiscreteGuideTable`,
+  `TransformedDensityRejection` (adaptive hat, log-concavity checked at the construction points),
+  `rvs_ratio_uniforms`, and `NumericalInverseHermite` (`ppf`, `rvs`, `u_error`) at SciPy's
+  resolution of 1e-12 (u-error 5e-13 against SciPy's 9e-13, with 17–33 % more intervals). Both
+  inversion generators have `qrvs_sobol` for quasi-Monte Carlo variates. Checked by
+  Kolmogorov-Smirnov and chi-square tests, and against SciPy's quantile errors.
+- Not included: `NumericalInversePolynomial`, `SimpleRatioUniforms`, `FastGeneratorInversion`.
+
 ## [2.29.0] - unreleased
 
 ### Added

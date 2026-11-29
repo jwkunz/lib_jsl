@@ -6,6 +6,7 @@ pub mod distributions;
 pub mod histogram;
 pub mod mcmc;
 pub mod qmc;
+pub mod sampling;
 pub mod quasi_random;
 pub mod split_mix_64;
 pub mod uniform_generator;

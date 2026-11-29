@@ -144,7 +144,7 @@ where $\tau$ is the **integrated autocorrelation time**, the sum of the autocorr
 lags. Comparing the two formulas, $N$ correlated samples are worth as much as $N/\tau$
 independent ones. That number is the **effective sample size**:
 
-<p class="caption" id="tab-9-7"><strong>Table 9.7.</strong> Random-walk Metropolis: acceptance and autocorrelation against step size.</p>
+<p class="caption" id="tab-9-10"><strong>Table 9.10.</strong> Random-walk Metropolis: acceptance and autocorrelation against step size.</p>
 
 {{#include ../generated/random/mcmc_table.md}}
 

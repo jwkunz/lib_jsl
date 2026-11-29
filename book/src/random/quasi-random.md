@@ -248,7 +248,7 @@ Latin hypercubes and discrepancies:
 
 The references are from SciPy 1.17.1, written by `book/generator/data/make_qmcnk_refs.py`. The deterministic parts agree exactly, or to rounding:
 
-<p class="caption" id="tab-9-5"><strong>Table 9.5.</strong> Unscrambled sequences and discrepancies against `scipy.stats.qmc`.</p>
+<p class="caption" id="tab-9-8"><strong>Table 9.8.</strong> Unscrambled sequences and discrepancies against `scipy.stats.qmc`.</p>
 
 {{#include ../generated/random/qmc_scipy.md}}
 
@@ -261,7 +261,7 @@ $\prod_{k=1}^5 (|4x_k - 2| + k)/(1 + k)$, whose exact value is 1. The library's 
 
 The mean centered discrepancy of 256 points over 50 randomisations agrees with SciPy's for every sampler, to within the scatter:
 
-<p class="caption" id="tab-9-6"><strong>Table 9.6.</strong> Centered discrepancy of randomised samplers, library and SciPy.</p>
+<p class="caption" id="tab-9-9"><strong>Table 9.9.</strong> Centered discrepancy of randomised samplers, library and SciPy.</p>
 
 {{#include ../generated/random/qmc_discrepancy.md}}
 

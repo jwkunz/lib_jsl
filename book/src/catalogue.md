@@ -374,7 +374,7 @@ Random numbers, statistical inference and machine learning.
 
 Random number generators, quasi-random sequences, distributions and MCMC.
 
-Crate `lib_jsl_random`: [API reference](../api/lib_jsl_random/index.html) · [book chapter](random/index.md) · 28 items
+Crate `lib_jsl_random`: [API reference](../api/lib_jsl_random/index.html) · [book chapter](random/index.md) · 29 items
 
 - [Histogram](random/generators.md#histograms)
 - [Uniform RNG](random/generators.md#xoshiro256)
@@ -406,6 +406,7 @@ Crate `lib_jsl_random`: [API reference](../api/lib_jsl_random/index.html) · [bo
 - [Numerical inversion of a distribution function by Hermite interpolation, with quasi-Monte Carlo variates](random/variate-generation.md#numerical-inversion-by-hermite-interpolation)
 - [Simple ratio of uniforms for unimodal densities](random/variate-generation.md#the-simple-ratio-of-uniforms)
 - [Numerical inversion from the density alone by polynomial interpolation (`NumericalInversePolynomial`, `FastGeneratorInversion`)](random/variate-generation.md#numerical-inversion-by-polynomial-interpolation)
+- [Multivariate ratio of uniforms for unimodal densities in any dimension](random/variate-generation.md#the-multivariate-ratio-of-uniforms)
 - [Log-normal](random/distributions.md#the-normal-distribution-box-muller)
 - [Cauchy](random/distributions.md#inversion)
 - [Binomial](random/distributions.md#discrete-distributions-poisson-and-binomial)

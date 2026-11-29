@@ -1011,6 +1011,153 @@ impl<'a> FastGeneratorInversion<'a> {
 // ANCHOR_END: fgi
 
 
+// ANCHOR: mvrou
+/// A density of a vector argument.
+type VectorDensity<'a> = Box<dyn Fn(&[f64]) -> f64 + 'a>;
+
+/// The multivariate ratio-of-uniforms method (Wakefield, Gelfand and Smith 1991; the idea of UNU.RAN's
+/// `VNROU`) for a unimodal density `f` on `ℝᵈ` known up to a constant, with its mode `m`: if `(u, v)`
+/// is uniform on `{(u, v): 0 < u ≤ f(m + v/u)^{1/(d+1)}}`, then `m + v/u` has density `∝ f`. The region
+/// lies in the box `[0, f(m)^{1/(d+1)}] × ∏ᵢ [vᵢ⁻, vᵢ⁺]` with `vᵢ⁺ = sup (xᵢ − mᵢ) f(x)^{1/(d+1)}` and
+/// `vᵢ⁻ = inf`, found at construction by a derivative-free search from several starting points, with a
+/// 1 % margin, or given. Points of the box are drawn and kept if they fall in the region. The method is exact when the box
+/// contains the region, and its acceptance rate falls with `d` (about 27 % for the normal density at
+/// `d = 3`, 7 % at `d = 5`).
+pub struct MultivariateRatioUniforms<'a> {
+    pdf: VectorDensity<'a>,
+    mode: Vec<f64>,
+    umax: f64,
+    vmin: Vec<f64>,
+    vmax: Vec<f64>,
+    trials: u64,
+    accepted: u64,
+}
+
+/// The largest value of `g` found by a compass-and-random-direction search with an adaptive step,
+/// from `x0`.
+fn search_maximum(g: &dyn Fn(&[f64]) -> f64, x0: Vec<f64>, step0: f64) -> f64 {
+    let d = x0.len();
+    let (mut x, mut step) = (x0, step0);
+    let mut fx = g(&x);
+    let mut state = 0x2545_F491_4F6C_DD1Du64;
+    let mut dirs: Vec<Vec<f64>> = (0..d)
+        .flat_map(|i| {
+            let mut e = vec![0.0; d];
+            e[i] = 1.0;
+            let m: Vec<f64> = e.iter().map(|t| -t).collect();
+            [e, m]
+        })
+        .collect();
+    for _ in 0..4000 {
+        // Random directions join the coordinate ones, so that ridges not aligned with the axes are followed.
+        dirs.truncate(2 * d);
+        for _ in 0..2 * d {
+            let mut v: Vec<f64> = (0..d)
+                .map(|_| {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    (state >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+                })
+                .collect();
+            let n = v.iter().map(|t| t * t).sum::<f64>().sqrt().max(1e-300);
+            v.iter_mut().for_each(|t| *t /= n);
+            dirs.push(v);
+        }
+        let mut improved = false;
+        for dir in &dirs {
+            let y: Vec<f64> = x.iter().zip(dir).map(|(a, b)| a + step * b).collect();
+            let fy = g(&y);
+            if fy > fx {
+                x = y;
+                fx = fy;
+                improved = true;
+            }
+        }
+        step *= if improved { 1.4 } else { 0.5 };
+        if step < 1e-11 * (1.0 + x.iter().fold(0.0f64, |m, t| m.max(t.abs()))) {
+            break;
+        }
+    }
+    fx
+}
+
+impl<'a> MultivariateRatioUniforms<'a> {
+    /// `pdf` (up to a constant) with its `mode`; the box is found numerically.
+    pub fn new(pdf: impl Fn(&[f64]) -> f64 + 'a, mode: &[f64]) -> Result<Self, ErrorsJSL> {
+        let d = mode.len();
+        let fm = pdf(mode);
+        if d == 0 || !(fm.is_finite() && fm > 0.0) {
+            return Err(bad("the density at the mode must be positive and finite, and the dimension positive"));
+        }
+        let r = 1.0 / (d as f64 + 1.0);
+        let (mut vmin, mut vmax) = (vec![0.0; d], vec![0.0; d]);
+        for i in 0..d {
+            for (sign, out) in [(1.0, &mut vmax[i]), (-1.0, &mut vmin[i])] {
+                let g = |x: &[f64]| {
+                    let f = pdf(x);
+                    if f.is_finite() && f > 0.0 { sign * (x[i] - mode[i]) * f.powf(r) } else { 0.0 }
+                };
+                let mut best = 0.0f64;
+                for dist in [0.5, 1.5, 4.0, 12.0] {
+                    let mut x0 = mode.to_vec();
+                    x0[i] += sign * dist;
+                    best = best.max(search_maximum(&g, x0, 0.5 * dist));
+                }
+                *out = sign * best * 1.01;
+            }
+        }
+        Self::with_bounds(pdf, mode, vmin, vmax)
+    }
+
+    /// With the box given: `vmin[i] ≤ 0 ≤ vmax[i]` must contain `(xᵢ − mᵢ) f(x)^{1/(d+1)}` for every `x`.
+    pub fn with_bounds(pdf: impl Fn(&[f64]) -> f64 + 'a, mode: &[f64], vmin: Vec<f64>, vmax: Vec<f64>) -> Result<Self, ErrorsJSL> {
+        let d = mode.len();
+        if vmin.len() != d || vmax.len() != d || vmin.iter().zip(&vmax).any(|(a, b)| a.is_nan() || b.is_nan() || a >= b) {
+            return Err(bad("the bounds must have the dimension of the mode, with vmin < vmax"));
+        }
+        let fm = pdf(mode);
+        if !(fm.is_finite() && fm > 0.0) {
+            return Err(bad("the density at the mode must be positive and finite"));
+        }
+        let umax = fm.powf(1.0 / (d as f64 + 1.0)) * (1.0 + 1e-12);
+        Ok(MultivariateRatioUniforms { pdf: Box::new(pdf), mode: mode.to_vec(), umax, vmin, vmax, trials: 0, accepted: 0 })
+    }
+
+    /// The box `(umax, vmin, vmax)`.
+    pub fn bounds(&self) -> (f64, &[f64], &[f64]) {
+        (self.umax, &self.vmin, &self.vmax)
+    }
+
+    /// The fraction of the points drawn so far that were kept.
+    pub fn acceptance_rate(&self) -> f64 {
+        if self.trials == 0 { f64::NAN } else { self.accepted as f64 / self.trials as f64 }
+    }
+
+    pub fn rvs_one<G: UniformGenerator>(&mut self, rng: &mut G) -> Vec<f64> {
+        let d = self.mode.len();
+        let power = d as f64 + 1.0;
+        loop {
+            self.trials += 1;
+            let u = rng.next_f64() * self.umax;
+            if u <= 0.0 {
+                continue;
+            }
+            let x: Vec<f64> = (0..d).map(|i| self.mode[i] + (self.vmin[i] + rng.next_f64() * (self.vmax[i] - self.vmin[i])) / u).collect();
+            if u.powf(power) <= (self.pdf)(&x) {
+                self.accepted += 1;
+                return x;
+            }
+        }
+    }
+
+    pub fn rvs<G: UniformGenerator>(&mut self, n: usize, rng: &mut G) -> Vec<Vec<f64>> {
+        (0..n).map(|_| self.rvs_one(rng)).collect()
+    }
+}
+// ANCHOR_END: mvrou
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1165,5 +1312,45 @@ mod tests {
         assert!(ks(g.rvs(50_000, &mut rng), |x| normal_cdf((x - 3.0) / 2.0)) < 0.008);
         assert!(g.support().0 < -10.0 && g.support().1 > 16.0);
         assert!(FastGeneratorInversion::new(|x| x, (0.0, 1.0), 0.5, 0.0, -1.0).is_err());
+    }
+
+    #[test]
+    fn multivariate_ratio_of_uniforms_samples_unimodal_densities() {
+        let mut rng = UniformRNG::from_seed(11);
+        let n = 60_000;
+        // A correlated normal in 3-D: covariance [[2, .6, 0], [.6, 1, .3], [0, .3, .5]], mean (1, −1, 0.5).
+        let cov = [[2.0, 0.6, 0.0], [0.6, 1.0, 0.3], [0.0, 0.3, 0.5]];
+        let mean = [1.0, -1.0, 0.5];
+        // Its inverse by cofactors.
+        let det = 2.0 * (0.5 - 0.09) - 0.6 * (0.3 - 0.0);
+        let inv = [[(1.0 * 0.5 - 0.09) / det, -(0.6 * 0.5 - 0.0) / det, (0.6 * 0.3 - 0.0) / det], [-(0.6 * 0.5) / det, 2.0 * 0.5 / det, -(2.0 * 0.3) / det], [(0.6 * 0.3) / det, -(2.0 * 0.3) / det, (2.0 * 1.0 - 0.36) / det]];
+        let pdf = |x: &[f64]| {
+            let d: Vec<f64> = (0..3).map(|i| x[i] - mean[i]).collect();
+            let q: f64 = (0..3).map(|i| (0..3).map(|j| d[i] * inv[i][j] * d[j]).sum::<f64>()).sum();
+            (-0.5 * q).exp()
+        };
+        let mut g = MultivariateRatioUniforms::new(pdf, &mean).unwrap();
+        let sample = g.rvs(n, &mut rng);
+        let m: Vec<f64> = (0..3).map(|i| sample.iter().map(|x| x[i]).sum::<f64>() / n as f64).collect();
+        for i in 0..3 {
+            assert!((m[i] - mean[i]).abs() < 0.03, "mean {i}: {}", m[i]);
+            for j in 0..3 {
+                let c = sample.iter().map(|x| (x[i] - m[i]) * (x[j] - m[j])).sum::<f64>() / n as f64;
+                assert!((c - cov[i][j]).abs() < 0.04, "cov {i}{j}: {c}");
+            }
+        }
+        // Each marginal is normal: Kolmogorov-Smirnov.
+        for i in 0..3 {
+            let s = sample.iter().map(|x| (x[i] - mean[i]) / cov[i][i].sqrt()).collect::<Vec<_>>();
+            assert!(ks(s, normal_cdf) < 0.009, "marginal {i}");
+        }
+        assert!((0.1..0.5).contains(&g.acceptance_rate()), "{}", g.acceptance_rate());
+        // A non-normal density in the plane: f(x, y) = exp(−|x| − y²/2) (a Laplace times a normal).
+        let mut h = MultivariateRatioUniforms::new(|x: &[f64]| (-x[0].abs() - 0.5 * x[1] * x[1]).exp(), &[0.0, 0.0]).unwrap();
+        let s = h.rvs(n, &mut rng);
+        assert!(ks(s.iter().map(|x| x[0]).collect(), |t| if t < 0.0 { 0.5 * t.exp() } else { 1.0 - 0.5 * (-t).exp() }) < 0.009);
+        assert!(ks(s.iter().map(|x| x[1]).collect(), normal_cdf) < 0.009);
+        assert!(MultivariateRatioUniforms::new(|_: &[f64]| 0.0, &[0.0]).is_err());
+        assert!(MultivariateRatioUniforms::with_bounds(|_: &[f64]| 1.0, &[0.0], vec![1.0], vec![0.0]).is_err());
     }
 }

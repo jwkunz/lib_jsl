@@ -12,6 +12,24 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.41.0] - 2026-11-29
+
+### Added
+
+- `random::sampling::MultivariateRatioUniforms`: the multivariate ratio of uniforms for a unimodal density in any
+  dimension, with the box found by a derivative-free search or given (3-D correlated normal: mean, covariance and
+  marginals checked; acceptance 27 % at d = 3).
+- `pbwa` beyond SciPy's `|a|, |x| ≤ 5`: Taylor steps for the oscillatory and growing solutions (Wronskian 1e-14 up to
+  |x| = 50), and the integral representation of the complex parabolic cylinder function for the decaying solution
+  of the barrier region (a > 0, x > 0), where an integration from 0 loses e^{2S}; checked against mpmath.
+
+### Changed
+
+- `DelaunayNd` ties: cospherical facets are merged into cells and triangulated by pulling from the lexicographically
+  smallest vertex, so the triangulation of a degenerate set (grids, cubes) depends only on the points, not on their order
+  or on the joggle, and `add_points` equals a fresh triangulation there too. It is not Qhull's choice, which cannot be
+  reproduced without emulating its internal numbering (SciPy gives a checkerboard of diagonals on an ordered grid).
+
 ## [2.40.0] - 2026-11-29
 
 ### Added

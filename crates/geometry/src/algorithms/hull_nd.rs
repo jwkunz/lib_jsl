@@ -532,6 +532,218 @@ fn invert(m: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
     Some(a.into_iter().map(|r| r[n..].to_vec()).collect())
 }
 
+/// The rank of the vectors `p − p₀` for `p` in `vs` (the affine dimension of the points), to tolerance `tol`.
+fn affine_rank(points: &[Vec<f64>], vs: &[usize], tol: f64) -> usize {
+    let p0 = &points[vs[0]];
+    let mut basis: Vec<Vec<f64>> = Vec::new();
+    for &v in &vs[1..] {
+        let mut x = sub(&points[v], p0);
+        for q in &basis {
+            let c = dot(q, &x);
+            x.iter_mut().zip(q).for_each(|(a, b)| *a -= c * b);
+        }
+        let n = dot(&x, &x).sqrt();
+        if n > tol {
+            basis.push(x.iter().map(|t| t / n).collect());
+        }
+    }
+    basis.len()
+}
+
+/// The pulling triangulation of a convex polytope given by the simplices of its boundary: every facet
+/// of the polytope that does not contain the polytope's lexicographically smallest vertex (the apex) is
+/// itself triangulated the same way (from its own boundary) and coned to the apex. The result depends
+/// only on the vertices, not on how the boundary was triangulated. `boundary` holds `k` vertices per
+/// simplex; the triangulation has `k + 1`.
+fn pulling_triangulation(points: &[Vec<f64>], boundary: Vec<Vec<usize>>, tol: f64) -> Vec<Vec<usize>> {
+    let Some(first) = boundary.first() else { return Vec::new() };
+    let k = first.len();
+    let m = boundary.len();
+    // Facets of the polytope: boundary simplices that share a ridge and lie in one flat of dimension k − 1.
+    let mut parent: Vec<usize> = (0..m).collect();
+    fn find(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    let mut by_ridge: HashMap<Vec<usize>, Vec<usize>> = HashMap::new();
+    for (si, s) in boundary.iter().enumerate() {
+        for skip in 0..k {
+            let mut key: Vec<usize> = s.iter().enumerate().filter(|(j, _)| *j != skip).map(|(_, &v)| v).collect();
+            key.sort_unstable();
+            by_ridge.entry(key).or_default().push(si);
+        }
+    }
+    for sharing in by_ridge.values() {
+        if let [a, b] = sharing[..] {
+            let mut union: Vec<usize> = boundary[a].iter().chain(&boundary[b]).copied().collect();
+            union.sort_unstable();
+            union.dedup();
+            if affine_rank(points, &union, tol) < k {
+                let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
+                parent[ra] = rb;
+            }
+        }
+    }
+    let mut facets: HashMap<usize, Vec<usize>> = HashMap::new();
+    for si in 0..m {
+        let r = find(&mut parent, si);
+        facets.entry(r).or_default().push(si);
+    }
+    let mut all: Vec<usize> = boundary.iter().flatten().copied().collect();
+    all.sort_unstable();
+    all.dedup();
+    let apex = *all.iter().min_by(|&&a, &&b| points[a].iter().zip(&points[b]).map(|(x, y)| x.total_cmp(y)).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(&b))).expect("a polytope has vertices");
+    let mut roots: Vec<usize> = facets.keys().copied().collect();
+    roots.sort_unstable();
+    let mut out = Vec::new();
+    for r in roots {
+        let simplices: Vec<&Vec<usize>> = facets[&r].iter().map(|&i| &boundary[i]).collect();
+        if simplices.iter().any(|s| s.contains(&apex)) {
+            continue;
+        }
+        // The facet's own triangulation: a single simplex stays, a merged facet is pulled from its boundary.
+        let triangulation: Vec<Vec<usize>> = if simplices.len() == 1 || k < 3 {
+            simplices.iter().map(|s| (*s).clone()).collect()
+        } else {
+            let mut count: HashMap<Vec<usize>, (usize, Vec<usize>)> = HashMap::new();
+            for s in &simplices {
+                for skip in 0..k {
+                    let face: Vec<usize> = s.iter().enumerate().filter(|(j, _)| *j != skip).map(|(_, &v)| v).collect();
+                    let mut key = face.clone();
+                    key.sort_unstable();
+                    let e = count.entry(key).or_insert((0, face));
+                    e.0 += 1;
+                }
+            }
+            let mut rim: Vec<Vec<usize>> = count.into_values().filter(|(c, _)| *c == 1).map(|(_, f)| f).collect();
+            rim.sort_unstable();
+            pulling_triangulation(points, rim, tol)
+        };
+        out.extend(triangulation.into_iter().map(|mut t| {
+            t.push(apex);
+            t
+        }));
+    }
+    out
+}
+
+/// The triangulation with its ties resolved by a rule that depends only on the points: facets of the
+/// (joggled) lifted hull that lie in one hyperplane of the *unjoggled* lifted points (four or more
+/// cospherical points: a grid cell, a regular polytope) are merged into one cell, and the cell is
+/// triangulated by a fan from its lexicographically smallest vertex (Qhull's `Qt` fans from an apex
+/// too, but chooses it by internal numbering). The result does not depend on the order of the points or
+/// on the joggle, so a triangulation grown by `add_points` equals a fresh one on degenerate sets. A cell
+/// whose fan does not tile it (numerical trouble) keeps the joggled triangulation.
+fn canonical_ties(points: &[Vec<f64>], lo: &[f64], scale: f64, vertices: Vec<Vec<usize>>, neighbors: Vec<Vec<Option<usize>>>) -> (Vec<Vec<usize>>, Vec<Vec<Option<usize>>>) {
+    let d = lo.len();
+    let n = vertices.len();
+    if n == 0 {
+        return (vertices, neighbors);
+    }
+    // Distances are compared with this fraction of the extent of the points.
+    let tol = 1e-9 * scale;
+    let lift = |v: usize| -> Vec<f64> {
+        let mut q: Vec<f64> = points[v].iter().zip(lo).map(|(x, l)| (x - l) / scale).collect();
+        let r2: f64 = q.iter().map(|t| t * t).sum();
+        q.push(r2);
+        q
+    };
+    // The unjoggled hyperplane of every facet.
+    let planes: Vec<(Vec<f64>, f64)> = vertices
+        .iter()
+        .map(|vs| {
+            let p0 = lift(vs[0]);
+            let rows: Vec<Vec<f64>> = vs[1..].iter().map(|&v| sub(&lift(v), &p0)).collect();
+            let normal = normal_of(&rows, d + 1);
+            let offset = -dot(&normal, &p0);
+            (normal, offset)
+        })
+        .collect();
+    // Union-find over neighbouring facets whose opposite vertices lie on the plane.
+    let mut parent: Vec<usize> = (0..n).collect();
+    fn find(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    for f in 0..n {
+        for (i, g) in neighbors[f].iter().enumerate() {
+            let Some(g) = *g else { continue };
+            // The vertex of g that is not on the ridge shared with f (the ridge omits f's vertex i).
+            let opposite = vertices[g].iter().find(|v| !vertices[f].iter().enumerate().any(|(j, w)| j != i && w == *v)).copied();
+            let Some(o) = opposite else { continue };
+            let p = lift(o);
+            if (dot(&planes[f].0, &p) + planes[f].1).abs() < 1e-9 {
+                let (a, b) = (find(&mut parent, f), find(&mut parent, g));
+                parent[a] = b;
+            }
+        }
+    }
+    let mut groups: HashMap<usize, Vec<usize>> = HashMap::new();
+    for f in 0..n {
+        let r = find(&mut parent, f);
+        groups.entry(r).or_default().push(f);
+    }
+    let volume = |vs: &[usize]| -> f64 { det((1..=d).map(|k| sub(&points[vs[k]], &points[vs[0]])).collect()).abs() / factorial(d) };
+    let mut out: Vec<Vec<usize>> = Vec::with_capacity(n);
+    let mut roots: Vec<usize> = groups.keys().copied().collect();
+    roots.sort_unstable();
+    for r in roots {
+        let members = &groups[&r];
+        if members.len() == 1 {
+            out.push(vertices[members[0]].clone());
+            continue;
+        }
+        let in_group: std::collections::HashSet<usize> = members.iter().copied().collect();
+        let mut cell: Vec<usize> = members.iter().flat_map(|&f| vertices[f].iter().copied()).collect();
+        cell.sort_unstable();
+        cell.dedup();
+        let apex = *cell.iter().min_by(|&&a, &&b| points[a].iter().zip(&points[b]).map(|(x, y)| x.total_cmp(y)).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(&b))).expect("a cell has vertices");
+        // The cell's boundary: the ridges of its facets that no other facet of the cell shares.
+        let mut boundary: Vec<Vec<usize>> = Vec::new();
+        for &f in members {
+            for (i, g) in neighbors[f].iter().enumerate() {
+                if g.is_some_and(|g| in_group.contains(&g)) {
+                    continue;
+                }
+                boundary.push(vertices[f].iter().enumerate().filter(|(j, _)| *j != i).map(|(_, &v)| v).collect());
+            }
+        }
+        let _ = apex;
+        let fan = pulling_triangulation(points, boundary, tol);
+        let want: f64 = members.iter().map(|&f| volume(&vertices[f])).sum();
+        let got: f64 = fan.iter().map(|s| volume(s)).sum();
+        if (got - want).abs() <= 1e-9 * want.max(f64::MIN_POSITIVE) {
+            // The fan's flat simplices (ridges in a face through the apex) carry no volume: drop them.
+            out.extend(fan.into_iter().filter(|s| volume(s) > 1e-12 * want / members.len() as f64));
+        } else {
+            out.extend(members.iter().map(|&f| vertices[f].clone()));
+        }
+    }
+    // Neighbours from the shared ridges.
+    let mut ridges: HashMap<Vec<usize>, Vec<(usize, usize)>> = HashMap::new();
+    for (s, vs) in out.iter().enumerate() {
+        for i in 0..vs.len() {
+            let mut key: Vec<usize> = vs.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, &v)| v).collect();
+            key.sort_unstable();
+            ridges.entry(key).or_default().push((s, i));
+        }
+    }
+    let mut nb: Vec<Vec<Option<usize>>> = out.iter().map(|vs| vec![None; vs.len()]).collect();
+    for shared in ridges.values() {
+        if let [(a, i), (b, j)] = shared[..] {
+            nb[a][i] = Some(b);
+            nb[b][j] = Some(a);
+        }
+    }
+    (out, nb)
+}
+
 /// A point in the frame of the triangulation (the unit box of the construction), lifted to the
 /// paraboloid with the tiny joggle of the lifted coordinate.
 fn lift_point(p: &[f64], lo: &[f64], scale: f64, jog: &mut u64) -> Vec<f64> {
@@ -649,8 +861,9 @@ impl DelaunayNd {
         let index: HashMap<usize, usize> = alive.iter().enumerate().map(|(k, &i)| (i, k)).collect();
         // Hull indices above the point at infinity are the added points, one place later than the input's.
         let input = |h: usize| if h > top { h - 1 } else { h };
-        let simplices: Vec<Vec<usize>> = alive.iter().map(|&i| hull.facets[i].vertices.iter().map(|&h| input(h)).collect()).collect();
-        let neighbors = alive.iter().map(|&i| hull.facets[i].neighbors.iter().map(|g| index.get(g).copied()).collect()).collect();
+        let facet_vertices: Vec<Vec<usize>> = alive.iter().map(|&i| hull.facets[i].vertices.iter().map(|&h| input(h)).collect()).collect();
+        let facet_neighbors: Vec<Vec<Option<usize>>> = alive.iter().map(|&i| hull.facets[i].neighbors.iter().map(|g| index.get(g).copied()).collect()).collect();
+        let (simplices, neighbors) = canonical_ties(&points, &state.lo, state.scale, facet_vertices, facet_neighbors);
         let transform = simplices
             .iter()
             .map(|s| {
@@ -1164,5 +1377,63 @@ mod tests {
         let mut g = DelaunayNd::new(&pts).unwrap();
         g.add_points(&[vec![5.0, 5.0], vec![-4.0, 3.0]]).unwrap();
         assert!(g.find_simplex(&[0.0, 3.0]).is_some() && g.find_simplex(&[0.0, 4.5]).is_none() && g.points.len() == 27);
+    }
+
+    /// The simplices of a triangulation as sets of coordinates (so that two orderings of the same
+    /// points can be compared).
+    fn geometric_simplices(t: &DelaunayNd) -> Vec<Vec<Vec<i64>>> {
+        let mut v: Vec<Vec<Vec<i64>>> = t
+            .simplices
+            .iter()
+            .map(|s| {
+                let mut c: Vec<Vec<i64>> = s.iter().map(|&i| t.points[i].iter().map(|x| (x * 1e6).round() as i64).collect()).collect();
+                c.sort();
+                c
+            })
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn cospherical_ties_are_resolved_by_a_rule_that_depends_only_on_the_points() {
+        // A 5 × 5 grid in any order, and built in two steps, gives one triangulation: fans from the
+        // lowest corner of every cell, so all the diagonals run the same way.
+        let grid: Vec<Vec<f64>> = (0..5).flat_map(|i| (0..5).map(move |j| vec![i as f64, j as f64])).collect();
+        let fresh = DelaunayNd::new(&grid).unwrap();
+        assert_eq!(fresh.simplices.len(), 32);
+        let area: f64 = fresh.simplices.iter().map(|s| det((1..=2).map(|k| sub(&grid[s[k]], &grid[s[0]])).collect()).abs() / 2.0).sum();
+        assert!((area - 16.0).abs() < 1e-9);
+        let mut shuffled = grid.clone();
+        let mut state = 7u64;
+        for k in (1..shuffled.len()).rev() {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            shuffled.swap(k, (state >> 33) as usize % (k + 1));
+        }
+        assert_eq!(geometric_simplices(&DelaunayNd::new(&shuffled).unwrap()), geometric_simplices(&fresh));
+        let mut grown = DelaunayNd::new(&grid[..9]).unwrap();
+        grown.add_points(&grid[9..]).unwrap();
+        assert_eq!(geometric_simplices(&grown), geometric_simplices(&fresh));
+        // Neighbours are consistent: a shared ridge is listed on both sides.
+        for (s, nb) in fresh.neighbors.iter().enumerate() {
+            for (i, g) in nb.iter().enumerate() {
+                if let Some(g) = g {
+                    let shared: Vec<usize> = fresh.simplices[s].iter().enumerate().filter(|(j, _)| *j != i).map(|(_, &v)| v).collect();
+                    assert!(shared.iter().all(|v| fresh.simplices[*g].contains(v)) && fresh.neighbors[*g].contains(&Some(s)));
+                }
+            }
+        }
+        // The cube: eight cospherical points, one cell, still a tiling of volume 1 in any order.
+        let cube: Vec<Vec<f64>> = (0..8).map(|m| (0..3).map(|k| ((m >> k) & 1) as f64).collect()).collect();
+        let t = DelaunayNd::new(&cube).unwrap();
+        let vol: f64 = t.simplices.iter().map(|s| det((1..=3).map(|k| sub(&cube[s[k]], &cube[s[0]])).collect()).abs() / 6.0).sum();
+        assert!((vol - 1.0).abs() < 1e-9, "{vol}");
+        let reversed: Vec<Vec<f64>> = cube.iter().rev().cloned().collect();
+        assert_eq!(geometric_simplices(&DelaunayNd::new(&reversed).unwrap()), geometric_simplices(&t));
+        // A 4 × 4 × 4 grid in 3-D tiles the cube.
+        let g3: Vec<Vec<f64>> = (0..4).flat_map(|i| (0..4).flat_map(move |j| (0..4).map(move |k| vec![i as f64, j as f64, k as f64]))).collect();
+        let t3 = DelaunayNd::new(&g3).unwrap();
+        let vol3: f64 = t3.simplices.iter().map(|s| det((1..=3).map(|k| sub(&g3[s[k]], &g3[s[0]])).collect()).abs() / 6.0).sum();
+        assert!((vol3 - 27.0).abs() < 1e-8, "{vol3}");
     }
 }

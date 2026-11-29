@@ -12,6 +12,23 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.31.0] - unreleased
+
+### Added
+
+- `file_io::hdf5`: a read-only HDF5 reader (`hdf5_decode`, `read_hdf5_file`, `Hdf5File`, `H5Array`,
+  `H5Value`, `H5Type`): superblock versions 0–3 with a user block, object headers of versions 1 and 2,
+  symbol-table and link-message groups, compact, contiguous and chunked datasets with deflate,
+  shuffle and Fletcher-32, integers, floats, strings (fixed and variable length), enumerations,
+  compounds, references and variable-length sequences, and attributes. Dense link and attribute
+  storage and the newest chunk indexes are refused with an error naming the feature.
+- `mat73_decode` / `read_mat73_file`, and `mat_decode_any` now reads MATLAB v7.3 MAT-files into the
+  same `MatValue`s as levels 4 and 5 (numeric, complex, logical, char, empty, sparse, cell, struct).
+- `netcdf4_decode` / `read_netcdf4_file`: NetCDF-4 files as the classic `NetCdf` model.
+- Checked against files written by h5py and netCDF4 (13 of 13 datasets identical to h5py's sums).
+  No file written by MATLAB itself was available, so the v7.3 mapping was tested on files given
+  MATLAB's layout (attributes, transposed storage, `#refs#`) with h5py.
+
 ## [2.30.0] - unreleased
 
 ### Added

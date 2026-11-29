@@ -1,4 +1,4 @@
-# Scientific data files: Matrix Market, MATLAB, IDL, Harwell-Boeing, NetCDF, Fortran and ARFF
+# Scientific data files: Matrix Market, MATLAB, IDL, HDF5, Harwell-Boeing, NetCDF, Fortran and ARFF
 
 <div class="entry-summary">
 
@@ -6,10 +6,10 @@
 |---|---|
 | **Problem** | Exchange matrices and labelled arrays with MATLAB, Fortran programs, climate and ocean models, sparse-matrix collections and machine-learning tools, in the formats `scipy.io` reads and writes |
 | **Devised by** | Ronald Boisvert, Roldan Pozo and Karin Remington (1996), Matrix Market; Iain Duff, Roger Grimes and John Lewis (1989), the Harwell-Boeing collection; The MathWorks, the level-4 and level-5 MAT-files; Research Systems, the makers of IDL, the IDL save file, documented by Craig Markwardt and first read from Python by Thomas Robitaille (2010); Russ Rew and Glenn Davis at Unidata (1990), NetCDF; the University of Waikato (1999), ARFF for Weka |
-| **Accuracy** | Values round-trip exactly; SciPy reads every file the library writes, and the library reads every file SciPy writes, including all 47 IDL files of SciPy's test suite, value for value (table below) |
+| **Accuracy** | Values round-trip exactly; SciPy reads every file the library writes, and the library reads every file SciPy writes, including all 47 IDL files of SciPy's test suite, value for value, and the datasets of h5py and netCDF4 files (table below) |
 | **Cost** | $O(\text{size})$; compressed MAT-files add deflate's cost |
 | **Read first** | [Data files: CSV and NumPy .npy](data-files.md) |
-| **API** | [`matrix_market`](../../api/lib_jsl_file_io/matrix_market/index.html) (`mm_decode`, `mm_encode`, `mm_info`, `MatrixMarket`); [`matlab`](../../api/lib_jsl_file_io/matlab/index.html) (`mat_decode`, `mat_encode`, `mat_whos`, `MatValue`); [`matlab4`](../../api/lib_jsl_file_io/matlab4/index.html) (`mat4_decode`, `mat4_encode`, `mat_version`, `mat_decode_any`); [`idl`](../../api/lib_jsl_file_io/idl/index.html) (`idl_decode`, `IdlSave`, `IdlValue`); [`harwell_boeing`](../../api/lib_jsl_file_io/harwell_boeing/index.html) (`hb_decode`, `hb_encode`); [`netcdf`](../../api/lib_jsl_file_io/netcdf/index.html) (`netcdf_decode`, `netcdf_encode`, `NetCdf`); [`fortran`](../../api/lib_jsl_file_io/fortran/index.html) (`fortran_records_decode`, `fortran_records_encode`); [`arff`](../../api/lib_jsl_file_io/arff/index.html) (`arff_decode`, `arff_encode`); each with `read_*_file` and, except for IDL, `write_*_file` |
+| **API** | [`matrix_market`](../../api/lib_jsl_file_io/matrix_market/index.html) (`mm_decode`, `mm_encode`, `mm_info`, `MatrixMarket`); [`matlab`](../../api/lib_jsl_file_io/matlab/index.html) (`mat_decode`, `mat_encode`, `mat_whos`, `MatValue`); [`matlab4`](../../api/lib_jsl_file_io/matlab4/index.html) (`mat4_decode`, `mat4_encode`, `mat_version`, `mat_decode_any`); [`idl`](../../api/lib_jsl_file_io/idl/index.html) (`idl_decode`, `IdlSave`, `IdlValue`); [`harwell_boeing`](../../api/lib_jsl_file_io/harwell_boeing/index.html) (`hb_decode`, `hb_encode`); [`netcdf`](../../api/lib_jsl_file_io/netcdf/index.html) (`netcdf_decode`, `netcdf_encode`, `NetCdf`); [`fortran`](../../api/lib_jsl_file_io/fortran/index.html) (`fortran_records_decode`, `fortran_records_encode`); [`arff`](../../api/lib_jsl_file_io/arff/index.html) (`arff_decode`, `arff_encode`); [`hdf5`](../../api/lib_jsl_file_io/hdf5/index.html) (`hdf5_decode`, `mat73_decode`, `netcdf4_decode`, `Hdf5File`); each with `read_*_file` and, except for IDL, `write_*_file` |
 
 </div>
 
@@ -20,6 +20,7 @@
 - **Matrix Market** (`.mtx`): text files for sparse and dense matrices, the format of the SuiteSparse Matrix Collection and the common currency of sparse linear algebra.
 - **MATLAB MAT-files** (levels 4 and 5, `.mat`): binary files of named variables, the way MATLAB saves and loads data.
 - **IDL save files** (`.sav`): the binary files of the Interactive Data Language, common in astronomy and solar physics.
+- **HDF5** (`.h5`) and the formats built on it: MATLAB v7.3 MAT-files and NetCDF-4, read-only.
 - **Harwell-Boeing** (`.hb`, `.rua`): the older fixed-width Fortran format of the original Harwell-Boeing sparse matrix collection.
 - **NetCDF-3** (`.nc`): self-describing binary files of named, dimensioned variables with attributes. It is the standard for climate, ocean and atmospheric data.
 - **Fortran unformatted sequential files**: the raw binary records Fortran programs write.
@@ -27,7 +28,7 @@
 
 ## History
 
-The Harwell-Boeing collection of sparse test matrices (Duff, Grimes and Lewis, 1989) fixed its storage format in 80-column Fortran records. Ronald Boisvert, Roldan Pozo and Karin Remington at NIST replaced it with the simpler Matrix Market format in 1996. The MathWorks introduced the level-5 MAT-file with MATLAB 5 (1999) and added compression in MATLAB 7. Version 7.3 files are HDF5, a different format altogether. The level-4 format is MATLAB 4's: a bare sequence of matrices with no file header.
+The Harwell-Boeing collection of sparse test matrices (Duff, Grimes and Lewis, 1989) fixed its storage format in 80-column Fortran records. Ronald Boisvert, Roldan Pozo and Karin Remington at NIST replaced it with the simpler Matrix Market format in 1996. The MathWorks introduced the level-5 MAT-file with MATLAB 5 (1999) and added compression in MATLAB 7. Version 7.3 files are HDF5, a different format altogether, designed by Mike Folk and colleagues at NCSA in the late 1990s and now kept by the HDF Group; NetCDF-4 (2008) is built on it too. The level-4 format is MATLAB 4's: a bare sequence of matrices with no file header.
 
 IDL's SAVE command writes a record-based file whose layout was not publicly documented. Craig Markwardt reverse-engineered the *Unofficial Format Specification*, and Thomas Robitaille's `idlsave` (2010), which became `scipy.io.readsav`, implements it.
 
@@ -66,6 +67,12 @@ The data come after a start marker. A structure array is stored element by eleme
 
 A pointer is an index into the file's *heap*: a `HEAP_DATA` record holds the value under that index, in the same layout as a variable. The reader collects the heap first and then replaces each pointer, in variables and inside structures, by its target, for any chain of pointers; index 0 is the null pointer. A file written with the `/COMPRESS` keyword has the same records, each body compressed separately with zlib.
 
+### HDF5, MATLAB v7.3 and NetCDF-4
+
+An HDF5 file is a small file system. A superblock (found at offset 0, 512, 1024, … so that a user block can come first, as MATLAB's 512-byte header does) gives the sizes of addresses and lengths and the address of the root group. Every object (a group or a dataset) has an *object header*, a list of messages: a dataspace (the shape), a datatype, a data layout, a filter pipeline, attributes and, for groups, links. Old-style groups keep their members in a B-tree of symbol-table nodes with the names in a *local heap*; new-style groups carry link messages. A dataset's data are *contiguous*, *compact* (inside the header) or *chunked*: split into blocks that a B-tree indexes by offset, each block run through the filters, deflate and byte shuffle (which stores the first bytes of every element together, so that deflate sees runs of similar bytes). Variable-length strings and sequences live in a *global heap*, and an element holds only a reference to it.
+
+MATLAB v7.3 writes each variable as one HDF5 object with an attribute `MATLAB_class`, and stores arrays transposed (HDF5 is row-major), so the dimensions are the dataset's reversed. Complex numbers are compounds of `real` and `imag`, sparse matrices are groups with `data`, `ir` and `jc`, cells are datasets of references into a `#refs#` group, and structures are groups of fields. NetCDF-4 marks dimensions as *dimension scales* (datasets with `CLASS = DIMENSION_SCALE`) and gives each variable a `DIMENSION_LIST` attribute of references to them.
+
 ### Harwell-Boeing
 
 The header gives the number of 80-column lines in each section, the matrix type (`RUA`: real, unsymmetric, assembled), the dimensions, and Fortran edit descriptors such as `(26I3)` and `(3E25.16)` for the sections. The body is the 1-based compressed-sparse-column pointers, row indices and values, in those fixed-width fields.
@@ -103,6 +110,18 @@ A Fortran unformatted sequential write frames each record with its byte count, b
 ```
 
 ```rust,ignore
+{{#include ../../../crates/file_io/src/hdf5.rs:hdf5_decode}}
+```
+
+```rust,ignore
+{{#include ../../../crates/file_io/src/hdf5.rs:mat73_decode}}
+```
+
+```rust,ignore
+{{#include ../../../crates/file_io/src/hdf5.rs:netcdf4_decode}}
+```
+
+```rust,ignore
 {{#include ../../../crates/file_io/src/netcdf.rs:netcdf_decode}}
 ```
 
@@ -115,9 +134,10 @@ A Fortran unformatted sequential write frames each record with its byte count, b
 - MATLAB numeric data are returned as `f64` with their class recorded. Values of 64-bit integers beyond $2^{53}$ lose precision. Level-4 variables come back as the same `MatValue` as level-5 ones, and `mat_decode_any` chooses the reader by `mat_version`. The writer of level 4 refuses what level 4 cannot hold: logical arrays, integers other than 32-bit, 16-bit, unsigned 16-bit and unsigned bytes, cells, structures and arrays of more than two dimensions.
 - `idl_decode` returns each variable as an `IdlValue`: numbers (as `f64`, with the IDL type recorded; 64-bit integers beyond $2^{53}$ lose precision), strings, structure arrays and, for arrays of pointers, the targets. Arrays have NumPy's shape. Pointers are resolved, and a pointer cycle is an error. Variable names keep their case, and `IdlSave::get` ignores it, as IDL does.
 - The IDL reader skips record types it does not use (`COMPILED`, `PROMOTE64`, `SYSTEM_VARIABLE`, `COMMON`) by their next-record offsets, where SciPy fails on some of them. It stops with an error, never a panic, on truncated or damaged files.
+- `hdf5_decode` returns the tree of groups and datasets with their attributes; each dataset is an `H5Array` of `H5Value`s in row-major order with its shape and `H5Type`. It reads superblock versions 0 to 3, object headers of versions 1 and 2, symbol-table and link-message groups, compact, contiguous and chunked storage (version 1 B-tree), the deflate, shuffle and Fletcher-32 filters, integers and floats of any size and byte order, strings (fixed and variable length), enumerations, compounds, references and variable-length sequences. `mat_decode_any` now reads v7.3 files, with the same `MatValue`s as the other levels, and `netcdf4_decode` returns the classic `NetCdf` (types NetCDF-3 lacks are widened to `f64`; groups below the root and the unlimited-dimension flag are dropped).
 - Not supported:
-  - MATLAB v7.3 (HDF5) files, objects and function handles;
-  - NetCDF-4 (HDF5) files;
+  - HDF5 files of the newest format that use dense link or attribute storage (more than eight links or attributes in a group or object), layout version 4 chunk indexes (fixed and extensible arrays, version 2 B-trees), external and virtual datasets, other filters and writing; these give an error naming the feature;
+  - MATLAB v7.3 function handles, objects and tables, and the original order of a structure's fields (the file's is alphabetical);
   - complex and elemental Harwell-Boeing matrices;
   - sparse ARFF rows;
   - writing IDL `.sav` files (SciPy cannot either), and IDL system variables.
@@ -141,7 +161,7 @@ Every value survives both directions exactly: floating-point numbers are written
 **Weaknesses**
 
 - Whole files are read into memory; there is no memory mapping or partial reading of large NetCDF variables.
-- No HDF5-based formats (MATLAB v7.3, NetCDF-4), which need an HDF5 implementation.
+- The HDF5 reader is read-only and covers the layouts that MATLAB, h5py and netCDF4 write by default; files made with the newest options (`libver='latest'`, many links per group) are refused. The MATLAB v7.3 mapping was checked on files with MATLAB's layout written by h5py, as no MATLAB-written file was available.
 - No IDL `.sav` writer, and no IDL files with system variables.
 - Level-4 writing is little-endian only, and level-4 reading refuses the VAX and Cray byte orders.
 

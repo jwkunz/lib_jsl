@@ -337,7 +337,7 @@ Crate `lib_jsl_linalg_reference`: [API reference](../api/lib_jsl_linalg_referenc
 
 Fast Fourier transform engines and related spectral transforms.
 
-Crate `lib_jsl_ffts`: [API reference](../api/lib_jsl_ffts/index.html) · [book chapter](fft/index.md) · 15 items
+Crate `lib_jsl_ffts`: [API reference](../api/lib_jsl_ffts/index.html) · [book chapter](fft/index.md) · 18 items
 
 - [FFT (default engine: picks the algorithm by size)](fft/fft.md#the-production-engines)
 - [Best FFT](fft/fft.md#the-production-engines)
@@ -1029,9 +1029,9 @@ Crate `lib_jsl_sorting`: [API reference](../api/lib_jsl_sorting/index.html) · b
 
 ### File IO
 
-Readers and writers for WAV, JPEG, PNG, Netpbm, CSV, NumPy .npy and .npz, Matrix Market, MATLAB (levels 4 and 5), IDL save files, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files.
+Readers and writers for WAV, JPEG, PNG, Netpbm, CSV, NumPy .npy and .npz, Matrix Market, MATLAB (levels 4, 5 and 7.3), IDL save files, HDF5 and NetCDF-4, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files.
 
-Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · book chapter: [foundations](foundations/index.md) · 12 items
+Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · book chapter: [foundations](foundations/index.md) · 18 items
 
 #### Audio
 
@@ -1052,6 +1052,9 @@ Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · b
 - [MATLAB level-5 MAT-files](foundations/scientific-files.md#matlab-level-5-files)
 - [MATLAB level-4 MAT-files and version detection](foundations/scientific-files.md#matlab-level-4-files)
 - [IDL save files (`readsav`), compressed or not, with pointers and structures](foundations/scientific-files.md#idl-save-files)
+- [HDF5 files: groups, datasets, attributes, chunked and compressed data (read-only)](foundations/scientific-files.md#hdf5-matlab-v73-and-netcdf-4)
+- [MATLAB v7.3 MAT-files](foundations/scientific-files.md#hdf5-matlab-v73-and-netcdf-4)
+- [NetCDF-4 files](foundations/scientific-files.md#hdf5-matlab-v73-and-netcdf-4)
 - [Harwell-Boeing files](foundations/scientific-files.md#harwell-boeing)
 - [NetCDF-3 files](foundations/scientific-files.md#netcdf-3)
 - [Fortran unformatted sequential files](foundations/scientific-files.md#fortran-records-and-arff)

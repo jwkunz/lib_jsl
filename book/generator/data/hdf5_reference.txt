@@ -1,0 +1,13 @@
+basic.h5 a 12 66.0 257.0
+basic.h5 big_endian 3 6.0 14.0
+basic.h5 chunked 10000 49995000.0 199960004.0
+basic.h5 chunked_plain 300 44850.0 179704.0
+basic.h5 group/inner/deep 5 2.5 10.0
+basic.h5 group/uints 3 258.0 770.0
+basic.h5 ints 10 -5.0 -8.0
+basic.h5 scalar 1 2.5 2.5
+nc4.nc station 4 0.0 0.0
+nc4.nc station_id 4 50.0 130.0
+nc4.nc sub/x 4 10.0 30.0
+nc4.nc temp 20 95.0 392.0
+nc4.nc time 5 10.0 40.0

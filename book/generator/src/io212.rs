@@ -10,6 +10,27 @@ use lib_jsl_file_io::*;
 use num_complex::Complex;
 use std::collections::HashMap;
 
+/// HDF5 files written by h5py and netCDF4: how many numeric datasets the library reads to the sums
+/// h5py computes (`data/make_hdf5_refs.py`), counting chunked, filtered and big-endian ones.
+fn hdf5_check() -> (usize, usize) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/file_io/tests/data/hdf5");
+    let (mut ok, mut total) = (0, 0);
+    for line in include_str!("../data/hdf5_reference.txt").lines() {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let (file, path, count) = (f[0], f[1], f[2].parse::<usize>().unwrap());
+        let (sum, weighted) = (f[3].parse::<f64>().unwrap(), f[4].parse::<f64>().unwrap());
+        total += 1;
+        let Ok(h) = read_hdf5_file(dir.join(file)) else { continue };
+        let Some(H5Object::Dataset(d)) = h.root.path(path) else { continue };
+        let Some(v) = d.data.to_f64() else { continue };
+        let w: f64 = v.iter().enumerate().map(|(i, x)| x * ((i % 7 + 1) as f64)).sum();
+        if v.len() == count && v.iter().sum::<f64>() == sum && w == weighted {
+            ok += 1;
+        }
+    }
+    (ok, total)
+}
+
 fn io_dir() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join("io")
 }
@@ -324,6 +345,10 @@ pub fn generate() {
     // IDL save files: the 47 files of SciPy's test suite against what `readsav` returns.
     let (idl_ok, idl_total) = idl_check();
     rows.push(vec!["IDL save file".into(), "SciPy's 47 test files: scalars of every type, arrays to 8-D, strings, structures, pointers, compressed".into(), format!("{idl_ok} of {idl_total} identical to `readsav`"), "(SciPy has no writer)".into()]);
+
+    // HDF5 (release 2.31): datasets of files written by h5py and netCDF4.
+    let (h5_ok, h5_total) = hdf5_check();
+    rows.push(vec!["HDF5 (h5py, netCDF4)".into(), "Numeric datasets: contiguous, chunked with deflate and shuffle, big-endian, scalar, nested groups, NetCDF-4".into(), format!("{h5_ok} of {h5_total} identical to h5py"), "(read-only)".into()]);
 
     // NumPy .npz archives (release 2.24): five archives written by NumPy and Python's zipfile,
     // compared member by member with what NumPy reads, and three the library writes.

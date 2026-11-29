@@ -129,7 +129,7 @@ Where SciPy's values are accurate the two agree to $10^{-10}$ or better, and the
 
 **Weaknesses**
 
-- Large $q$ or $c$ need large matrices and long series. The modified Mathieu functions stay accurate to $10^{-14}$ (by the Wronskian test below) up to $q = 10^4$. Beyond that, and for large $z$ earlier, the product series needs Bessel functions of order up to about $8\sqrt q$ at the small argument $\sqrt q\,e^{-z}$, which overflow, and the result is NaN rather than a wrong number (2 of 20 cases at $q = 2 \times 10^4$).
+- Large $q$ or $c$ need large matrices and long series. The modified Mathieu functions stay accurate to $10^{-14}$ (by the Wronskian test below) up to $q = 10^4$. Beyond that, and for large $z$ earlier, the product series needs Bessel functions of order up to about $8\sqrt q$ at the small argument $\sqrt q\,e^{-z}$, which underflow, while those at the large argument overflow, so the products are $0 \cdot \infty$. Since 2.40 the functions fall back, where the direct evaluation is not finite, to a scaled one that holds every Bessel function as a sign and a logarithm (Miller's backward recurrence for $J$, the forward recurrence for $Y$, both rescaled), and the products are formed as $e^{\ln a + \ln b}$. It agrees with the direct one to $10^{-9}$ where both are finite, and keeps the Wronskian at $2/\pi$ to $10^{-7}$ at $q = 2.5 \times 10^4$ and $10^5$ (the tests' limit; the cost is the eigenproblem and the tables, which grow with $\sqrt q$).
 - `pbwa` is limited, like SciPy's, to $|a|, |x| \lesssim 5$.
 - No Mathieu functions of complex argument.
 

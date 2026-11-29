@@ -20,9 +20,9 @@ work as well as use them.
 
 | | |
 |---|---|
-| Version | 2.39.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Version | 2.40.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
 | Algorithms | 688 algorithms and components across 23 library crates |
-| Tests | 1,571 unit tests, doctests and example builds; `cargo clippy` clean |
+| Tests | 1,577 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -195,11 +195,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.39 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.40 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases**, from the smallest to the largest piece of work:
-  2.40, Mathieu range and Qhull options ([#48](https://github.com/jwkunz/lib_jsl/issues/48));
   2.41, Delaunay ties, multivariate samplers, `pbwa` range ([#49](https://github.com/jwkunz/lib_jsl/issues/49));
   2.42, sparse ordering quality ([#50](https://github.com/jwkunz/lib_jsl/issues/50));
   2.43, Qhull facet merging ([#51](https://github.com/jwkunz/lib_jsl/issues/51));

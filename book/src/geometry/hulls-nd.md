@@ -74,6 +74,8 @@ On a sphere, the convex hull of the points is their Delaunay triangulation on th
 ```
 
 - Facets are always simplices: SciPy's `Qt` (triangulated output) convention. Qhull's facet merging for nearly coplanar points is replaced by the tolerance that treats such points as inside.
+- `VoronoiNd::new_furthest_site` is the dual of the furthest-site triangulation: its vertices are the circumcentres of the furthest-site simplices, only the vertices of the convex hull have regions, and every region is unbounded (checked against `Voronoi(furthest_site=True)`: the same vertices, ridges and non-empty regions).
+- `QhullOptions::parse("QJ1e-9 E1e-12")` takes the part of Qhull's option string that this implementation can honour: `QJ[n]` joggles the input by up to $n$ times its extent, which makes degenerate input simplicial (a flat point set gives a sliver hull, not an error), and `E<n>` sets the tolerance for points on a facet. `Qt`, `Qbb`, `Qz`, `Qc`, `Pp` and `Qx` are accepted because they are always on or without effect here; anything else is an error, so that no option is silently ignored. `ConvexHullNd::with_options`, `DelaunayNd::with_options` and `VoronoiNd::with_options` take them.
 - `ConvexHullNd::vertices` is sorted; SciPy's is sorted in 3-D and above and counter-clockwise in 2-D.
 - In three or more dimensions `VoronoiNd` leaves out ridges from Delaunay edges that belong to a single simplex. Such a ridge has one finite vertex, and Qhull omits it.
 - The routines are written for clarity in dense arithmetic; Qhull is faster on large sets.
@@ -110,7 +112,7 @@ The properties that define it hold as well: every circumsphere contains all the 
 
 - The size of hulls and triangulations grows like $n^{\lfloor d/2 \rfloor}$ in the worst case, which limits practical use to about eight dimensions.
 - Floating-point predicates with a tolerance, not exact arithmetic: badly degenerate inputs can produce slivers that Qhull's facet merging would avoid.
-- `add_points` recomputes the hull or triangulation from all the points, which costs as much as starting again (SciPy's updates the structure in place). There is no furthest-site *Voronoi* diagram, only the triangulation.
+- `ConvexHullNd::add_points` grows the hull in place, as Quickhull does (only the new points outside the hull are added, each replacing the facets it sees); `DelaunayNd::add_points` still recomputes from all the points, because the lifted coordinates are scaled to the bounding box of the points, which changes when points are added.
 
 ## Exercises
 

@@ -98,9 +98,12 @@ struct Facet {
     alive: bool,
 }
 
-/// The raw Quickhull result: facets as vertex lists with their hyperplanes and neighbours.
+/// The raw Quickhull result: facets as vertex lists with their hyperplanes and neighbours, and the
+/// interior point that orients them (a point that stays inside as the hull grows).
+#[derive(Clone, Debug)]
 struct Hull {
     facets: Vec<Facet>,
+    interior: Vec<f64>,
 }
 
 fn make_facet(points: &[Vec<f64>], vertices: Vec<usize>, interior: &[f64]) -> Facet {
@@ -180,6 +183,17 @@ fn quickhull(points: &[Vec<f64>], eps: f64) -> Result<Hull, ErrorsJSL> {
             facets[f].outside.push(p);
         }
     }
+    let mut hull = Hull { facets, interior };
+    expand(points, &mut hull, eps);
+    Ok(hull)
+}
+
+/// Adds the points that lie outside facets (already assigned to their facet's `outside` list) to the
+/// hull one at a time, the farthest of a facet first, until no facet has an outside point.
+fn expand(points: &[Vec<f64>], hull: &mut Hull, eps: f64) {
+    let d = hull.interior.len();
+    let interior = hull.interior.clone();
+    let facets = &mut hull.facets;
     while let Some(start) = facets.iter().position(|f| f.alive && !f.outside.is_empty()) {
         let fs = &facets[start];
         let apex = *fs.outside.iter().max_by(|&&a, &&b| (dot(&fs.normal, &points[a]) + fs.offset).total_cmp(&(dot(&fs.normal, &points[b]) + fs.offset))).unwrap();
@@ -250,7 +264,6 @@ fn quickhull(points: &[Vec<f64>], eps: f64) -> Result<Hull, ErrorsJSL> {
             }
         }
     }
-    Ok(Hull { facets })
 }
 // ANCHOR_END: quickhull
 
@@ -274,6 +287,67 @@ fn facet_area(points: &[Vec<f64>], verts: &[usize]) -> f64 {
     det(g).max(0.0).sqrt() / factorial(e.len())
 }
 
+/// Options in the spirit of Qhull's `qhull_options` string (SciPy's `qhull_options` argument),
+/// for the subset that this implementation can honour. [`QhullOptions::parse`] reads a string:
+///
+/// - `Qt` (triangulated output), `Qbb` (scale the lifted coordinate), `Qz` (a point at infinity),
+///   `Qc` and `Pp` are always on or without effect here, and are accepted;
+/// - `QJ` or `QJn` joggles the input: every coordinate is moved by a deterministic pseudo-random
+///   amount of up to `n` times the extent of the point set (default 3e-12), which makes
+///   degenerate input (cospherical points, coplanar facets) simplicial at the price of a result
+///   for the moved points;
+/// - `En` sets the distance below which a point counts as on a facet (absolute, as Qhull's
+///   `E` roundoff error), replacing the default derived from the coordinates.
+///
+/// Any other option is an error, so that nothing is silently ignored.
+#[derive(Clone, Debug, PartialEq, Default)]
+#[non_exhaustive]
+pub struct QhullOptions {
+    /// Joggle size relative to the extent of the points (`QJ`).
+    pub joggle: Option<f64>,
+    /// The coplanarity tolerance (`E`).
+    pub tolerance: Option<f64>,
+}
+
+impl QhullOptions {
+    /// Parses a Qhull option string such as `"Qt QJ1e-9 E1e-12"` (whitespace-separated; the empty
+    /// string gives the defaults).
+    pub fn parse(options: &str) -> Result<QhullOptions, ErrorsJSL> {
+        let mut out = QhullOptions::default();
+        for token in options.split_whitespace() {
+            match token {
+                "Qt" | "Qbb" | "Qz" | "Qc" | "Pp" | "Qx" => {}
+                "QJ" => out.joggle = Some(3e-12),
+                t if t.starts_with("QJ") => out.joggle = Some(t[2..].parse().map_err(|_| ErrorsJSL::InvalidInputRange("QJ needs a number, as in QJ1e-9"))?),
+                t if t.starts_with('E') && t.len() > 1 => out.tolerance = Some(t[1..].parse().map_err(|_| ErrorsJSL::InvalidInputRange("E needs a number, as in E1e-12"))?),
+                _ => return Err(ErrorsJSL::InvalidInputRange("unsupported Qhull option (supported: Qt, Qbb, Qz, Qc, Pp, Qx, QJ[n], E<n>)")),
+            }
+        }
+        Ok(out)
+    }
+
+    /// The points moved by the joggle, if there is one.
+    fn joggled(&self, points: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let Some(size) = self.joggle else { return points.to_vec() };
+        let d = points.first().map_or(0, |p| p.len());
+        let extent = (0..d).map(|k| points.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max) - points.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)).fold(0.0f64, f64::max).max(f64::MIN_POSITIVE);
+        let mut state = 0xD1B5_4A32_D192_ED03u64;
+        points
+            .iter()
+            .map(|p| {
+                p.iter()
+                    .map(|&x| {
+                        state ^= state << 13;
+                        state ^= state >> 7;
+                        state ^= state << 17;
+                        x + ((state >> 11) as f64 / (1u64 << 53) as f64 - 0.5) * 2.0 * size * extent
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+}
+
 // ANCHOR: convex_hull_nd
 /// The convex hull of points in any dimension `d ≥ 2` (SciPy's `ConvexHull`), with simplicial
 /// facets. Points within a small tolerance of a facet are treated as inside.
@@ -293,46 +367,98 @@ pub struct ConvexHullNd {
     /// The `d`-volume enclosed and the `(d − 1)`-volume of the boundary.
     pub volume: f64,
     pub area: f64,
+    /// The Quickhull state, kept so that points can be added without starting over.
+    hull: Hull,
+    eps: f64,
+    /// The points the hull was computed from (the joggled ones, with `QJ`).
+    work: Vec<Vec<f64>>,
+    options: QhullOptions,
 }
 
 impl ConvexHullNd {
     pub fn new(points: &[Vec<f64>]) -> Result<ConvexHullNd, ErrorsJSL> {
+        Self::with_options(points, &QhullOptions::default())
+    }
+
+    /// As [`ConvexHullNd::new`] with Qhull-style options (see [`QhullOptions`]).
+    pub fn with_options(points: &[Vec<f64>], options: &QhullOptions) -> Result<ConvexHullNd, ErrorsJSL> {
         let d = points.first().map_or(0, |p| p.len());
         if points.iter().any(|p| p.len() != d || p.iter().any(|v| !v.is_finite())) {
             return Err(ErrorsJSL::InvalidInputRange("points must be finite and of one dimension"));
         }
-        let hull = quickhull(points, default_eps(points))?;
+        let work = options.joggled(points);
+        let eps = options.tolerance.unwrap_or_else(|| default_eps(&work));
+        let hull = quickhull(&work, eps)?;
+        Ok(Self::from_hull(points.to_vec(), work, hull, eps, options.clone()))
+    }
+
+    fn from_hull(points: Vec<Vec<f64>>, work: Vec<Vec<f64>>, hull: Hull, eps: f64, options: QhullOptions) -> ConvexHullNd {
+        let d = hull.interior.len();
         let alive: Vec<usize> = (0..hull.facets.len()).filter(|&i| hull.facets[i].alive).collect();
         let index: HashMap<usize, usize> = alive.iter().enumerate().map(|(k, &i)| (i, k)).collect();
         let simplices: Vec<Vec<usize>> = alive.iter().map(|&i| hull.facets[i].vertices.clone()).collect();
-        let equations = alive.iter().map(|&i| {
-            let mut e = hull.facets[i].normal.clone();
-            e.push(hull.facets[i].offset);
-            e
-        }).collect();
+        // Everything is computed from the points the hull was built on (the joggled ones, with `QJ`,
+        // as Qhull does); `points` keeps the input.
+        let equations: Vec<Vec<f64>> = alive
+            .iter()
+            .map(|&i| {
+                let mut e = hull.facets[i].normal.clone();
+                e.push(hull.facets[i].offset);
+                e
+            })
+            .collect();
         let neighbors = alive.iter().map(|&i| hull.facets[i].neighbors.iter().map(|g| index[g]).collect()).collect();
         let mut vertices: Vec<usize> = simplices.iter().flatten().copied().collect();
         vertices.sort_unstable();
         vertices.dedup();
         // Volume from a cone over each facet with apex at the vertex centroid.
-        let c: Vec<f64> = (0..d).map(|k| vertices.iter().map(|&v| points[v][k]).sum::<f64>() / vertices.len() as f64).collect();
+        let c: Vec<f64> = (0..d).map(|k| vertices.iter().map(|&v| work[v][k]).sum::<f64>() / vertices.len() as f64).collect();
         let mut volume = 0.0;
         let mut area = 0.0;
-        for (s, &i) in simplices.iter().zip(&alive) {
-            let a = facet_area(points, s);
+        for (s, e) in simplices.iter().zip(&equations) {
+            let a = facet_area(&work, s);
             area += a;
-            let f = &hull.facets[i];
-            volume += a * (-(dot(&f.normal, &c) + f.offset)) / d as f64;
+            volume += a * (-(dot(&e[..d], &c) + e[d])) / d as f64;
         }
-        Ok(ConvexHullNd { points: points.to_vec(), simplices, equations, neighbors, vertices, volume, area })
+        ConvexHullNd { points, simplices, equations, neighbors, vertices, volume, area, hull, eps, work, options }
     }
 
-    /// Adds points (SciPy's `add_points`): the new points get the next indices, and the hull is
-    /// recomputed from all the points, so the result is that of a fresh `new` on the union.
+    /// Adds points (SciPy's `add_points`): the new points get the next indices. The hull is grown
+    /// from its current state, as Quickhull does: only the new points that lie outside it are
+    /// added, each replacing the facets it sees, and nothing is recomputed for the rest. The hull
+    /// is that of the union (the order of the simplices may differ from a fresh computation).
     pub fn add_points(&mut self, new: &[Vec<f64>]) -> Result<(), ErrorsJSL> {
-        let mut all = self.points.clone();
-        all.extend_from_slice(new);
-        *self = ConvexHullNd::new(&all)?;
+        let d = self.hull.interior.len();
+        if new.iter().any(|p| p.len() != d || p.iter().any(|v| !v.is_finite())) {
+            return Err(ErrorsJSL::InvalidInputRange("points must be finite and of the hull's dimension"));
+        }
+        if new.is_empty() {
+            return Ok(());
+        }
+        let first = self.points.len();
+        let mut points = std::mem::take(&mut self.points);
+        points.extend_from_slice(new);
+        // The joggle of the old points is kept; the new points are joggled the same way.
+        let mut work = std::mem::take(&mut self.work);
+        let moved = if self.options.joggle.is_some() { self.options.joggled(&points)[first..].to_vec() } else { new.to_vec() };
+        work.extend(moved);
+        let eps = self.eps.max(if self.options.tolerance.is_some() { 0.0 } else { default_eps(&work) });
+        let mut hull = std::mem::replace(&mut self.hull, Hull { facets: Vec::new(), interior: Vec::new() });
+        for p in first..work.len() {
+            let best = hull
+                .facets
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| f.alive)
+                .map(|(i, f)| (i, dot(&f.normal, &work[p]) + f.offset))
+                .filter(|(_, dist)| *dist > eps)
+                .max_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((f, _)) = best {
+                hull.facets[f].outside.push(p);
+            }
+        }
+        expand(&work, &mut hull, eps);
+        *self = Self::from_hull(points, work, hull, eps, self.options.clone());
         Ok(())
     }
 }
@@ -389,7 +515,14 @@ fn invert(m: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
 
 impl DelaunayNd {
     pub fn new(points: &[Vec<f64>]) -> Result<DelaunayNd, ErrorsJSL> {
-        Self::build(points, false)
+        Self::build(points, false, &QhullOptions::default())
+    }
+
+    /// As [`DelaunayNd::new`] with Qhull-style options (see [`QhullOptions`]): `QJ` moves the
+    /// points by a larger amount than the built-in tiny joggle, and `E` sets the tolerance of the
+    /// lifted hull.
+    pub fn with_options(points: &[Vec<f64>], options: &QhullOptions) -> Result<DelaunayNd, ErrorsJSL> {
+        Self::build(points, false, options)
     }
 
     /// The furthest-site Delaunay triangulation (SciPy's `Delaunay(furthest_site=True)`): the
@@ -397,7 +530,12 @@ impl DelaunayNd {
     /// the lifted hull. It triangulates the convex hull of the points, using only the points that
     /// are vertices of the hull; the others appear in no simplex.
     pub fn new_furthest_site(points: &[Vec<f64>]) -> Result<DelaunayNd, ErrorsJSL> {
-        Self::build(points, true)
+        Self::build(points, true, &QhullOptions::default())
+    }
+
+    /// The furthest-site triangulation with Qhull-style options.
+    pub fn new_furthest_site_with_options(points: &[Vec<f64>], options: &QhullOptions) -> Result<DelaunayNd, ErrorsJSL> {
+        Self::build(points, true, options)
     }
 
     /// Adds points (SciPy's `add_points`): the new points get the next indices. The triangulation
@@ -405,21 +543,23 @@ impl DelaunayNd {
     pub fn add_points(&mut self, new: &[Vec<f64>]) -> Result<(), ErrorsJSL> {
         let mut all = self.points.clone();
         all.extend_from_slice(new);
-        *self = Self::build(&all, self.furthest_site)?;
+        *self = Self::build(&all, self.furthest_site, &QhullOptions::default())?;
         Ok(())
     }
 
-    fn build(points: &[Vec<f64>], furthest_site: bool) -> Result<DelaunayNd, ErrorsJSL> {
+    fn build(points: &[Vec<f64>], furthest_site: bool, options: &QhullOptions) -> Result<DelaunayNd, ErrorsJSL> {
         let d = points.first().map_or(0, |p| p.len());
         if d < 1 || points.iter().any(|p| p.len() != d || p.iter().any(|v| !v.is_finite())) {
             return Err(ErrorsJSL::InvalidInputRange("points must be finite and of one dimension"));
         }
-        // Scale to a unit box (Qhull's Qbb) and lift, with a tiny deterministic joggle.
-        let lo: Vec<f64> = (0..d).map(|k| points.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)).collect();
-        let hi: Vec<f64> = (0..d).map(|k| points.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)).collect();
+        // Scale to a unit box (Qhull's Qbb) and lift, with a tiny deterministic joggle (and the
+        // larger one that `QJ` asks for).
+        let moved = options.joggled(points);
+        let lo: Vec<f64> = (0..d).map(|k| moved.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)).collect();
+        let hi: Vec<f64> = (0..d).map(|k| moved.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)).collect();
         let scale = (0..d).map(|k| hi[k] - lo[k]).fold(0.0f64, f64::max).max(f64::MIN_POSITIVE);
         let mut state = 0x9E3779B97F4A7C15u64;
-        let lifted: Vec<Vec<f64>> = points
+        let lifted: Vec<Vec<f64>> = moved
             .iter()
             .map(|p| {
                 let mut q: Vec<f64> = p.iter().zip(&lo).map(|(x, l)| (x - l) / scale).collect();
@@ -439,7 +579,7 @@ impl DelaunayNd {
         let mut top: Vec<f64> = vec![0.5; d];
         top.push(if furthest_site { -1e3 * (d as f64 + 1.0) } else { 1e3 * (d as f64 + 1.0) });
         with_top.push(top);
-        let hull = quickhull(&with_top, 1e2 * (d as f64 + 1.0) * f64::EPSILON * 4.0)?;
+        let hull = quickhull(&with_top, options.tolerance.unwrap_or(1e2 * (d as f64 + 1.0) * f64::EPSILON * 4.0))?;
         let wanted = |nz: f64| if furthest_site { nz > 1e-6 } else { nz < -1e-6 };
         let alive: Vec<usize> = (0..hull.facets.len()).filter(|&i| hull.facets[i].alive && wanted(hull.facets[i].normal[d]) && !hull.facets[i].vertices.contains(&points.len())).collect();
         let index: HashMap<usize, usize> = alive.iter().enumerate().map(|(k, &i)| (i, k)).collect();
@@ -518,11 +658,30 @@ pub struct VoronoiNd {
     pub ridge_vertices: Vec<Vec<Option<usize>>>,
     /// For each input point, the vertices of its region (unordered), with `None` if unbounded.
     pub regions: Vec<Vec<Option<usize>>>,
+    /// Whether this is the furthest-site diagram.
+    pub furthest_site: bool,
 }
 
 impl VoronoiNd {
     pub fn new(points: &[Vec<f64>]) -> Result<VoronoiNd, ErrorsJSL> {
-        let tri = DelaunayNd::new(points)?;
+        Self::build(points, false, &QhullOptions::default())
+    }
+
+    /// The furthest-site Voronoi diagram (SciPy's `Voronoi(furthest_site=True)`): the dual of the
+    /// furthest-site Delaunay triangulation, whose cells are the points of the plane (or space) for
+    /// which a given input point is the *farthest*. Only the vertices of the convex hull have a
+    /// region, and every region is unbounded; the other points get empty regions.
+    pub fn new_furthest_site(points: &[Vec<f64>]) -> Result<VoronoiNd, ErrorsJSL> {
+        Self::build(points, true, &QhullOptions::default())
+    }
+
+    /// As [`VoronoiNd::new`] or [`VoronoiNd::new_furthest_site`] with Qhull-style options.
+    pub fn with_options(points: &[Vec<f64>], furthest_site: bool, options: &QhullOptions) -> Result<VoronoiNd, ErrorsJSL> {
+        Self::build(points, furthest_site, options)
+    }
+
+    fn build(points: &[Vec<f64>], furthest_site: bool, options: &QhullOptions) -> Result<VoronoiNd, ErrorsJSL> {
+        let tri = if furthest_site { DelaunayNd::new_furthest_site_with_options(points, options)? } else { DelaunayNd::with_options(points, options)? };
         let vertices: Vec<Vec<f64>> = tri.simplices.iter().map(|s| circumcenter(&s.iter().map(|&i| &points[i]).collect::<Vec<_>>()).unwrap_or_else(|| vec![f64::NAN; points[0].len()])).collect();
         // Ridges: point pairs sharing a Delaunay edge, with the simplices around that edge.
         let mut ridges: HashMap<[usize; 2], Vec<usize>> = HashMap::new();
@@ -563,7 +722,7 @@ impl VoronoiNd {
             ridge_points.push(key);
             ridge_vertices.push(vs);
         }
-        Ok(VoronoiNd { points: points.to_vec(), vertices, ridge_points, ridge_vertices, regions })
+        Ok(VoronoiNd { points: points.to_vec(), vertices, ridge_points, ridge_vertices, regions, furthest_site })
     }
 }
 // ANCHOR_END: voronoi_nd
@@ -809,5 +968,88 @@ mod tests {
         let s3 = 1.0 / 3f64.sqrt();
         assert!(sv.vertices.iter().all(|v| v.iter().all(|c| (c.abs() - s3).abs() < 1e-12)));
         assert!(sv.calculate_areas(&pts).iter().all(|a| (a - 4.0 * std::f64::consts::PI / 6.0).abs() < 1e-12));
+    }
+
+    #[test]
+    fn furthest_site_voronoi_matches_scipy() {
+        // SciPy 1.17: Voronoi(default_rng(3).random((9, 2)), furthest_site=True).
+        let pts: Vec<Vec<f64>> = [
+            [0.08564916714362436, 0.2368105065960997],
+            [0.8012744652063969, 0.5821620360643678],
+            [0.09412864224039919, 0.4331269402364738],
+            [0.479051298140834, 0.15973891463707857],
+            [0.7345771514092145, 0.11367201992140341],
+            [0.39122819049566204, 0.5167401826213637],
+            [0.4306280204141778, 0.5867985714381407],
+            [0.7378377872921602, 0.9562672548360985],
+            [0.28420116374879145, 0.648547207079825],
+        ]
+        .iter()
+        .map(|p| p.to_vec())
+        .collect();
+        let v = VoronoiNd::new_furthest_site(&pts).unwrap();
+        assert!(v.furthest_site);
+        let mut verts: Vec<(i64, i64)> = v.vertices.iter().map(|p| ((p[0] * 1e8).round() as i64, (p[1] * 1e8).round() as i64)).collect();
+        verts.sort_unstable();
+        let want: [(f64, f64); 5] = [(-0.5817794072, 0.5400699217), (0.4785632495, 0.535966657), (0.7308321403, 0.3072845296), (1.4327916019, -0.5564564445), (4.489001782, 21.6705920953)];
+        let mut want: Vec<(i64, i64)> = want.iter().map(|p| ((p.0 * 1e8).round() as i64, (p.1 * 1e8).round() as i64)).collect();
+        want.sort_unstable();
+        assert_eq!(verts.len(), 5);
+        for (a, b) in verts.iter().zip(&want) {
+            assert!((a.0 - b.0).abs() < 200 && (a.1 - b.1).abs() < 2000, "{a:?} {b:?}");
+        }
+        let mut rp: Vec<[usize; 2]> = v.ridge_points.clone();
+        rp.sort_unstable();
+        assert_eq!(rp, vec![[0, 2], [0, 3], [0, 4], [0, 7], [1, 4], [1, 7], [2, 7], [2, 8], [3, 4], [4, 7], [7, 8]]);
+        // Only the hull vertices have regions, and all of them are unbounded.
+        let with_region: Vec<usize> = (0..pts.len()).filter(|&i| !v.regions[i].is_empty()).collect();
+        assert_eq!(with_region, vec![0, 1, 2, 3, 4, 7, 8]);
+        assert!(with_region.iter().all(|&i| v.regions[i].contains(&None)));
+    }
+
+    #[test]
+    fn adding_points_grows_the_hull_in_place() {
+        for d in [2usize, 3, 4] {
+            let all = lcg(60, d, 21 + d as u64);
+            let mut h = ConvexHullNd::new(&all[..20]).unwrap();
+            // One batch, then single points; each state equals a fresh hull of the same points.
+            h.add_points(&all[20..35]).unwrap();
+            let fresh = ConvexHullNd::new(&all[..35]).unwrap();
+            assert_eq!(h.vertices, fresh.vertices, "d = {d}");
+            assert!((h.volume - fresh.volume).abs() < 1e-12 * (1.0 + fresh.volume) && (h.area - fresh.area).abs() < 1e-12 * (1.0 + fresh.area));
+            for k in 35..60 {
+                h.add_points(&all[k..k + 1]).unwrap();
+            }
+            let fresh = ConvexHullNd::new(&all).unwrap();
+            assert_eq!(h.vertices, fresh.vertices);
+            assert_eq!(h.simplices.len(), fresh.simplices.len());
+            assert!((h.volume - fresh.volume).abs() < 1e-12 * (1.0 + fresh.volume));
+            // Interior points change nothing.
+            let centre: Vec<f64> = (0..d).map(|k| all.iter().map(|p| p[k]).sum::<f64>() / all.len() as f64).collect();
+            let before = h.simplices.len();
+            h.add_points(&[centre]).unwrap();
+            assert_eq!(h.simplices.len(), before);
+            assert_eq!(h.points.len(), 61);
+        }
+    }
+
+    #[test]
+    fn qhull_options_are_parsed_and_joggle_makes_flat_input_valid() {
+        let o = QhullOptions::parse("Qt Qbb Qc QJ1e-9 E1e-12").unwrap();
+        assert_eq!((o.joggle, o.tolerance), (Some(1e-9), Some(1e-12)));
+        assert_eq!(QhullOptions::parse("QJ").unwrap().joggle, Some(3e-12));
+        assert_eq!(QhullOptions::parse("").unwrap(), QhullOptions::default());
+        assert!(QhullOptions::parse("Qs").is_err() && QhullOptions::parse("QJx").is_err());
+        // Points on a line: no hull without a joggle, a sliver with one (as in Qhull).
+        let line: Vec<Vec<f64>> = (0..6).map(|i| vec![i as f64, 2.0 * i as f64]).collect();
+        assert!(ConvexHullNd::new(&line).is_err());
+        let h = ConvexHullNd::with_options(&line, &QhullOptions::parse("QJ1e-6").unwrap()).unwrap();
+        assert!(h.volume > 0.0 && h.volume < 1e-3, "{}", h.volume);
+        assert_eq!(h.points, line);
+        // A grid is cospherical: a joggled Delaunay is a valid triangulation of the square.
+        let grid: Vec<Vec<f64>> = (0..4).flat_map(|i| (0..4).map(move |j| vec![i as f64, j as f64])).collect();
+        let t = DelaunayNd::with_options(&grid, &QhullOptions::parse("QJ1e-8").unwrap()).unwrap();
+        let area: f64 = t.simplices.iter().map(|s| det((1..=2).map(|k| sub(&grid[s[k]], &grid[s[0]])).collect()).abs() / 2.0).sum();
+        assert!((area - 9.0).abs() < 1e-6, "{area}");
     }
 }

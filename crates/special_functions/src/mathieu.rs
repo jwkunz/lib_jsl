@@ -183,6 +183,14 @@ fn modified(m: usize, q: f64, z: f64, kind: usize, sine: bool) -> (f64, f64) {
     if q <= 0.0 || (sine && m == 0) {
         return (f64::NAN, f64::NAN);
     }
+    let direct = modified_direct(m, q, z, kind, sine);
+    if direct.0.is_finite() && direct.1.is_finite() { direct } else { modified_scaled(m, q, z, kind, sine) }
+}
+
+/// The product series with the Bessel functions evaluated directly: fast, and exact to rounding
+/// until the high-order functions overflow or underflow (a product of an underflowed `J` and an
+/// overflowed `Y` is NaN), which happens beyond about `q = 2·10⁴`.
+fn modified_direct(m: usize, q: f64, z: f64, kind: usize, sine: bool) -> (f64, f64) {
     let f = Family::of(m, sine);
     let (_, c) = solve(f, m, q);
     let h = q.sqrt();
@@ -215,6 +223,123 @@ fn modified(m: usize, q: f64, z: f64, kind: usize, sine: bool) -> (f64, f64) {
     (val / eps, der / eps)
 }
 // ANCHOR_END: modified
+
+/// `ln|J_n(x)|` and the sign of `J_n(x)` for `n = 0..=nmax`, `x > 0`, by Miller's backward recurrence
+/// with rescaling, so that orders for which `J_n` underflows are still represented.
+fn j_table(x: f64, nmax: usize) -> Vec<(f64, f64)> {
+    const BIG: f64 = 1e200;
+    let start = nmax.max(x.ceil() as usize) + 60 + (x.sqrt() as usize) * 4;
+    let mut val = vec![0.0f64; start + 2];
+    let mut shift = vec![0i32; start + 2];
+    let mut sh = 0i32;
+    val[start] = 1e-200;
+    for n in (1..=start).rev() {
+        let mut v = 2.0 * n as f64 / x * val[n] - val[n + 1];
+        shift[n - 1] = sh;
+        if v.abs() > BIG {
+            // Rescale the two newest values; older (higher-order) ones keep their shift count.
+            val[n] /= BIG;
+            val[n - 1] = v / BIG;
+            sh += 1;
+            shift[n - 1] = sh;
+            shift[n] = sh;
+            v = val[n - 1];
+        }
+        val[n - 1] = v;
+    }
+    let lnb = BIG.ln();
+    // ln of u_n = |val_n| S^{shift_n}, and the normalisation J_0 + 2 Σ J_{2k} = 1.
+    let ln_u = |n: usize| if val[n] == 0.0 { f64::NEG_INFINITY } else { val[n].abs().ln() + shift[n] as f64 * lnb };
+    let top = (0..=start).map(&ln_u).fold(f64::NEG_INFINITY, f64::max);
+    let mut sum = 0.0;
+    for n in (0..=start).step_by(2) {
+        let t = (ln_u(n) - top).exp() * val[n].signum();
+        sum += if n == 0 { t } else { 2.0 * t };
+    }
+    let ln_norm = top + sum.abs().ln();
+    (0..=nmax).map(|n| (val[n].signum() * sum.signum(), ln_u(n) - ln_norm)).collect()
+}
+
+/// `ln|Y_n(x)|` and the sign for `n = 0..=nmax` by the (stable) forward recurrence, rescaled.
+fn y_table(x: f64, nmax: usize) -> Vec<(f64, f64)> {
+    let (_, y0) = bessel_jy_integer(0, x);
+    let (_, y1) = bessel_jy_integer(1, x);
+    let mut out = Vec::with_capacity(nmax + 1);
+    let (mut a, mut b, mut ln_scale) = (y0, y1, 0.0f64);
+    out.push((a.signum(), a.abs().ln()));
+    if nmax >= 1 {
+        out.push((b.signum(), b.abs().ln()));
+    }
+    for n in 1..nmax {
+        let c = 2.0 * n as f64 / x * b - a;
+        a = b;
+        b = c;
+        if b.abs() > 1e200 {
+            a /= 1e200;
+            b /= 1e200;
+            ln_scale += 1e200f64.ln();
+        }
+        out.push((b.signum(), b.abs().ln() + ln_scale));
+    }
+    out
+}
+
+/// A signed logarithm times another: `s₁ s₂ e^{l₁ + l₂}`.
+fn lprod(a: (f64, f64), b: (f64, f64)) -> f64 {
+    if a.1 == f64::NEG_INFINITY || b.1 == f64::NEG_INFINITY {
+        0.0
+    } else {
+        a.0 * b.0 * (a.1 + b.1).exp()
+    }
+}
+
+/// The same series as [`modified_direct`] with the Bessel functions held as signs and logarithms,
+/// so that no product of a tiny and a huge factor is ever formed in floating point as `0 · ∞`.
+/// Used where the direct evaluation is not finite.
+fn modified_scaled(m: usize, q: f64, z: f64, kind: usize, sine: bool) -> (f64, f64) {
+    let f = Family::of(m, sine);
+    let (_, c) = solve(f, m, q);
+    let h = q.sqrt();
+    let (u1, u2) = (h * (-z).exp(), h * z.exp());
+    let s = (0..c.len()).max_by(|&a, &b| c[a].abs().total_cmp(&c[b].abs())).unwrap();
+    let off = match f {
+        Family::CeEven => 0,
+        Family::CeOdd | Family::SeOdd => 1,
+        Family::SeEven => 2,
+    } as i64;
+    let nmax = c.len() + s + off as usize + 3;
+    let jt = j_table(u1, nmax);
+    let ct = if kind == 1 { j_table(u2, nmax) } else { y_table(u2, nmax) };
+    // The table value at an integer order of any sign: J_{−n} = (−1)^n J_n, and likewise for Y.
+    let at = |t: &[(f64, f64)], n: i64| {
+        let (sg, l) = t[n.unsigned_abs() as usize];
+        (if n < 0 && n % 2 != 0 { -sg } else { sg }, l)
+    };
+    let minus = sine;
+    let n0 = f.index(m) as i64;
+    let sk = s as i64;
+    let (mut val, mut der) = (0.0, 0.0);
+    for (k, ck) in c.iter().enumerate() {
+        let k = k as i64;
+        let sign = if (k + n0) % 2 == 0 { 1.0 } else { -1.0 };
+        let w = sign * ck / c[s];
+        let pm = if minus { -1.0 } else { 1.0 };
+        let (oa, ob) = (k - sk, k + sk + off);
+        // J(u₁) of order oa with C(u₂) of order ob, and J(u₁) of order ob with C(u₂) of order oa.
+        let (j_a, c_b, j_b, c_a) = (at(&jt, oa), at(&ct, ob), at(&jt, ob), at(&ct, oa));
+        val += w * (lprod(j_a, c_b) + pm * lprod(j_b, c_a));
+        // Derivatives: f'(n) = (f(n−1) − f(n+1))/2; J(u₁)' brings −u₁, C(u₂)' brings +u₂.
+        let dprod_j_c = |jn: i64, cn: i64| -> f64 {
+            // (−u₁ J'_jn(u₁)) C_cn(u₂) + J_jn(u₁) (u₂ C'_cn(u₂))
+            let first = -u1 * 0.5 * (lprod(at(&jt, jn - 1), at(&ct, cn)) - lprod(at(&jt, jn + 1), at(&ct, cn)));
+            let second = u2 * 0.5 * (lprod(at(&jt, jn), at(&ct, cn - 1)) - lprod(at(&jt, jn), at(&ct, cn + 1)));
+            first + second
+        };
+        der += w * (dprod_j_c(oa, ob) + pm * dprod_j_c(ob, oa));
+    }
+    let eps = if f == Family::CeEven && s == 0 { 2.0 } else { 1.0 };
+    (val / eps, der / eps)
+}
 
 /// `Mc_m^{(1)}(z, q)` and its derivative (SciPy's `mathieu_modcem1`).
 pub fn mathieu_modcem1(m: usize, q: f64, z: f64) -> (f64, f64) {
@@ -256,6 +381,28 @@ mod tests {
         let (j, dj) = mathieu_modcem1(2, 3.0, 0.7);
         let (y, dy) = mathieu_modcem2(2, 3.0, 0.7);
         assert!((j * dy - dj * y - 2.0 / std::f64::consts::PI).abs() < 1e-10);
+    }
+
+    /// Where the direct product series is finite, the scaled evaluation (signs and logarithms of the
+    /// Bessel functions) gives the same numbers; beyond `q = 2·10⁴`, where the direct one gives NaN,
+    /// the scaled one keeps the Wronskian at 2/π.
+    #[test]
+    fn scaled_evaluation_agrees_and_extends_the_range() {
+        for &(m, q, z, sine) in &[(0usize, 5.0f64, 0.7f64, false), (2, 30.0, 1.1, false), (3, 100.0, 0.4, true), (1, 500.0, 0.9, true), (5, 2000.0, 1.3, false)] {
+            for kind in [1usize, 2] {
+                let (a, b) = (modified_direct(m, q, z, kind, sine), modified_scaled(m, q, z, kind, sine));
+                assert!((a.0 - b.0).abs() <= 1e-9 * (1.0 + a.0.abs()) && (a.1 - b.1).abs() <= 1e-9 * (1.0 + a.1.abs()), "m={m} q={q} z={z} kind={kind}: {a:?} vs {b:?}");
+            }
+        }
+        for q in [2.5e4, 1e5] {
+            for z in [0.3, 1.2] {
+                for (g1, g2, mm) in [(mathieu_modcem1 as fn(usize, f64, f64) -> (f64, f64), mathieu_modcem2 as fn(usize, f64, f64) -> (f64, f64), 0usize), (mathieu_modcem1, mathieu_modcem2, 3), (mathieu_modsem1, mathieu_modsem2, 2)] {
+                    let ((y1, d1), (y2, d2)) = (g1(mm, q, z), g2(mm, q, z));
+                    let w = y1 * d2 - d1 * y2;
+                    assert!((w - 2.0 / std::f64::consts::PI).abs() < 1e-7, "q = {q}, m = {mm}, z = {z}: {w}");
+                }
+            }
+        }
     }
 
     /// The Wronskian of the first and second kind is 2/π for every order, argument and `q`: a test

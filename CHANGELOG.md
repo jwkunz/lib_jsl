@@ -12,6 +12,24 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.40.0] - 2026-11-29
+
+### Added
+
+- `VoronoiNd::new_furthest_site` (SciPy's `Voronoi(furthest_site=True)`; ridges, vertices and regions identical to
+  SciPy's on a random test set; only hull vertices have regions, all unbounded).
+- `QhullOptions` (parsed from a Qhull option string: `QJ[n]` joggle, `E<n>` tolerance, and the options that are
+  always on here) with `ConvexHullNd::with_options`, `DelaunayNd::with_options`,
+  `DelaunayNd::new_furthest_site_with_options` and `VoronoiNd::with_options`. Unsupported options are errors.
+  With a joggle a flat point set gives a sliver hull instead of an error, as in Qhull.
+- Mathieu functions: a scaled evaluation of the Bessel product series (signs and logarithms) takes over where the
+  direct one overflows; the modified functions now work beyond q = 2·10⁴ (Wronskian 2/π to 1e-7 at q = 10⁵).
+
+### Changed
+
+- `ConvexHullNd::add_points` grows the hull incrementally (Quickhull's step for the new points outside it)
+  instead of recomputing; the result is the same hull.
+
 ## [2.39.0] - 2026-11-29
 
 ### Added

@@ -12,6 +12,27 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.35.0] - unreleased
+
+### Added
+
+- `trust_constr_with`: a choice of Hessian (`HessianUpdate::Bfgs`, `Sr1`, `Exact`, the last through the new
+  `ConstrainedProblem::lagrangian_hessian`) and a per-iteration callback that can stop the solve.
+- `FaqOptions::shuffle_input` for `quadratic_assignment_seeded`.
+
+### Changed
+
+- LSODA switches from Adams to BDF when the BDF step is at least 3 (was 5) times the stability-limited Adams
+  step. On the 200-unknown reaction-diffusion chain it now takes SciPy's 78 steps (was 776) and agrees with
+  SciPy's final state to 9e-9 (was 1e-7); the test suite and the other tables are unchanged.
+- `solve_ivp_sparse`: the minimum-degree ordering of the Newton matrices is computed once per sparsity pattern
+  instead of at every factorisation.
+
+### Not done
+
+- COBYQA, Powell's exact `cobyla` update rules, `shgo` simplicial sampling and SLSQP local solves, and
+  `bisplrep`'s exact knot placement remain open (#43).
+
 ## [2.34.0] - unreleased
 
 ### Added

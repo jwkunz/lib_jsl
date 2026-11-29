@@ -89,7 +89,7 @@ Adams methods have small stability regions: at order $q$ they are stable only wh
   iteration, so no Jacobian is formed;
 - the BDF step that the same error would allow, from the ratio of the two methods' error constants.
 
-LSODA switches to BDF when the BDF step is at least 5 times larger, and back to Adams when Adams could take a step as large as BDF.
+LSODA switches to BDF when the BDF step is at least 3 times larger (ODEPACK's ratio is 5; the library's smaller one is what makes it switch early on the reaction-diffusion chain below, as ODEPACK does, where a ratio of 5 left it with Adams for ten times as many steps), and back to Adams when Adams could take a step as large as BDF.
 On the Van der Pol oscillator with $\mu = 100$ this happens in every cycle. The fast jumps are non-stiff and the slow stretches stiff:
 
 ![Van der Pol solution](../generated/integration/ivp_vdp.svg)
@@ -232,7 +232,7 @@ Large stiff systems, such as discretised partial differential equations, have sp
 {{#include ../generated/integration/spl219_ode.md}}
 
 - **Radau** repeats SciPy's run exactly: the same steps, Jacobians and factorisations, with the final state to rounding. The grouped differences cut the evaluations of $f$ from 856 to 265. SciPy does not count its finite-difference evaluations in `nfev`, so its count is not shown.
-- **LSODA:** SciPy's ignores `jac_sparsity`. The library's LSODA, unlike ODEPACK's, stays with Adams steps for most of this run, needing ten times more steps but only one Jacobian.
+- **LSODA:** SciPy's ignores `jac_sparsity`. Both take 78 steps, switching to BDF after about 20 of them; the library forms 3 Jacobians against SciPy's 6 and its final state agrees with SciPy's to $9 \times 10^{-9}$ (both are accurate to the tolerance $10^{-8}$, so this measures their different rounding and step histories, not an error).
 
 **Strengths**
 

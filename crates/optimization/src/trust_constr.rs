@@ -133,6 +133,37 @@ fn byrd_omojokun_step(h: &dyn Fn(&[f64]) -> Vec<f64>, g: &[f64], a: &[Vec<f64>],
 /// Lagrangian Hessian is a damped BFGS approximation, and the multipliers are least-squares
 /// estimates. `max_iterations` counts SQP iterations over all barrier problems.
 pub fn trust_constr<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: ConstrainedOptions) -> Result<ConstrainedResult, ErrorsJSL> {
+    trust_constr_with(problem, x0, options, HessianUpdate::Bfgs, None)
+}
+
+/// How the Hessian of the Lagrangian is obtained (SciPy's `hess` argument).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum HessianUpdate {
+    /// Damped BFGS: always positive definite (SciPy's `BFGS()`).
+    Bfgs,
+    /// Symmetric rank-one: may be indefinite, which the trust region and the conjugate-gradient
+    /// iteration handle through negative curvature (SciPy's `SR1()`).
+    Sr1,
+    /// The exact Hessian from [`ConstrainedProblem::lagrangian_hessian`], evaluated at the current
+    /// point with the current multiplier estimates.
+    Exact,
+}
+
+/// What the callback of [`trust_constr_with`] sees after each iteration.
+#[derive(Clone, Copy, Debug)]
+pub struct TrustConstrState<'a> {
+    pub x: &'a [f64],
+    pub objective_value: f64,
+    pub iterations: usize,
+    /// The trust-region radius.
+    pub radius: f64,
+}
+
+/// [`trust_constr`] with a choice of the Hessian and a callback. The callback is called after every
+/// iteration and stops the solve by returning `true` (the result then has `converged = false`).
+/// `HessianUpdate::Exact` needs [`ConstrainedProblem::lagrangian_hessian`] to return the matrix.
+pub fn trust_constr_with<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: ConstrainedOptions, hessian: HessianUpdate, mut callback: Option<&mut dyn FnMut(&TrustConstrState) -> bool>) -> Result<ConstrainedResult, ErrorsJSL> {
     let n = x0.len();
     if n == 0 {
         return Err(ErrorsJSL::Misconfiguration("Initial parameters must be a non-empty vector."));
@@ -164,6 +195,7 @@ pub fn trust_constr<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: C
         (c, a)
     };
     let converged;
+    let mut stopped = false;
     let mut lambda: Vec<f64>;
     loop {
         // Solve the barrier problem for this μ.
@@ -182,6 +214,11 @@ pub fn trust_constr<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: C
                 break;
             }
             iterations += 1;
+            if hessian == HessianUpdate::Exact {
+                let (ne, ni) = (problem.equalities(&x).len(), ng);
+                let (eq, ineq): (Vec<f64>, Vec<f64>) = if lambda.len() == ne + ni { (lambda[..ne].to_vec(), lambda[ne..].to_vec()) } else { (vec![0.0; ne], vec![0.0; ni]) };
+                bfgs = problem.lagrangian_hessian(&x, &eq, &ineq).ok_or(ErrorsJSL::Misconfiguration("HessianUpdate::Exact needs the problem's lagrangian_hessian"))?;
+            }
             let hmul = |d: &[f64]| -> Vec<f64> {
                 let mut out = matvec(&bfgs, &d[..n]);
                 out.extend(d[n..].iter().map(|t| mu * t));
@@ -231,7 +268,18 @@ pub fn trust_constr<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: C
                 let bs = matvec(&bfgs, &sv);
                 let sbs = dot(&sv, &bs);
                 let sy = dot(&sv, &yv);
-                if sbs > 1e-300 {
+                if hessian == HessianUpdate::Sr1 {
+                    // B += (y − Bs)(y − Bs)ᵀ / ((y − Bs)ᵀ s), skipped when the denominator is small.
+                    let r: Vec<f64> = yv.iter().zip(&bs).map(|(y, b)| y - b).collect();
+                    let den = dot(&r, &sv);
+                    if den.abs() > 1e-8 * norm(&r) * norm(&sv) && den.abs() > 1e-300 {
+                        for i in 0..n {
+                            for j in 0..n {
+                                bfgs[i][j] += r[i] * r[j] / den;
+                            }
+                        }
+                    }
+                } else if hessian == HessianUpdate::Bfgs && sbs > 1e-300 {
                     if sy < 0.2 * sbs {
                         let theta = 0.8 * sbs / (sbs - sy);
                         yv = yv.iter().zip(&bs).map(|(y, b)| theta * y + (1.0 - theta) * b).collect();
@@ -248,6 +296,17 @@ pub fn trust_constr<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: C
                 x = x_new;
                 s = s_new;
             }
+            if let Some(cb) = callback.as_deref_mut() {
+                let state = TrustConstrState { x: &x, objective_value: problem.objective(&x), iterations, radius: delta };
+                if cb(&state) {
+                    stopped = true;
+                    break;
+                }
+            }
+        }
+        if stopped {
+            converged = false;
+            break;
         }
         if ng == 0 || iterations >= options.max_iterations {
             converged = iterations < options.max_iterations;
@@ -309,6 +368,45 @@ mod tests {
         fn equalities(&self, x: &[f64]) -> Vec<f64> {
             vec![x[0] * x[0] + x[1] * x[1] - 1.0]
         }
+    }
+
+    /// Circle with its exact Lagrangian Hessian.
+    struct ExactCircle;
+    impl ConstrainedProblem for ExactCircle {
+        fn objective(&self, x: &[f64]) -> f64 {
+            x[0] + x[1]
+        }
+        fn gradient(&self, _x: &[f64]) -> Vec<f64> {
+            vec![1.0, 1.0]
+        }
+        fn equalities(&self, x: &[f64]) -> Vec<f64> {
+            vec![x[0] * x[0] + x[1] * x[1] - 1.0]
+        }
+        fn equality_jacobian(&self, x: &[f64]) -> Vec<Vec<f64>> {
+            vec![vec![2.0 * x[0], 2.0 * x[1]]]
+        }
+        fn lagrangian_hessian(&self, _x: &[f64], eq: &[f64], _ineq: &[f64]) -> Option<Vec<Vec<f64>>> {
+            Some(vec![vec![2.0 * eq[0], 0.0], vec![0.0, 2.0 * eq[0]]])
+        }
+    }
+
+    #[test]
+    fn exact_and_sr1_hessians_and_the_callback() {
+        let o = ConstrainedOptions { tolerance: 1e-8, max_iterations: 1000 };
+        let s = 0.5f64.sqrt();
+        let exact = trust_constr_with(&ExactCircle, vec![2.0, 0.5], o, HessianUpdate::Exact, None).unwrap();
+        assert!(exact.converged && (exact.parameters[0] + s).abs() < 1e-7 && (exact.parameters[1] + s).abs() < 1e-7);
+        let sr1 = trust_constr_with(&Circle, vec![2.0, 0.5], o, HessianUpdate::Sr1, None).unwrap();
+        assert!(sr1.converged && (sr1.parameters[0] + s).abs() < 1e-6, "{:?}", sr1.parameters);
+        // Exact without the Hessian is refused; the callback sees every iteration and can stop.
+        assert!(trust_constr_with(&Circle, vec![2.0, 0.5], o, HessianUpdate::Exact, None).is_err());
+        let mut seen = 0;
+        let mut cb = |st: &TrustConstrState| {
+            seen += 1;
+            st.iterations >= 3
+        };
+        let stopped = trust_constr_with(&Circle, vec![2.0, 0.5], o, HessianUpdate::Bfgs, Some(&mut cb)).unwrap();
+        assert!(!stopped.converged && stopped.iterations == 3 && seen == 3);
     }
 
     #[test]

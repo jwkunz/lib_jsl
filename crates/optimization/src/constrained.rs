@@ -77,6 +77,12 @@ pub trait ConstrainedProblem {
         let m = self.inequalities(x).len();
         central_jacobian(&|z| self.inequalities(z), x, m)
     }
+    /// The Hessian of the Lagrangian `∇²f + Σ λ_i ∇²h_i + Σ μ_j ∇²g_j` (rows), with the sign
+    /// convention of the solvers, for `trust_constr_with` and `HessianUpdate::Exact`. The default,
+    /// `None`, means that it is not available.
+    fn lagrangian_hessian(&self, _x: &[f64], _equality_multipliers: &[f64], _inequality_multipliers: &[f64]) -> Option<Vec<Vec<f64>>> {
+        None
+    }
 }
 
 /// Settings for the constrained solvers.

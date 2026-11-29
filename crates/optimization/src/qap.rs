@@ -132,11 +132,16 @@ pub struct FaqOptions {
     /// Seeds: node `a` of `A` is matched to node `b` of `B` for each `(a, b)` (SciPy's
     /// `partial_match`). The other nodes are matched by the algorithm.
     pub partial_match: Vec<(usize, usize)>,
+    /// Shuffle the order of the unmatched nodes of `B` before solving, to break ties between equally
+    /// good assignments at random instead of by index (SciPy's `shuffle_input`). It has no effect
+    /// when the gradients are not degenerate. It needs the uniform source passed as
+    /// `randomized_start`.
+    pub shuffle_input: bool,
 }
 
 impl Default for FaqOptions {
     fn default() -> Self {
-        FaqOptions { maxiter: 30, tol: 0.03, partial_match: Vec::new() }
+        FaqOptions { maxiter: 30, tol: 0.03, partial_match: Vec::new(), shuffle_input: false }
     }
 }
 
@@ -144,6 +149,12 @@ impl FaqOptions {
     /// The defaults with the given seeds `(node of A, node of B)`.
     pub fn with_partial_match(partial_match: Vec<(usize, usize)>) -> Self {
         FaqOptions { partial_match, ..Default::default() }
+    }
+
+    /// Turns on `shuffle_input`.
+    pub fn with_shuffle_input(mut self) -> Self {
+        self.shuffle_input = true;
+        self
     }
 
     /// Sets the iteration limit and the tolerance.
@@ -181,7 +192,7 @@ fn doubly_stochastic(p: &Array2<f64>, tol: f64) -> Array2<f64> {
 /// the step size. `randomized_start` replaces the barycentre by the mean of the barycentre and a
 /// random doubly stochastic matrix, drawn from `uniform` (values in `[0, 1)`), so that restarts
 /// from different random streams explore different local optima.
-pub fn quadratic_assignment_seeded(a: &Array2<f64>, b: &Array2<f64>, options: &FaqOptions, maximize: bool, randomized_start: Option<&mut dyn FnMut() -> f64>) -> Result<QapResult, ErrorsJSL> {
+pub fn quadratic_assignment_seeded(a: &Array2<f64>, b: &Array2<f64>, options: &FaqOptions, maximize: bool, mut randomized_start: Option<&mut dyn FnMut() -> f64>) -> Result<QapResult, ErrorsJSL> {
     let n = a.nrows();
     if a.dim() != (n, n) || b.dim() != (n, n) {
         return Err(ErrorsJSL::InvalidInputRange("A and B must be square and of the same size"));
@@ -205,7 +216,15 @@ pub fn quadratic_assignment_seeded(a: &Array2<f64>, b: &Array2<f64>, options: &F
     }
     let sign = if maximize { -1.0 } else { 1.0 };
     let perm_a: Vec<usize> = seeds.iter().map(|s| s.0).chain((0..n).filter(|&i| !used_a[i])).collect();
-    let perm_b: Vec<usize> = seeds.iter().map(|s| s.1).chain((0..n).filter(|&j| !used_b[j])).collect();
+    let mut perm_b: Vec<usize> = seeds.iter().map(|s| s.1).chain((0..n).filter(|&j| !used_b[j])).collect();
+    if options.shuffle_input {
+        let u = randomized_start.as_deref_mut().ok_or(ErrorsJSL::InvalidInputRange("shuffle_input needs a uniform source (pass randomized_start)"))?;
+        // Fisher-Yates on the unmatched nodes of B.
+        for i in (ns + 1..n).rev() {
+            let j = ns + (u() * (i - ns + 1) as f64) as usize;
+            perm_b.swap(i, j.min(i));
+        }
+    }
     let pa = a.select(ndarray::Axis(0), &perm_a).select(ndarray::Axis(1), &perm_a);
     let pb = b.select(ndarray::Axis(0), &perm_b).select(ndarray::Axis(1), &perm_b);
     let block = |m: &Array2<f64>, rows: std::ops::Range<usize>, cols: std::ops::Range<usize>| m.slice(ndarray::s![rows, cols]).to_owned();
@@ -309,5 +328,13 @@ mod tests {
         let rr = quadratic_assignment_seeded(&a, &b, &FaqOptions::default(), false, Some(&mut u)).unwrap();
         assert_eq!(rr.perm.len(), n);
         assert!(quadratic_assignment_seeded(&a, &b, &FaqOptions { partial_match: vec![(0, 1), (0, 2)], ..Default::default() }, false, None).is_err());
+        // shuffle_input needs the uniform source, keeps the seeds, and returns a permutation.
+        assert!(quadratic_assignment_seeded(&a, &b, &FaqOptions::default().with_shuffle_input(), false, None).is_err());
+        let opts = FaqOptions { partial_match: vec![(0, 5), (3, 1)], shuffle_input: true, ..Default::default() };
+        let rs = quadratic_assignment_seeded(&a, &b, &opts, true, Some(&mut u)).unwrap();
+        assert!(rs.perm[0] == 5 && rs.perm[3] == 1);
+        let mut sorted = rs.perm.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, (0..n).collect::<Vec<_>>());
     }
 }

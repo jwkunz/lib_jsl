@@ -23,7 +23,7 @@
 use lib_jsl_core::ErrorsJSL;
 use lib_jsl_linalg::Factorize;
 use lib_jsl_linalg::LuFactorization;
-use lib_jsl_linalg::sparse::{CooMatrix, CsrMatrix, Ordering, SparseLu};
+use lib_jsl_linalg::sparse::{CooMatrix, CsrMatrix, SparseLu, minimum_degree};
 use ndarray::{Array1, Array2};
 use num_complex::Complex;
 
@@ -212,6 +212,36 @@ impl ComplexLu {
     }
 }
 
+/// Minimum-degree orders by pattern: the key is (order, nonzeros, hash of the pattern).
+type OrderCache = std::cell::RefCell<std::collections::HashMap<(usize, usize, u64), std::rc::Rc<Vec<usize>>>>;
+
+thread_local! {
+    /// Minimum-degree orders by sparsity pattern: the symbolic part of the sparse LU, which the
+    /// Newton matrices of one solve share (their pattern is the Jacobian's plus the diagonal).
+    static ORDERS: OrderCache = std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+/// The minimum-degree column order of `m`, computed once per sparsity pattern.
+fn cached_order(m: &CsrMatrix) -> std::rc::Rc<Vec<usize>> {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    m.indptr.hash(&mut h);
+    m.indices.hash(&mut h);
+    let key = (m.nrows, m.indices.len(), h.finish());
+    ORDERS.with(|c| {
+        let mut c = c.borrow_mut();
+        if let Some(q) = c.get(&key) {
+            return q.clone();
+        }
+        if c.len() >= 16 {
+            c.clear();
+        }
+        let q = std::rc::Rc::new(minimum_degree(m));
+        c.insert(key, q.clone());
+        q
+    })
+}
+
 impl JacMatrix {
     /// The LU factors of `a I − s J`.
     fn factor_real(&self, a: f64, s: f64) -> Result<RealLu, ErrorsJSL> {
@@ -232,7 +262,7 @@ impl JacMatrix {
                     }
                 }
                 let m = coo.to_csr().map_err(fail)?;
-                SparseLu::factor(&m, Ordering::MinimumDegree).map(RealLu::Sparse).map_err(fail)
+                SparseLu::factor_with_order(&m, &cached_order(&m)).map(RealLu::Sparse).map_err(fail)
             }
         }
     }
@@ -260,7 +290,7 @@ impl JacMatrix {
                     }
                 }
                 let m = coo.to_csr().map_err(fail)?;
-                SparseLu::factor(&m, Ordering::MinimumDegree).map(ComplexLu::Sparse).map_err(fail)
+                SparseLu::factor_with_order(&m, &cached_order(&m)).map(ComplexLu::Sparse).map_err(fail)
             }
         }
     }
@@ -850,6 +880,12 @@ fn cfode(adams: bool) -> Coefficients {
 }
 // ANCHOR_END: cfode
 
+/// LSODA switches from Adams to BDF when the BDF step that the error estimate allows is at least
+/// this many times the Adams step that stability allows (ODEPACK's value is 5; the cost of a BDF
+/// step is below five Adams steps when the Jacobian is sparse or small, and 3 gave SciPy's step
+/// count on the stiff test chain).
+const STIFF_RATIO: f64 = 3.0;
+
 /// Stability limits `h ‖J‖` of the Adams methods of orders 1 to 12 (LSODA's `sm1`).
 const SM1: [f64; 13] = [0.0, 0.5, 0.575, 0.55, 0.45, 0.35, 0.25, 0.2, 0.15, 0.1, 0.075, 0.05, 0.025];
 
@@ -1172,7 +1208,7 @@ where
                         let q2 = q.min(5);
                         let dm2 = dsm * (cm(&self.adams, q) / cm(&self.bdf, q2));
                         let rh2 = 1.0 / (1.2 * dm2.powf(1.0 / (q2 + 1) as f64) + 1.2e-6);
-                        if rh2 >= 5.0 * rh1 {
+                        if rh2 >= STIFF_RATIO * rh1 {
                             self.stiff = true;
                             self.switches.push((self.t, true));
                             self.last_switch = self.steps;

@@ -44,6 +44,28 @@ impl IncompleteCholesky {
         factor(a, Mode::Pattern, shift)
     }
 
+    // ANCHOR: icholk
+    /// IC(k): the factor keeps the entries whose *level of fill* is at most `level`. Entries of `A`
+    /// have level 0, and an entry created by eliminating column `j` from entries of levels `a` and
+    /// `b` has level `a + b + 1`; IC(0) is [`IncompleteCholesky::ic0`], and a large `level` gives the
+    /// exact factor. With `modified`, every update that is dropped is subtracted from the two
+    /// diagonal entries it would have changed (MIC, Gustafsson 1978), so that `L Lᵀ` has the row
+    /// sums of `A` (up to the shift): this improves the condition number of the preconditioned
+    /// system of a Laplacian-like matrix from `O(h⁻²)` to `O(h⁻¹)`. The elimination is
+    /// right-looking, because the compensation changes diagonals that are not yet used.
+    /// A failing pivot restarts with a shift, as for [`IncompleteCholesky::ic0`].
+    pub fn ic_k(a: &CsrMatrix, level: usize, modified: bool) -> Result<IncompleteCholesky> {
+        let pattern = level_pattern(a, level)?;
+        let mut shift = 0.0;
+        loop {
+            match factor_right_looking(a, &pattern, modified, shift) {
+                Err(LinalgError::NotPositiveDefinite(_)) if shift < 1e3 => shift = if shift == 0.0 { 1e-3 } else { shift * 2.0 },
+                other => return other,
+            }
+        }
+    }
+    // ANCHOR_END: icholk
+
     /// The threshold version, ICT(τ, p): fill is allowed, but every entry of row `i` smaller than
     /// `τ ‖aᵢ‖₂` is dropped, and only the `p` largest entries of each row are kept (the diagonal
     /// always). With `τ = 0` and a large `p` it is the exact Cholesky factor.
@@ -87,6 +109,88 @@ impl IncompleteCholesky {
     pub fn shift(&self) -> f64 {
         self.shift
     }
+}
+
+/// The strictly lower pattern of IC(k): `pattern[j]` lists the rows `i > j` of column `j`.
+fn level_pattern(a: &CsrMatrix, level: usize) -> Result<Vec<Vec<usize>>> {
+    let n = a.nrows;
+    if a.ncols != n {
+        return Err(LinalgError::NotSquare { rows: a.nrows, cols: a.ncols });
+    }
+    // Column j of the finished rows: row -> level. Row i meets column j through its entry (i, j):
+    // eliminating j combines it with every (m, j), j < m < i, into a possible entry (i, m).
+    let mut cols_lev: Vec<BTreeMap<usize, usize>> = vec![BTreeMap::new(); n];
+    for i in 0..n {
+        let mut r: BTreeMap<usize, usize> = (a.indptr[i]..a.indptr[i + 1]).map(|p| a.indices[p]).filter(|&j| j < i).map(|j| (j, 0)).collect();
+        let mut next = 0;
+        while let Some((&j, &lij)) = r.range(next..i).next() {
+            next = j + 1;
+            for (&m, &lmj) in &cols_lev[j] {
+                let lev = lij + lmj + 1;
+                if lev <= level {
+                    let e = r.entry(m).or_insert(lev);
+                    *e = (*e).min(lev);
+                }
+            }
+        }
+        for (&j, &lev) in &r {
+            cols_lev[j].insert(i, lev);
+        }
+    }
+    let cols: Vec<Vec<usize>> = cols_lev.into_iter().map(|c| c.into_keys().collect()).collect();
+    Ok(cols)
+}
+
+/// Right-looking IC on a given pattern, with optional diagonal compensation of the dropped updates.
+fn factor_right_looking(a: &CsrMatrix, pattern: &[Vec<usize>], modified: bool, shift: f64) -> Result<IncompleteCholesky> {
+    let n = a.nrows;
+    let mut diag = vec![0.0; n];
+    let mut cols: Vec<BTreeMap<usize, f64>> = pattern.iter().map(|rows| rows.iter().map(|&i| (i, 0.0)).collect()).collect();
+    for i in 0..n {
+        for p in a.indptr[i]..a.indptr[i + 1] {
+            let (j, v) = (a.indices[p], a.data[p]);
+            if j == i {
+                diag[i] += v;
+            } else if j < i {
+                *cols[j].get_mut(&i).expect("the pattern contains the pattern of A") += v;
+            }
+        }
+        diag[i] *= 1.0 + shift;
+    }
+    let mut factored: Vec<Vec<(usize, f64)>> = Vec::with_capacity(n);
+    let mut l_diag = vec![0.0; n];
+    for k in 0..n {
+        let d = diag[k];
+        if d <= 0.0 || !d.is_finite() {
+            return Err(LinalgError::NotPositiveDefinite(k));
+        }
+        let dk = d.sqrt();
+        l_diag[k] = dk;
+        let col: Vec<(usize, f64)> = std::mem::take(&mut cols[k]).into_iter().map(|(i, v)| (i, v / dk)).collect();
+        for (x, &(i, lik)) in col.iter().enumerate() {
+            diag[i] -= lik * lik;
+            for &(j, ljk) in &col[..x] {
+                // The update of entry (i, j), i > j, of the trailing matrix.
+                let upd = lik * ljk;
+                match cols[j].get_mut(&i) {
+                    Some(v) => *v -= upd,
+                    None if modified => {
+                        diag[i] -= upd;
+                        diag[j] -= upd;
+                    }
+                    None => {}
+                }
+            }
+        }
+        factored.push(col);
+    }
+    let mut rows: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
+    for (j, col) in factored.iter().enumerate() {
+        for &(i, v) in col {
+            rows[i].push((j, v));
+        }
+    }
+    Ok(IncompleteCholesky { n, rows, diag: l_diag, shift })
 }
 
 // ANCHOR: ic_factor

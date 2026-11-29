@@ -130,6 +130,18 @@ fn radial(m: usize, n: usize, c: f64, xi: f64, oblate: bool) -> (f64, f64) {
     }
     let (_, d, p) = solve(m, n, c, oblate);
     let norm: f64 = d.iter().enumerate().map(|(j, dj)| ratio(m, p + 2 * j) * dj).sum();
+    if oblate && xi == 0.0 {
+        // The limit ξ → 0: (1 + 1/ξ²)^{m/2} j_k(cξ) = (1 + ξ²)^{m/2} (cξ)^k ξ^{−m} (1 − …)/(2k+1)!!
+        // with k = m + r, so only r = 0 contributes to the value and r = 1 to the derivative.
+        let double_factorial = |k: usize| (1..=k).map(|i| (2 * i + 1) as f64).product::<f64>();
+        let term = |j: usize| {
+            let r = p + 2 * j;
+            let half = ((r + m) as i64 - n as i64) / 2;
+            let sign = if half.rem_euclid(2) == 0 { 1.0 } else { -1.0 };
+            sign * ratio(m, r) * d[j] * c.powi((m + r) as i32) /* (cξ)^k ξ^{−m} = c^k ξ^r */ / double_factorial(m + r)
+        };
+        return if p == 0 { (term(0) / norm, 0.0) } else { (0.0, term(0) / norm) };
+    }
     let (mut s, mut ds) = (0.0, 0.0);
     for (j, dj) in d.iter().enumerate() {
         let r = p + 2 * j;
@@ -314,6 +326,20 @@ mod tests {
         let (r1, r1p) = radial(m, n, c, xi, oblate);
         let (r2, r2p) = radial_second(m, n, c, xi, oblate);
         (r1 * r2p - r1p * r2, 1.0 / (c * (xi * xi + if oblate { 1.0 } else { -1.0 })))
+    }
+
+    #[test]
+    fn oblate_radial_function_of_the_first_kind_at_the_origin_is_the_limit() {
+        for &(m, n, c) in &[(0usize, 0usize, 1.5f64), (0, 1, 2.0), (0, 2, 0.7), (1, 1, 1.2), (1, 2, 3.0), (2, 2, 1.0), (2, 3, 2.5), (3, 5, 1.8)] {
+            let (v0, d0) = obl_rad1(m, n, c, 0.0);
+            let h = 1e-6;
+            let (v1, d1) = obl_rad1(m, n, c, h);
+            assert!(v0.is_finite() && d0.is_finite(), "m={m} n={n} c={c}: {v0} {d0}");
+            assert!((v0 - v1).abs() < 1e-5 * (1.0 + v0.abs()), "m={m} n={n} c={c}: value {v0} vs {v1}");
+            assert!((d0 - d1).abs() < 1e-4 * (1.0 + d0.abs()), "m={m} n={n} c={c}: derivative {d0} vs {d1}");
+        }
+        // For m = 0, n = 0, c → 0: R_00(c, 0) → j_0(0) = 1.
+        assert!((obl_rad1(0, 0, 1e-3, 0.0).0 - 1.0).abs() < 1e-5);
     }
 
     #[test]

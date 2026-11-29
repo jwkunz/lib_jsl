@@ -343,6 +343,33 @@ mod tests {
     }
 
     #[test]
+    fn incomplete_cholesky_of_level_k_and_modified() {
+        let a = poisson(30);
+        let b: Vec<f64> = (0..a.nrows).map(|i| (i as f64 * 0.3).sin()).collect();
+        let o = IterativeOptions { rtol: 1e-10, ..Default::default() };
+        let iters = |m: &IncompleteCholesky| cg(&a, &b, None, Some(m), o).unwrap().iterations;
+        // Level 0 is IC(0): the same factor, and the same iteration count.
+        let ic0 = IncompleteCholesky::ic0(&a).unwrap();
+        let l0 = IncompleteCholesky::ic_k(&a, 0, false).unwrap();
+        assert_eq!(l0.nnz(), ic0.nnz());
+        assert_eq!(iters(&l0), iters(&ic0));
+        // More levels: more fill, fewer iterations; enough levels give the exact factor.
+        let (l1, l2) = (IncompleteCholesky::ic_k(&a, 1, false).unwrap(), IncompleteCholesky::ic_k(&a, 2, false).unwrap());
+        assert!(l0.nnz() < l1.nnz() && l1.nnz() < l2.nnz());
+        assert!(iters(&l1) < iters(&l0) && iters(&l2) < iters(&l1), "{} {} {}", iters(&l0), iters(&l1), iters(&l2));
+        let full = IncompleteCholesky::ic_k(&a, 1000, false).unwrap();
+        assert!(iters(&full) <= 2);
+        // MIC(0): L Lᵀ has the row sums of A (the Poisson matrix needs no shift), and takes fewer
+        // iterations than IC(0) (36 → 26 here; the gap widens with the grid).
+        let mic = IncompleteCholesky::ic_k(&a, 0, true).unwrap();
+        assert_eq!(mic.shift(), 0.0);
+        let ones = vec![1.0; a.nrows];
+        let back = mic.solve(&a.matvec(&ones));
+        assert!(back.iter().all(|v| (v - 1.0).abs() < 1e-9), "{:?}", &back[..3]);
+        assert!(iters(&mic) < iters(&l0), "{} vs {}", iters(&mic), iters(&l0));
+    }
+
+    #[test]
     fn incomplete_cholesky_shifts_on_breakdown() {
         // An SPD matrix whose IC(0) breaks down without a shift: a diagonally weak M-matrix variant.
         let n = 40;

@@ -179,16 +179,22 @@ fn ichol_table(refs: &Refs) {
         let it1 = cg(&a, &b, None, Some(&ict), o).unwrap().iterations;
         let ict2 = IncompleteCholesky::ict(&a, 1e-3, 30).unwrap();
         let it2 = cg(&a, &b, None, Some(&ict2), o).unwrap().iterations;
+        let ic2 = IncompleteCholesky::ic_k(&a, 2, false).unwrap();
+        let it_k = cg(&a, &b, None, Some(&ic2), o).unwrap().iterations;
+        let mic = IncompleteCholesky::ic_k(&a, 0, true).unwrap();
+        let it_m = cg(&a, &b, None, Some(&mic), o).unwrap().iterations;
         rows.push(vec![
             label.to_string(),
             format!("{plain} / {}", w[0]),
             format!("{jacobi} / {}", w[1]),
             format!("{it0} ({:.1}n)", ic0.nnz() as f64 / n as f64),
+            format!("{it_m} ({:.1}n)", mic.nnz() as f64 / n as f64),
+            format!("{it_k} ({:.1}n)", ic2.nnz() as f64 / n as f64),
             format!("{it1} ({:.1}n)", ict.nnz() as f64 / n as f64),
             format!("{it2} ({:.1}n)", ict2.nnz() as f64 / n as f64),
         ]);
     }
-    write(CHAPTER, "dir222_ichol.md", &md_table(&["Matrix", "CG, no preconditioner: library / SciPy", "CG + Jacobi: library / SciPy", "CG + IC(0) (stored entries)", "CG + ICT(10⁻², 15)", "CG + ICT(10⁻³, 30)"], &rows));
+    write(CHAPTER, "dir222_ichol.md", &md_table(&["Matrix", "CG, no preconditioner: library / SciPy", "CG + Jacobi: library / SciPy", "CG + IC(0) (stored entries)", "CG + MIC(0)", "CG + IC(2)", "CG + ICT(10⁻², 15)", "CG + ICT(10⁻³, 30)"], &rows));
 
     // IC(0) against the textbook recurrences in NumPy: the preconditioned solve on a 20 × 20 grid.
     let a = laplacian(20);

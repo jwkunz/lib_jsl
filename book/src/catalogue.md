@@ -445,7 +445,7 @@ Crate `lib_jsl_statistics`: [API reference](../api/lib_jsl_statistics/index.html
 - [Monte Carlo hypothesis tests](statistics/multivariate-tests.md#multivariate-distributions-and-further-tests)
 - [Multivariate normal and t distribution functions (Genz's lattice method; exact bivariate normal)](statistics/mvn-cdf.md#genzs-transformation)
 - [Multivariate normal with singular covariance](statistics/mvn-cdf.md#singular-covariances)
-- [Dunnett's many-to-one comparisons](statistics/mvn-cdf.md#dunnetts-test)
+- [Dunnett's many-to-one comparisons, with simultaneous confidence intervals](statistics/mvn-cdf.md#dunnetts-test)
 - [Quasi-Monte Carlo normal samples (`MultivariateNormalQMC`)](statistics/mvn-cdf.md#quasi-monte-carlo-normal-samples)
 
 ### Machine learning

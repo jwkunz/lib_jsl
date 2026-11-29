@@ -9,7 +9,7 @@
 | **Accuracy** | Bivariate normal exact to $10^{-16}$; higher dimensions to the requested error ($10^{-5}$ by default, typically $10^{-7}$); t probabilities to about $10^{-4}$ with SciPy's default of $1000d$ points |
 | **Cost** | Normal: up to $10^6 d$ integrand evaluations of $O(d^2)$ each; t: $1000d$; Poisson disk: $O(n)$ with a background grid |
 | **Read first** | [Multivariate distributions and further tests](multivariate-tests.md), [Quasi-random sequences](../random/quasi-random.md) |
-| **API** | [`MultivariateNormal::cdf_between`](../../api/lib_jsl_statistics/multivariate/struct.MultivariateNormal.html), [`MultivariateNormal::new_allow_singular`](../../api/lib_jsl_statistics/multivariate/struct.MultivariateNormal.html), [`MultivariateT::cdf_between`](../../api/lib_jsl_statistics/multivariate/struct.MultivariateT.html), [`MvCdfOptions`](../../api/lib_jsl_statistics/mvn_cdf/struct.MvCdfOptions.html), [`bivariate_normal_upper`](../../api/lib_jsl_statistics/mvn_cdf/fn.bivariate_normal_upper.html), [`dunnett`](../../api/lib_jsl_statistics/mvn_cdf/fn.dunnett.html); [`MultivariateNormalQmc`](../../api/lib_jsl_statistics/qmc_normal/struct.MultivariateNormalQmc.html); [`PoissonDisk`](../../api/lib_jsl_random/qmc/struct.PoissonDisk.html) |
+| **API** | [`MultivariateNormal::cdf_between`](../../api/lib_jsl_statistics/multivariate/struct.MultivariateNormal.html), [`MultivariateNormal::new_allow_singular`](../../api/lib_jsl_statistics/multivariate/struct.MultivariateNormal.html), [`MultivariateT::cdf_between`](../../api/lib_jsl_statistics/multivariate/struct.MultivariateT.html), [`MvCdfOptions`](../../api/lib_jsl_statistics/mvn_cdf/struct.MvCdfOptions.html), [`bivariate_normal_upper`](../../api/lib_jsl_statistics/mvn_cdf/fn.bivariate_normal_upper.html), [`dunnett`](../../api/lib_jsl_statistics/mvn_cdf/fn.dunnett.html), [`dunnett_confidence_interval`](../../api/lib_jsl_statistics/mvn_cdf/fn.dunnett_confidence_interval.html); [`MultivariateNormalQmc`](../../api/lib_jsl_statistics/qmc_normal/struct.MultivariateNormalQmc.html); [`PoissonDisk`](../../api/lib_jsl_random/qmc/struct.PoissonDisk.html) |
 
 </div>
 
@@ -63,6 +63,8 @@ If $\Sigma$ has rank $r < d$, $X$ lies in $\mu + \operatorname{range}(\Sigma)$. 
 
 With group means $\bar x_i$, control mean $\bar x_0$ and pooled standard deviation $s$ on $N - k - 1$ degrees of freedom, the statistics $t_i = (\bar x_i - \bar x_0)/(s\sqrt{1/n_i + 1/n_0})$ are jointly multivariate t. They share $\bar x_0$, so they are correlated with $\rho_{ij} = 1/\sqrt{(1 + n_0/n_i)(1 + n_0/n_j)}$. The adjusted p-value of comparison $i$ is $P(\max_j|T_j| \ge |t_i|)$, one minus a multivariate t box probability.
 
+**Confidence intervals.** The same distribution gives simultaneous confidence intervals for the differences $\mu_i - \mu_0$: $\bar x_i - \bar x_0 \pm c\,s\sqrt{1/n_i + 1/n_0}$, where the critical value $c$ is the one for which $P(\max_j|T_j| \ge c) = \alpha$ (one-sided: $P(\max_j T_j \ge c) = \alpha$, and the interval is open at one end). `dunnett_confidence_interval` finds $c$ by bisection. The probability is a quasi-Monte Carlo estimate, so it is noisy from one evaluation to the next; every evaluation reuses one stream of random lattice shifts, which makes it a smooth function of $c$ that bisection can follow. SciPy minimises $|p(c) - \alpha|/\alpha$ with Brent's method on the noisy function, to a tolerance of $10^{-3}$.
+
 ### Quasi-Monte Carlo normal samples
 
 `MultivariateNormalQmc` maps the points of a Sobol sequence to normal samples. The default is the inverse transform: each coordinate goes through $\Phi^{-1}$. The alternative is the Box-Muller transform, which uses pairs of coordinates and needs one extra Sobol dimension when $d$ is odd. Either way the result is multiplied by a factor $A$ with $AA^\top = \Sigma$ and shifted by the mean. The factor is a Cholesky factor, or an eigenvalue factor when $\Sigma$ is singular. Averages over the samples inherit the faster convergence of the Sobol points.
@@ -86,6 +88,10 @@ Bridson's algorithm keeps a background grid with cells of side $r/\sqrt d$, each
 ```
 
 ```rust,ignore
+{{#include ../../../crates/statistics/src/mvn_cdf.rs:dunnett_ci}}
+```
+
+```rust,ignore
 {{#include ../../../crates/statistics/src/multivariate.rs:allow_singular}}
 ```
 
@@ -99,7 +105,7 @@ Bridson's algorithm keeps a background grid with cells of side $r/\sqrt d$, each
 
 - The quasi-Monte Carlo functions take a random generator for the lattice shifts, so results are reproducible for a seed but are not SciPy's numbers for the same seed. They differ from SciPy's by about the error estimate.
 - The normal distribution function repeats the estimate with $\sqrt2$ times more points until the error estimate is below `abseps` (SciPy's `_qauto`). The t distribution function makes a single estimate of $1000d$ points, as SciPy does.
-- Dunnett's simultaneous confidence intervals are not implemented.
+- The random generator is an argument of every quasi-Monte Carlo function, so a seeded `UniformRNG` makes the results repeatable. `dunnett_confidence_interval` draws one seed from the generator you pass and reuses it throughout its root finding.
 - `MultivariateNormalQmc` takes any `SobolSequence`. With an unscrambled one it reproduces SciPy's samples exactly.
 
 ## In practice
@@ -118,6 +124,14 @@ Both reach the accuracy their error estimates promise. Neither is systematically
 
 Dunnett's statistics are identical. The p-values differ by at most $7\times10^{-5}$, within the error of the multivariate t integration SciPy and the library both use.
 
+The confidence intervals, for the same data, against SciPy's `confidence_interval`:
+
+<p class="caption" id="tab-10-16"><strong>Table 10.16.</strong> Columns: Alternative and level, Library: intervals for drug A and drug B, Library vs SciPy (seed 1), SciPy seed 2 vs seed 1.</p>
+
+{{#include ../generated/statistics/stat227_dunnett_ci.md}}
+
+The library's intervals differ from SciPy's by at most $8\times10^{-4}$, which is the difference between two runs of SciPy with different seeds ($10^{-3}$): SciPy's own critical value is only good to its noise.
+
 ![A Poisson-disk sample beside the same number of independent uniform points](../generated/statistics/poisson_disk.svg)
 
 <p class="caption" id="fig-10-6"><strong>Figure 10.6.</strong> A Poisson-disk sample with radius 0.05 filling the unit square (left), and the same number of independent uniform points (right). The independent points clump and leave gaps; the Poisson-disk points are evenly spread but not regular.</p>
@@ -130,13 +144,13 @@ Dunnett's statistics are identical. The p-values differ by at most $7\times10^{-
 
 - Exact bivariate probabilities, and error-controlled ones in higher dimensions.
 - Normal distributions with singular covariances, for degenerate models and constraints.
-- Dunnett's test with exact statistics and multivariate-t p-values.
+- Dunnett's test with exact statistics, multivariate-t p-values and simultaneous confidence intervals.
 
 **Weaknesses**
 
 - The results depend on random lattice shifts, so they agree with SciPy only to their error estimates.
 - The cost grows with dimension: beyond 20 or so dimensions, many more points are needed.
-- No Dunnett confidence intervals, and no Poisson-disk `optimization` (SciPy's `random-cd` and `lloyd`).
+- No Poisson-disk `optimization` (SciPy's `random-cd` and `lloyd`).
 
 ## Exercises
 

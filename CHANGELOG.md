@@ -12,6 +12,24 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.27.0] - unreleased
+
+### Added
+
+- `statistics::mvn_cdf::dunnett_confidence_interval`: Dunnett's simultaneous confidence
+  intervals for the treatment-minus-control differences, two-sided or one-sided (SciPy's
+  `DunnettResult.confidence_interval`). The critical value is found by bisection on the
+  multivariate t probability with one fixed stream of lattice shifts, so the root finding is not
+  disturbed by the quasi-Monte Carlo noise. It agrees with SciPy's to within SciPy's own run-to-run
+  difference (1e-3).
+
+### Not done in this release
+
+- Spheroidal radial functions of the second kind and Mathieu functions at very large `q`
+  (planned for 2.27, see #41 and #38): the second-kind expansions need Flammer's extra terms, which
+  could not be checked against a reference here. The quasi-Monte Carlo "seed-stable stream"
+  item was already possible: every such function takes the random generator as an argument.
+
 ## [2.26.0] - unreleased
 
 ### Changed

@@ -584,6 +584,73 @@ pub fn dunnett<U: UniformGenerator>(samples: &[&[f64]], control: &[f64], alterna
 }
 // ANCHOR_END: dunnett
 
+// ANCHOR: dunnett_ci
+/// Simultaneous confidence intervals for the differences of the treatment means and the control
+/// mean (SciPy's `DunnettResult.confidence_interval`): `x̄ᵢ − x̄₀ ± c s √(1/nᵢ + 1/n₀)` for the
+/// two-sided alternative, with `(−∞, … + …]` and `[… − …, ∞)` for the one-sided ones, where `c`
+/// is the critical value of Dunnett's test at the level `1 − confidence_level`: the `c` for which
+/// the probability that the largest (absolute) statistic exceeds it is `1 − confidence_level`.
+///
+/// `c` is found by bisection on that probability. The probability is a quasi-Monte Carlo
+/// estimate, noisy from one evaluation to the next, so every evaluation reuses one stream of random
+/// shifts (a seed drawn from `rng`), which makes it a smooth function of `c`. Returns, for each
+/// treatment, the interval `(low, high)`.
+pub fn dunnett_confidence_interval<U: UniformGenerator>(samples: &[&[f64]], control: &[f64], alternative: DunnettAlternative, confidence_level: f64, rng: &mut U) -> Result<Vec<(f64, f64)>, ErrorsJSL> {
+    if !(confidence_level > 0.0 && confidence_level < 1.0) {
+        return Err(ErrorsJSL::InvalidInputRange("dunnett: the confidence level must lie between 0 and 1"));
+    }
+    // The statistics, correlations and degrees of freedom come from the test itself.
+    let k = samples.len();
+    let result = dunnett(samples, control, alternative, rng)?;
+    let n0 = control.len() as f64;
+    let ns: Vec<f64> = samples.iter().map(|s| s.len() as f64).collect();
+    let r: Vec<f64> = ns.iter().map(|n| n0 / n + 1.0).collect();
+    let rho: Vec<Vec<f64>> = (0..k).map(|i| (0..k).map(|j| if i == j { 1.0 } else { 1.0 / (r[i] * r[j]).sqrt() }).collect()).collect();
+    let mvt = MultivariateT::new(vec![0.0; k], rho, result.df)?;
+    let seed = rng.next_u64();
+    let alpha = 1.0 - confidence_level;
+    let opts = MvCdfOptions::default();
+    // P(the largest statistic exceeds c), by symmetry the same for `Less` as for `Greater`.
+    let tail = |c: f64| -> Result<f64, ErrorsJSL> {
+        let mut fixed = lib_jsl_random::uniform_generator::UniformRNG::from_seed(seed);
+        let inside = match alternative {
+            DunnettAlternative::TwoSided => mvt.cdf_between(Some(&vec![-c; k]), &vec![c; k], opts, &mut fixed)?.0,
+            _ => mvt.cdf_between(None, &vec![c; k], opts, &mut fixed)?.0,
+        };
+        Ok(1.0 - inside)
+    };
+    // The tail decreases from 1 (or 1 − 2^-k) at c = 0: bracket the root, then bisect.
+    let (mut lo, mut hi) = (0.0f64, 1.0f64);
+    while tail(hi)? > alpha {
+        lo = hi;
+        hi *= 2.0;
+        if hi > 1e3 {
+            return Err(ErrorsJSL::RuntimeError("dunnett: no critical value found for this confidence level"));
+        }
+    }
+    for _ in 0..40 {
+        let mid = 0.5 * (lo + hi);
+        if tail(mid)? > alpha { lo = mid } else { hi = mid }
+    }
+    let critical = 0.5 * (lo + hi);
+    let mean = |s: &[f64]| s.iter().sum::<f64>() / s.len() as f64;
+    let m0 = mean(control);
+    Ok(samples
+        .iter()
+        .zip(&ns)
+        .map(|(s, &n)| {
+            let diff = mean(s) - m0;
+            let allowance = critical * result.std * (1.0 / n + 1.0 / n0).sqrt();
+            match alternative {
+                DunnettAlternative::TwoSided => (diff - allowance, diff + allowance),
+                DunnettAlternative::Greater => (diff - allowance, f64::INFINITY),
+                DunnettAlternative::Less => (f64::NEG_INFINITY, diff + allowance),
+            }
+        })
+        .collect())
+}
+// ANCHOR_END: dunnett_ci
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -608,5 +675,25 @@ mod tests {
         let t = MultivariateT::new(vec![0.0; 3], cov, 5.0).unwrap();
         let (pt, _) = t.cdf_between(None, &[0.0; 3], MvCdfOptions { maxpts: Some(100_000), ..Default::default() }, &mut rng).unwrap();
         assert!((pt - want).abs() < 2e-4, "{pt}");
+    }
+
+    #[test]
+    fn dunnett_confidence_intervals_match_scipy_and_have_the_right_shape() {
+        let control = [7.40, 8.50, 7.20, 8.24, 9.84, 8.32];
+        let a = [9.76, 8.80, 7.68, 9.36];
+        let b = [12.80, 9.68, 12.16, 9.20, 10.55];
+        let mut rng = UniformRNG::from_seed(3);
+        // SciPy (rng = 1): two-sided 95 %: drug A (-1.2570545, 2.5570545), drug B (0.8390243, 4.4169757).
+        let ci = dunnett_confidence_interval(&[&a, &b], &control, DunnettAlternative::TwoSided, 0.95, &mut rng).unwrap();
+        for (got, want) in [ci[0].0, ci[0].1, ci[1].0, ci[1].1].iter().zip([-1.2570545, 2.5570545, 0.8390243, 4.4169757]) {
+            assert!((got - want).abs() < 6e-3, "{got} vs {want}");
+        }
+        let wide = dunnett_confidence_interval(&[&a, &b], &control, DunnettAlternative::TwoSided, 0.99, &mut rng).unwrap();
+        assert!(wide[0].0 < ci[0].0 && wide[0].1 > ci[0].1);
+        let up = dunnett_confidence_interval(&[&a, &b], &control, DunnettAlternative::Greater, 0.95, &mut rng).unwrap();
+        assert!(up[0].1 == f64::INFINITY && up[0].0.is_finite());
+        let down = dunnett_confidence_interval(&[&a, &b], &control, DunnettAlternative::Less, 0.95, &mut rng).unwrap();
+        assert!(down[1].0 == f64::NEG_INFINITY && down[1].1.is_finite());
+        assert!(dunnett_confidence_interval(&[&a], &control, DunnettAlternative::TwoSided, 1.5, &mut rng).is_err());
     }
 }

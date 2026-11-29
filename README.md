@@ -14,14 +14,14 @@ work as well as use them.
   implemented), written for advanced undergraduates.
 - **API reference:** <https://jwkunz.github.io/lib_jsl/api/>
 - **Catalogue:** the book's [catalogue of algorithms](https://jwkunz.github.io/lib_jsl/book/catalogue.html) lists everything the library
-  implements (658 items), grouped by subject, and what it deliberately does not cover.
+  implements (660 items), grouped by subject, and what it deliberately does not cover.
 
 ## Status
 
 | | |
 |---|---|
-| Version | 2.22.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
-| Algorithms | 658 algorithms and components across 23 library crates |
+| Version | 2.23.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Algorithms | 660 algorithms and components across 23 library crates |
 | Tests | 1,515 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
@@ -55,7 +55,7 @@ The umbrella crate [`lib_jsl`](https://crates.io/crates/lib_jsl) re-exports the 
 | [`lib_jsl_geometry`](https://crates.io/crates/lib_jsl_geometry) | 1D to 4D geometry types, Delaunay and Voronoi, convex hulls, spatial trees, intersections, mesh processing, polygon booleans |
 | [`lib_jsl_number_theory`](https://crates.io/crates/lib_jsl_number_theory) | Modular arithmetic, primes and primality, factorisation, Chinese remainder theorem, polynomials |
 | [`lib_jsl_information`](https://crates.io/crates/lib_jsl_information) | Source coding (Huffman, arithmetic, LZ family), LFSRs, CRC and SHA-256, error-correcting codes (LDPC, polar, Reed-Solomon, convolutional) |
-| [`lib_jsl_file_io`](https://crates.io/crates/lib_jsl_file_io) | WAV, JPEG, PNG, Netpbm, CSV, NumPy `.npy`, Matrix Market, MATLAB, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files |
+| [`lib_jsl_file_io`](https://crates.io/crates/lib_jsl_file_io) | WAV, JPEG, PNG, Netpbm, CSV, NumPy `.npy`, Matrix Market, MATLAB (levels 4 and 5), IDL save files, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files |
 | [`lib_jsl_sorting`](https://crates.io/crates/lib_jsl_sorting) | Sorting and selection |
 | [`lib_jsl_utils`](https://crates.io/crates/lib_jsl_utils) | Terminal plots, unit conversion, numerical helpers |
 
@@ -180,12 +180,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.22 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.23 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
-- **Next releases:** the remaining file formats (IDL `.sav`, MATLAB v4;
-  [#33](https://github.com/jwkunz/lib_jsl/issues/33)) and NumPy `.npz` archives
-  ([#34](https://github.com/jwkunz/lib_jsl/issues/34)).
+- **Next release:** NumPy `.npz` archives ([#34](https://github.com/jwkunz/lib_jsl/issues/34)).
 - **Deferred:** HDF5-based formats ([#35](https://github.com/jwkunz/lib_jsl/issues/35)), complex sparse matrices
   ([#36](https://github.com/jwkunz/lib_jsl/issues/36)) and the `stats.sampling` generators
   ([#37](https://github.com/jwkunz/lib_jsl/issues/37)).

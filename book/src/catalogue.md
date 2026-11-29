@@ -1022,7 +1022,7 @@ Crate `lib_jsl_sorting`: [API reference](../api/lib_jsl_sorting/index.html) · b
 
 ### File IO
 
-Readers and writers for WAV, JPEG, PNG, Netpbm, CSV, NumPy .npy, Matrix Market, MATLAB, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files.
+Readers and writers for WAV, JPEG, PNG, Netpbm, CSV, NumPy .npy, Matrix Market, MATLAB (levels 4 and 5), IDL save files, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files.
 
 Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · book chapter: [foundations](foundations/index.md) · 12 items
 
@@ -1042,6 +1042,8 @@ Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · b
 - [NumPy .npy files](foundations/data-files.md#numpy-npy)
 - [Matrix Market files](foundations/scientific-files.md#matrix-market)
 - [MATLAB level-5 MAT-files](foundations/scientific-files.md#matlab-level-5-files)
+- [MATLAB level-4 MAT-files and version detection](foundations/scientific-files.md#matlab-level-4-files)
+- [IDL save files (`readsav`), compressed or not, with pointers and structures](foundations/scientific-files.md#idl-save-files)
 - [Harwell-Boeing files](foundations/scientific-files.md#harwell-boeing)
 - [NetCDF-3 files](foundations/scientific-files.md#netcdf-3)
 - [Fortran unformatted sequential files](foundations/scientific-files.md#fortran-records-and-arff)

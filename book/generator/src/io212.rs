@@ -52,6 +52,93 @@ fn csc(a: &[Vec<f64>]) -> (Vec<usize>, Vec<usize>, Vec<f64>) {
     (ptr, ri, v)
 }
 
+/// Compressed sparse columns of a complex matrix given as real and imaginary parts.
+fn csc_complex(re: &[Vec<f64>], im: &[Vec<f64>]) -> (Vec<usize>, Vec<usize>, Vec<f64>, Vec<f64>) {
+    let (m, n) = (re.len(), re[0].len());
+    let (mut ptr, mut ri, mut vr, mut vi) = (vec![0], Vec::new(), Vec::new(), Vec::new());
+    for j in 0..n {
+        for i in 0..m {
+            if re[i][j] != 0.0 || im[i][j] != 0.0 {
+                ri.push(i);
+                vr.push(re[i][j]);
+                vi.push(im[i][j]);
+            }
+        }
+        ptr.push(ri.len());
+    }
+    (ptr, ri, vr, vi)
+}
+
+/// A flat numeric description of an IDL value (as `data/make_idl_refs.py` builds from SciPy's).
+fn idl_flatten(v: &IdlValue, out: &mut Vec<f64>) {
+    let shape = |tag: f64, dims: &[usize], out: &mut Vec<f64>| {
+        out.push(tag);
+        out.push(dims.len() as f64);
+        out.extend(dims.iter().map(|&d| d as f64));
+    };
+    match v {
+        IdlValue::Number { dims, real, imag, .. } => {
+            shape(1.0, dims, out);
+            out.push(real.len() as f64);
+            out.extend(real);
+            if let Some(im) = imag {
+                out.extend(im);
+            }
+        }
+        IdlValue::Str { dims, data } => {
+            shape(2.0, dims, out);
+            out.push(data.len() as f64);
+            for s in data {
+                out.push(s.chars().count() as f64);
+                out.extend(s.chars().map(|c| c as u32 as f64));
+            }
+        }
+        IdlValue::Struct { dims, fields, elements, .. } => {
+            shape(3.0, dims, out);
+            out.push(elements.len() as f64);
+            out.push(fields.len() as f64);
+            for x in elements.iter().flatten() {
+                idl_flatten(x, out);
+            }
+        }
+        IdlValue::Objects { dims, items } => {
+            shape(4.0, dims, out);
+            out.push(items.len() as f64);
+            for x in items {
+                idl_flatten(x, out);
+            }
+        }
+        _ => out.push(0.0),
+    }
+}
+
+/// How many of SciPy's IDL test files the library reads to exactly what `readsav` returns.
+fn idl_check() -> (usize, usize) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/file_io/tests/data/idl");
+    let reference = std::fs::read_to_string(dir.join("readsav_reference.txt")).unwrap();
+    let (mut ok, mut total) = (0, 0);
+    for line in reference.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        total += 1;
+        let Ok(save) = read_idl_file(dir.join(f[0])) else { continue };
+        let mut flat = Vec::new();
+        for (_, v) in &save.variables {
+            idl_flatten(v, &mut flat);
+        }
+        let mut h = 0xCBF29CE484222325u64;
+        for x in &flat {
+            for b in x.to_le_bytes() {
+                h = (h ^ b as u64).wrapping_mul(0x100000001B3);
+            }
+        }
+        let names: Vec<String> = save.variables.iter().map(|(n, _)| n.to_lowercase()).collect();
+        if names.join(" ") == f[1] && flat.len().to_string() == f[2] && format!("{h:016x}") == f[3] {
+            ok += 1;
+        }
+    }
+    (ok, total)
+}
+
 fn yes(b: bool) -> String {
     if b { "yes".into() } else { "**no**".into() }
 }
@@ -155,6 +242,28 @@ pub fn generate() {
     let contents = "9 variables: double, complex, int16, logical, char, sparse, cell, struct, 3-D";
     rows.push(vec!["MATLAB level 5".into(), contents.into(), yes(mat_ok(&plain)), back("library_plain.mat")]);
     rows.push(vec!["MATLAB level 5, compressed".into(), contents.into(), yes(mat_ok(&comp)), back("library_compressed.mat")]);
+
+    // MATLAB level 4 (release 2.23).
+    let v4 = mat4_decode(&read("scipy_v4.mat")).unwrap();
+    let (sym_ptr, sym_ri, sym_v) = csc(&sym);
+    let (cp_ptr, cp_ri, cp_re, cp_im) = csc_complex(&cre, &cim);
+    let v4vars: Vec<(String, MatValue)> = vec![
+        ("a".into(), MatValue::from_rows(&dense)),
+        ("z".into(), MatValue::Numeric { class: MatClass::Double, dims: vec![1, 2], real: vec![1.0, 3.0], imag: Some(vec![-2.0, 0.5]) }),
+        ("i16".into(), MatValue::Numeric { class: MatClass::Int16, dims: vec![2, 1], real: vec![-7.0, 300.0], imag: None }),
+        ("f32".into(), MatValue::Numeric { class: MatClass::Single, dims: vec![1, 2], real: vec![0.5, -1.25], imag: None }),
+        ("s".into(), MatValue::from_text("hello world")),
+        ("sp".into(), MatValue::Sparse { nrows: 12, ncols: 12, row_indices: sym_ri, col_ptr: sym_ptr, real: sym_v, imag: None, logical: false }),
+        ("spz".into(), MatValue::Sparse { nrows: 6, ncols: 6, row_indices: cp_ri, col_ptr: cp_ptr, real: cp_re, imag: Some(cp_im), logical: false }),
+    ];
+    // SciPy writes in the order of a Python dict, which is the order above.
+    let v4_ok = v4 == v4vars;
+    write_mat4_file(dir.join("library_v4.mat"), &v4vars).unwrap();
+    rows.push(vec!["MATLAB level 4".into(), "7 variables: double, complex, int16, single, char, real and complex sparse".into(), yes(v4_ok), back("library_v4.mat")]);
+
+    // IDL save files: the 47 files of SciPy's test suite against what `readsav` returns.
+    let (idl_ok, idl_total) = idl_check();
+    rows.push(vec!["IDL save file".into(), "SciPy's 47 test files: scalars of every type, arrays to 8-D, strings, structures, pointers, compressed".into(), format!("{idl_ok} of {idl_total} identical to `readsav`"), "(SciPy has no writer)".into()]);
 
     // NetCDF-3.
     let nc = netcdf_decode(&read("scipy.nc")).unwrap();

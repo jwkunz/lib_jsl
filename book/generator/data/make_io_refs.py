@@ -36,6 +36,11 @@ matvars = dict(a=dense, z=np.array([1 - 2j, 3 + 0.5j]), i16=np.array([[-7], [300
                nd=np.arange(24.0).reshape(2, 3, 4))
 sio.savemat(f"{D}/scipy_plain.mat", matvars)
 sio.savemat(f"{D}/scipy_compressed.mat", matvars, do_compression=True)
+# Release 2.23.0: level-4 files (no logical, cell, struct or N-d arrays at level 4).
+mat4vars = dict(a=dense, z=np.array([1 - 2j, 3 + 0.5j]), i16=np.array([[-7], [300]], dtype=np.int16),
+                f32=np.array([[0.5, -1.25]], dtype=np.float32), s="hello world", sp=sp.csc_matrix(sym),
+                spz=sp.csc_matrix(cplx))
+sio.savemat(f"{D}/scipy_v4.mat", mat4vars, format="4")
 
 t = np.arange(5.0)
 temp = rng.normal(15, 3, (5, 4)).astype(np.float32)
@@ -96,6 +101,13 @@ def mat_ok(p):
     return (np.array_equal(a["a"], dense) and np.array_equal(a["z"], matvars["z"].reshape(1, -1)) and a["i16"].dtype == np.int16
             and a["s"][0] == "hello world" and np.array_equal(a["sp"].toarray(), sym.toarray()) and np.array_equal(a["flag"], [[1, 0, 1]])
             and a["st"]["beta"][0, 0][0] == "b" and np.array_equal(a["nd"], matvars["nd"]))
+def mat4_ok(p):
+    a = sio.loadmat(p)
+    return (np.array_equal(a["a"], dense) and np.array_equal(a["z"], mat4vars["z"].reshape(1, -1)) and a["i16"].dtype == np.int16
+            and np.array_equal(a["f32"], mat4vars["f32"]) and a["f32"].dtype == np.float32
+            and a["s"][0] == "hello world" and np.array_equal(a["sp"].toarray(), sym.toarray())
+            and np.array_equal(a["spz"].toarray(), cplx.toarray()))
+check("library_v4.mat", mat4_ok)
 check("library_plain.mat", mat_ok)
 check("library_compressed.mat", mat_ok)
 def nc_ok(p):

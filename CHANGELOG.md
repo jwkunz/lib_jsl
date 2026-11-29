@@ -12,6 +12,20 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.23.0] - unreleased
+
+### Added
+
+- `file_io::matlab4`: MATLAB level-4 MAT-files, read in either byte order and written
+  little-endian (`mat4_decode`, `mat4_encode`, `read_mat4_file`, `write_mat4_file`), with real and
+  complex sparse matrices, text and the six numeric types; `mat_version` and `mat_decode_any` pick
+  the level from the first bytes. Writing back what SciPy wrote gives SciPy's bytes.
+- `file_io::idl`: IDL `.sav` files (`idl_decode`, `read_idl_file`, `IdlSave`, `IdlValue`): every
+  scalar type, arrays of up to eight dimensions, strings, structures (nested, arrays of,
+  inherited), pointers and object references resolved through the heap, compressed files and the
+  descriptive records. All 47 files of SciPy's test suite read to exactly what `readsav` returns.
+- Book: "Scientific data files" gains the level-4 and IDL formats and rows in the SciPy interchange table.
+
 ## [2.22.0] - unreleased
 
 ### Added

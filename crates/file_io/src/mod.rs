@@ -5,8 +5,8 @@
 //! - [`csv`] reads and writes delimited text tables, and [`npy`] NumPy `.npy` arrays.
 //! - [`png`] and [`ppm`] are lossless image codecs sharing [`png::RasterImage`]; [`deflate`]
 //!   provides the zlib compression PNG and MAT-files need.
-//! - [`matrix_market`], [`matlab`], [`harwell_boeing`], [`netcdf`], [`fortran`] and [`arff`]
-//!   exchange scientific data with the programs `scipy.io` talks to.
+//! - [`matrix_market`], [`matlab`], [`matlab4`], [`idl`], [`harwell_boeing`], [`netcdf`], [`fortran`]
+//!   and [`arff`] exchange scientific data with the programs `scipy.io` talks to.
 //!
 //! See the book entry [Foundations: file formats](https://jwkunz.github.io/lib_jsl/book/foundations/index.html).
 
@@ -20,6 +20,8 @@ pub mod ppm;
 pub mod wav;
 pub mod matrix_market;
 pub mod matlab;
+pub mod matlab4;
+pub mod idl;
 pub mod harwell_boeing;
 pub mod netcdf;
 pub mod fortran;
@@ -34,6 +36,8 @@ pub use npy::{NpyArray, NpyData, npy_decode, npy_encode, read_npy_file, write_np
 pub use wav::{WavAudio, WavSampleFormat, encode_wav, parse_wav, read_wav_file, write_wav_file};
 pub use matrix_market::{MatrixMarket, MmField, MmFormat, MmInfo, MmSymmetry, mm_decode, mm_encode, mm_info, read_mm_file, write_mm_file};
 pub use matlab::{MatClass, MatValue, mat_decode, mat_encode, mat_whos, read_mat_file, write_mat_file};
+pub use matlab4::{MatVersion, mat4_decode, mat4_encode, mat_decode_any, mat_version, read_mat4_file, write_mat4_file};
+pub use idl::{IdlInfo, IdlSave, IdlType, IdlValue, idl_decode, read_idl_file};
 pub use harwell_boeing::{HarwellBoeing, hb_decode, hb_encode, read_hb_file, write_hb_file};
 pub use netcdf::{NcValue, NcVariable, NetCdf, netcdf_decode, netcdf_encode, read_netcdf_file, write_netcdf_file};
 pub use fortran::{fortran_records_decode, fortran_records_encode, read_fortran_file, record_from_f32, record_from_f64, record_from_i32, record_to_f32, record_to_f64, record_to_i32, write_fortran_file};

@@ -12,6 +12,22 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.36.0] - unreleased
+
+### Added
+
+- `IncompleteCholesky::ic_k(a, level, modified)`: IC(k) by levels of fill and modified incomplete
+  Cholesky (MIC) with diagonal compensation, by a right-looking elimination. On the 2-D Laplacian
+  CG takes 41 and 51 iterations with MIC(0) against 67 and 90 with IC(0) (60² and 100² grids);
+  IC(2) matches ICT(1e-2, 15) at the same fill.
+- `obl_rad1` at ξ = 0 returns the limit (value and derivative) instead of NaN.
+
+### Not done
+
+- n-D Quickhull facet merging and `qhull_options`, the furthest-site Voronoi diagram, multiple
+  elimination for `minimum_degree`, separator refinement for `nested_dissection`, scaled Mathieu
+  evaluation beyond q = 2·10⁴, and seeded `MultivariateNormal::cdf` remain open (#44).
+
 ## [2.35.0] - unreleased
 
 ### Added

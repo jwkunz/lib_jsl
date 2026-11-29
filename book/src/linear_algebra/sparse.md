@@ -119,6 +119,7 @@ SciPy's `spilu` uses SuperLU's threshold ILU, which also pivots and orders the c
 For a symmetric positive definite $A$ an incomplete factor $A \approx LL^{\mathsf T}$ needs half the storage of ILU and keeps the preconditioner symmetric positive definite, as conjugate gradients require. The factors are the same two kinds:
 
 - **IC(0)** keeps the pattern of the lower triangle of $A$. It is the Cholesky recurrences $\ell_{ij} = (a_{ij} - \sum_{k<j}\ell_{ik}\ell_{jk})/\ell_{jj}$, $\ell_{ii} = (a_{ii} - \sum_{k<i}\ell_{ik}^2)^{1/2}$, evaluated only at entries inside the pattern.
+- **IC(k)** (`IncompleteCholesky::ic_k(A, k, modified)`) keeps the entries whose *level of fill* is at most $k$: entries of $A$ have level 0, and an entry created by eliminating column $j$ from entries of levels $a$ and $b$ has level $a + b + 1$. $k = 0$ is IC(0), and a large $k$ the exact factor. With `modified`, each update that falls outside the pattern is subtracted from the two diagonal entries it would have changed (**MIC**, Gustafsson 1978), so that $LL^{\mathsf T}$ has the row sums of $A$. For the Laplacian this lowers the condition number of the preconditioned system from $O(h^{-2})$ to $O(h^{-1})$. It needs a right-looking elimination, since the compensation changes diagonals that are not yet used.
 - **ICT(τ, p)** allows fill, but drops each entry of row $i$ below $\tau\|\mathbf a_i\|_2$ and keeps only the $p$ largest. With $\tau = 0$ and $p = n$ it is the exact Cholesky factor.
 
 Unlike the complete factorisation, an incomplete one can break down on a positive definite matrix: the dropped terms leave a pivot $a_{ii} - \sum\ell_{ik}^2$ that is zero or negative, and the square root fails. **Manteuffel's shift** (1980) factorises $A + \alpha\operatorname{diag}(A)$ instead. As $\alpha$ grows the matrix becomes diagonally dominant, for which the incomplete factorisation always exists. The library tries $\alpha = 0$, then $10^{-3}$, doubling after each failure, and reports the value used.
@@ -481,11 +482,11 @@ The picture shows the recursion: the parts are eliminated first, the separators 
 
 Incomplete Cholesky as a preconditioner for CG, with rtol $= 10^{-10}$:
 
-<p class="caption" id="tab-7-24"><strong>Table 7.24.</strong> CG with IC(0) and ICT preconditioning: iterations (and stored entries of the factor).</p>
+<p class="caption" id="tab-7-24"><strong>Table 7.24.</strong> CG with IC(0), MIC(0), IC(2) and ICT preconditioning: iterations (and stored entries of the factor).</p>
 
 {{#include ../generated/linear_algebra/dir222_ichol.md}}
 
-The unpreconditioned and Jacobi counts equal SciPy's. Jacobi changes nothing, since the diagonals are constant. IC(0), which stores just the lower triangle of $A$, cuts the iterations by a factor of 3 on the Laplacians and by 12 on the anisotropic problem. ICT(10⁻², 15) roughly halves the count again on the Laplacians, at 5–7 entries per row, and ICT(10⁻³, 30) reaches 16 to 22 iterations at 11–15 entries per row. More fill is not always better, though: on the anisotropic problem the cheap ICT needs 44 iterations against IC(0)'s 39, because it drops entries along the strong direction that IC(0) keeps. For scale, the complete Cholesky factor of the 100 × 100 Laplacian has about 19 entries per row (half the 371,346 entries of SuperLU's LU, plus the diagonal), and solves in one iteration.
+The unpreconditioned and Jacobi counts equal SciPy's. Jacobi changes nothing, since the diagonals are constant. IC(0), which stores just the lower triangle of $A$, cuts the iterations by a factor of 3 on the Laplacians and by 12 on the anisotropic problem. MIC(0), with the same storage, takes 41 and 51 iterations against IC(0)'s 67 and 90 on the Laplacians, a gap that widens with the grid as the condition numbers predict, but no fewer on the anisotropic problem. IC(2), at 5 entries per row, is as good as ICT(10⁻², 15) on the Laplacians and better on the anisotropic and 3-D problems. ICT(10⁻², 15) roughly halves the count again on the Laplacians, at 5–7 entries per row, and ICT(10⁻³, 30) reaches 16 to 22 iterations at 11–15 entries per row. More fill is not always better, though: on the anisotropic problem the cheap ICT needs 44 iterations against IC(0)'s 39, because it drops entries along the strong direction that IC(0) keeps. For scale, the complete Cholesky factor of the 100 × 100 Laplacian has about 19 entries per row (half the 371,346 entries of SuperLU's LU, plus the diagonal), and solves in one iteration.
 
 The check against the textbook recurrences is exact to rounding:
 
@@ -542,7 +543,7 @@ ARPACK's results are more accurate on this operator, and we have not established
 **Weaknesses**
 
 - The library's minimum degree has 4–12 % more fill than SuperLU's MMD on the largest grids tested (400 × 400 and 800 × 800), and nested dissection has more fill than minimum degree up to 800 × 800. There are no supernodes or BLAS-3 kernels.
-- No algebraic multigrid or other advanced preconditioners, and the incomplete Cholesky factors have no ordering of their own: reorder $A$ first (reverse Cuthill-McKee, for example) if the iteration count matters.
+- No algebraic multigrid or other advanced preconditioners, and the incomplete Cholesky factors have no ordering of their own (MIC may break down on matrices that are not M-matrices and then restarts with a shift, as IC(0) does): reorder $A$ first (reverse Cuthill-McKee, for example) if the iteration count matters.
 - `eigsh`'s full reorthogonalisation costs $O(nk^2)$, where ARPACK's implicit restarts keep the subspace small.
 - Complex sparse matrices have storage, products, LU, CG, GMRES and BiCGSTAB only (see above), and `eigs_shift_invert` accepts only a real shift.
 - `eigs` finds one copy of a repeated eigenvalue per Krylov subspace, like ARPACK; it has no deflation like `eigsh`'s.

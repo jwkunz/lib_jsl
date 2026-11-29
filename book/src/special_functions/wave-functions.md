@@ -93,7 +93,7 @@ SciPy's conventions are followed throughout:
 ```
 
 - Characteristic values come from the symmetric form of each matrix. The coefficient vectors come from inverse iteration on the original, non-symmetric matrix.
-- `pro_rad2` and `obl_rad2` start the integration at $\xi_0 = \max(\xi, 30/c, |\lambda|/c)$ (doubled until the series converges), so their cost grows with $|\lambda|/c$ and, for very small $c$, with $1/c$. The oblate functions are finite at $\xi = 0$, where the library's first-kind function with $m > 0$ is not yet defined.
+- `pro_rad2` and `obl_rad2` start the integration at $\xi_0 = \max(\xi, 30/c, |\lambda|/c)$ (doubled until the series converges), so their cost grows with $|\lambda|/c$ and, for very small $c$, with $1/c$. The oblate functions are finite at $\xi = 0$, and so is the library's `obl_rad1`, which there returns the limit of the series (only the $r = 0$ term contributes to the value and only $r = 1$ to the derivative).
 
 ## In practice
 

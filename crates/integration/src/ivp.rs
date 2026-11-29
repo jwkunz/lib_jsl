@@ -221,6 +221,41 @@ thread_local! {
     static ORDERS: OrderCache = std::cell::RefCell::new(std::collections::HashMap::new());
 }
 
+type FactorCache = std::cell::RefCell<std::collections::HashMap<(usize, usize, u64), SparseLu>>;
+
+thread_local! {
+    /// The latest sparse LU factors by sparsity pattern, for refactoring with new values.
+    static FACTORS: FactorCache = std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+fn pattern_key(m: &CsrMatrix) -> (usize, usize, u64) {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    m.indptr.hash(&mut h);
+    m.indices.hash(&mut h);
+    (m.nrows, m.indices.len(), h.finish())
+}
+
+/// The sparse LU of a Newton matrix: numerical refactoring (the pivot sequence and the structure
+/// of the factors kept) when an earlier matrix of the same pattern was factored and its pivots
+/// still suit, and a full factorisation otherwise.
+fn sparse_factor(m: &CsrMatrix) -> Result<SparseLu, lib_jsl_linalg::LinalgError> {
+    let key = pattern_key(m);
+    let reused = FACTORS.with(|c| c.borrow().get(&key).and_then(|base| base.refactor(m).ok()));
+    let lu = match reused {
+        Some(lu) => lu,
+        None => SparseLu::factor_with_order(m, &cached_order(m))?,
+    };
+    FACTORS.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() >= 16 {
+            c.clear();
+        }
+        c.insert(key, lu.clone());
+    });
+    Ok(lu)
+}
+
 /// The minimum-degree column order of `m`, computed once per sparsity pattern.
 fn cached_order(m: &CsrMatrix) -> std::rc::Rc<Vec<usize>> {
     use std::hash::{Hash, Hasher};
@@ -262,7 +297,7 @@ impl JacMatrix {
                     }
                 }
                 let m = coo.to_csr().map_err(fail)?;
-                SparseLu::factor_with_order(&m, &cached_order(&m)).map(RealLu::Sparse).map_err(fail)
+                sparse_factor(&m).map(RealLu::Sparse).map_err(fail)
             }
         }
     }
@@ -290,7 +325,7 @@ impl JacMatrix {
                     }
                 }
                 let m = coo.to_csr().map_err(fail)?;
-                SparseLu::factor_with_order(&m, &cached_order(&m)).map(ComplexLu::Sparse).map_err(fail)
+                sparse_factor(&m).map(ComplexLu::Sparse).map_err(fail)
             }
         }
     }

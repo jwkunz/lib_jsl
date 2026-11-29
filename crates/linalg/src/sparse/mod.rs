@@ -343,6 +343,40 @@ mod tests {
     }
 
     #[test]
+    fn refactoring_with_new_values_matches_a_fresh_factorisation() {
+        let a = poisson(12);
+        let n = a.nrows;
+        let lu = SparseLu::factor(&a, Ordering::MinimumDegree).unwrap();
+        // The same pattern, new values: a Newton matrix `I h − J` with another step size.
+        let shifted = a.add(1.0, &CsrMatrix::identity(n), 3.7).unwrap();
+        let b: Vec<f64> = (0..n).map(|i| (i as f64 * 0.7).cos()).collect();
+        let re = lu.refactor(&shifted).unwrap();
+        let fresh = SparseLu::factor_with_order(&shifted, &minimum_degree(&a)).unwrap();
+        let (x1, x2) = (re.solve(&b).unwrap(), fresh.solve(&b).unwrap());
+        assert!(x1.iter().zip(&x2).all(|(p, q)| (p - q).abs() < 1e-12), "{:?}", &x1[..3]);
+        let r = shifted.matvec(&x1);
+        assert!(r.iter().zip(&b).all(|(p, q)| (p - q).abs() < 1e-10));
+        assert_eq!(re.nnz(), lu.nnz());
+        // A different pattern is refused, and so is a matrix that the pivot sequence does not suit.
+        let mut off = CooMatrix::new(n, n);
+        for i in 0..n {
+            for p in a.indptr[i]..a.indptr[i + 1] {
+                off.push(i, a.indices[p], a.data[p]);
+            }
+        }
+        off.push(0, n - 1, 0.5); // an entry outside the pattern
+        assert!(lu.refactor(&off.to_csr().unwrap()).is_err());
+        let mut coo = CooMatrix::new(n, n);
+        for i in 0..n {
+            for p in a.indptr[i]..a.indptr[i + 1] {
+                // Make the diagonal tiny and the off-diagonals large: the old pivots are poor.
+                coo.push(i, a.indices[p], if a.indices[p] == i { 1e-9 } else { 1.0 });
+            }
+        }
+        assert!(lu.refactor(&coo.to_csr().unwrap()).is_err());
+    }
+
+    #[test]
     fn incomplete_cholesky_of_level_k_and_modified() {
         let a = poisson(30);
         let b: Vec<f64> = (0..a.nrows).map(|i| (i as f64 * 0.3).sin()).collect();

@@ -25,11 +25,14 @@ All crates in the workspace share one version. The format follows
   rounding. The full `cdf` may still differ from SciPy's in the sixth digit, where SciPy's lattice vector
   depends on how its FFT breaks a rounding-level tie.
 
-### Not done
+- `SparseLu::refactor`: numerical refactoring of a matrix with the same pattern (pivot sequence and factor
+  structure kept; refused when a pivot is poor). `solve_ivp_sparse` uses it for its Newton matrices: 8–15 % less
+  time on the stiff reaction-diffusion chain (n = 200 and 1000), identical results.
 
-- Cheaper `pro_rad2`/`obl_rad2` for small c and large |λ|/c (needs a different algorithm than the
-  asymptotic start and inward integration), and reuse of the numeric factorisation structure in
-  `solve_ivp_sparse` (#47).
+### Measured, not changed
+
+- `pro_rad2`/`obl_rad2`: 0.5 ms at low order, 8 ms at n = 20, 64 ms at n = 60 (c = 1). The cost grows with
+  |λ|/c as documented, but is small enough that no second algorithm was added.
 
 ## [2.38.0] - 2026-11-29
 

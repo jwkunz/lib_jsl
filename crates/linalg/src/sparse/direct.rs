@@ -270,6 +270,74 @@ impl SparseLu {
         Ok(SparseLu { n, l, u, pivot_row, q })
     }
 
+    // ANCHOR: refactor
+    /// The factorisation of a matrix `a` with the same sparsity pattern as the one factored to make
+    /// `self` but new values (the Newton matrices of an ODE solver, the Jacobians of a nonlinear
+    /// solve), keeping the column order, the pivot rows and the structure of `L` and `U`: no
+    /// search for the reach of each column, only the numerical updates. Where a pivot is smaller
+    /// than a tenth of the largest candidate in its column (the pivot sequence is no longer a good
+    /// one), or an update would land outside the stored structure, the result is
+    /// [`LinalgError::Singular`] and the caller factors from scratch with
+    /// [`SparseLu::factor_with_order`].
+    pub fn refactor(&self, a: &CsrMatrix) -> Result<SparseLu> {
+        let n = self.n;
+        if a.nrows != n || a.ncols != n {
+            return Err(LinalgError::NotSquare { rows: a.nrows, cols: a.ncols });
+        }
+        let csc: CscMatrix = a.to_csc();
+        let mut out = self.clone();
+        let mut x = vec![0.0; n];
+        let mut mark = vec![usize::MAX; n];
+        for k in 0..n {
+            let col = self.q[k];
+            // The rows this column may touch: those of U (as pivot rows), the pivot, and L.
+            let (u_col, l_col) = (&self.u[k], &self.l[k]);
+            for &(j, _) in &u_col[..u_col.len() - 1] {
+                mark[self.pivot_row[j]] = k;
+            }
+            for &(i, _) in l_col {
+                mark[i] = k;
+            }
+            for p in csc.indptr[col]..csc.indptr[col + 1] {
+                let r = csc.indices[p];
+                if mark[r] != k {
+                    return Err(LinalgError::Singular(k));
+                }
+                x[r] = csc.data[p];
+            }
+            // U's entries in increasing step order: the triangular solve against the earlier columns.
+            for e in 0..u_col.len() - 1 {
+                let j = u_col[e].0;
+                let ujk = x[self.pivot_row[j]];
+                out.u[k][e].1 = ujk;
+                for &(i, lij) in &out.l[j][1..] {
+                    if mark[i] != k {
+                        return Err(LinalgError::Singular(k));
+                    }
+                    x[i] -= lij * ujk;
+                }
+            }
+            let piv = l_col[0].0;
+            let d = x[piv];
+            let biggest = l_col.iter().map(|&(i, _)| x[i].abs()).fold(0.0, f64::max);
+            if d == 0.0 || d.is_nan() || d.abs() < 0.1 * biggest {
+                return Err(LinalgError::Singular(k));
+            }
+            *out.u[k].last_mut().expect("diagonal") = (k, d);
+            for (e, &(i, _)) in l_col.iter().enumerate().skip(1) {
+                out.l[k][e].1 = x[i] / d;
+            }
+            for &(j, _) in &u_col[..u_col.len() - 1] {
+                x[self.pivot_row[j]] = 0.0;
+            }
+            for &(i, _) in l_col {
+                x[i] = 0.0;
+            }
+        }
+        Ok(out)
+    }
+    // ANCHOR_END: refactor
+
     /// Solves `A x = b`.
     pub fn solve(&self, b: &[f64]) -> Result<Vec<f64>> {
         if b.len() != self.n {

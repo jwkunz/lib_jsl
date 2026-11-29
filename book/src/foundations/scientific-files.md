@@ -161,7 +161,7 @@ Every value survives both directions exactly: floating-point numbers are written
 **Weaknesses**
 
 - Whole files are read into memory; there is no memory mapping or partial reading of large NetCDF variables.
-- The HDF5 reader is read-only. It covers the layouts that MATLAB, h5py and netCDF4 write by default and, since 2.37, dense links and attributes and the chunk indexes of layout version 4, but not extensible arrays or layout version 5. The MATLAB v7.3 mapping was checked on files with MATLAB's layout written by h5py, as no MATLAB-written file was available.
+- The HDF5 reader is read-only. It covers the layouts that MATLAB, h5py and netCDF4 write by default and, since 2.37, dense links and attributes and the chunk indexes of layout version 4, but not extensible arrays or layout version 5. The MATLAB v7.3 mapping was checked on files with MATLAB's layout written by h5py and on two files written by MATLAB itself (from the matio project's test data: nested structures, structure arrays, cells, sparse and character arrays). NOAA's ERSSTv5 NetCDF-4 file (ten million chunked, deflated values) and three NetCDF-3 files from xarray's data repository give the same sums as netCDF4.
 - No IDL `.sav` writer, and no IDL files with system variables.
 - Level-4 writing is little-endian only, and level-4 reading refuses the VAX and Cray byte orders.
 

@@ -167,3 +167,76 @@ fn layout_version_4_chunk_indexes() {
 fn load_ok(name: &str) -> lib_jsl_file_io::Hdf5File {
     load(name)
 }
+
+/// Files written by MATLAB (R2019, "MATLAB 7.3 MAT-file, Platform: GLNXA64") that the matio project
+/// ships as test data (BSD-2-Clause, https://github.com/tbeu/matio, `share/`).
+#[test]
+fn matlab_written_v73_files() {
+    let get = |vars: &[(String, MatValue)], n: &str| vars.iter().find(|(k, _)| k == n).unwrap_or_else(|| panic!("{n}")).1.clone();
+    let path = |f: &str| format!("{}/tests/data/hdf5/{f}", env!("CARGO_MANIFEST_DIR"));
+    let one_to_fifty: Vec<f64> = (1..=50).map(|v| v as f64).collect();
+    let vars = mat_decode_any(&std::fs::read(path("matio_test_le_hdf5.mat")).unwrap()).unwrap();
+    assert_eq!(vars.len(), 19);
+    for (name, class) in [("d", MatClass::Double), ("s", MatClass::Single), ("i32", MatClass::Int32), ("i16", MatClass::Int16), ("i8", MatClass::Int8)] {
+        assert_eq!(get(&vars, name), MatValue::Numeric { class, dims: vec![5, 10], real: one_to_fifty.clone(), imag: None }, "{name}");
+    }
+    assert_eq!(get(&vars, "d_in_tag"), MatValue::Numeric { class: MatClass::Double, dims: vec![1, 4], real: vec![1.0, 2.0, 3.0, 4.0], imag: None });
+    assert_eq!(get(&vars, "c_in_tag").as_string().as_deref(), Some("1234"));
+    // A 2 × 11 character array ("char array1", "char array2"), column-major.
+    match get(&vars, "c") {
+        MatValue::Char { dims, chars } => {
+            assert_eq!(dims, vec![2, 11]);
+            let rows: Vec<String> = (0..2).map(|i| (0..11).map(|j| chars[i + 2 * j]).collect()).collect();
+            assert_eq!(rows, ["char array1", "char array2"]);
+        }
+        v => panic!("{v:?}"),
+    }
+    // Sparse: a 5 × 10 matrix with every second column empty, and a diagonal one.
+    match get(&vars, "sp") {
+        MatValue::Sparse { nrows, ncols, col_ptr, real, .. } => {
+            assert_eq!((nrows, ncols), (5, 10));
+            assert_eq!(col_ptr, vec![0, 5, 5, 10, 10, 15, 15, 20, 20, 25, 25]);
+            assert_eq!(real.iter().take(6).copied().collect::<Vec<_>>(), vec![1.0, 2.0, 3.0, 4.0, 5.0, 11.0]);
+        }
+        v => panic!("{v:?}"),
+    }
+    match get(&vars, "sp_diag") {
+        MatValue::Sparse { nrows, ncols, real, .. } => assert_eq!((nrows, ncols, real), (10, 10, (1..=10).map(|v| v as f64).collect())),
+        v => panic!("{v:?}"),
+    }
+    // A structure's fields come in MATLAB's order (MATLAB_fields), not the file's alphabetical one.
+    match get(&vars, "easy") {
+        MatValue::Struct { dims, fields, elements } => {
+            assert_eq!((dims, fields.as_slice()), (vec![1, 1], ["d", "s", "i32", "i16", "i8", "c"].map(String::from).as_slice()));
+            assert_eq!(elements[0][0], get(&vars, "d"));
+        }
+        v => panic!("{v:?}"),
+    }
+    // A cell array of 3 × 2 cells, structures in cells, and nested structures.
+    match get(&vars, "cells") {
+        MatValue::Cell { dims, cells } => {
+            assert_eq!((dims, cells.len()), (vec![3, 2], 6));
+            assert_eq!(cells[0], get(&vars, "d"));
+        }
+        v => panic!("{v:?}"),
+    }
+    assert!(matches!(get(&vars, "cells_with_structs"), MatValue::Cell { .. }));
+    match get(&vars, "struct_nested") {
+        MatValue::Struct { fields, elements, .. } => {
+            assert!(fields.contains(&"easy".to_string()));
+            assert!(matches!(elements[0][fields.iter().position(|f| f == "easy").unwrap()], MatValue::Struct { .. }));
+        }
+        v => panic!("{v:?}"),
+    }
+    // The second file: a 2 × 3 structure array with names, read element by element.
+    let vars = mat_decode_any(&std::fs::read(path("matio_test_file_hdf5.mat")).unwrap()).unwrap();
+    match get(&vars, "structure") {
+        MatValue::Struct { dims, fields, elements } => {
+            assert_eq!((dims, fields.len(), elements.len()), (vec![2, 3], 3, 6));
+            let name = fields.iter().position(|f| f == "name").unwrap();
+            let names: Vec<String> = elements.iter().map(|e| e[name].as_string().unwrap()).collect();
+            assert_eq!(names, ["double variable", "single variable", "int32 variable", "structure variable", "cell array", "int8 variable"]);
+        }
+        v => panic!("{v:?}"),
+    }
+}

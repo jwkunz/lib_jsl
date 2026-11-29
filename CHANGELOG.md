@@ -23,6 +23,11 @@ All crates in the workspace share one version. The format follows
 - MATLAB v7.3: a structure's fields in MATLAB's order (`MATLAB_fields`).
 - NetCDF-4: unlimited dimensions (`None`, with `numrecs`) and variables of subgroups (`group/name`).
 - `H5Dataset::max_shape`; `mat4_encode_big_endian` (read by SciPy).
+- Validated on real files: two MATLAB-written v7.3 MAT-files from the matio project (19 variables with
+  nested structures, structure arrays, cells and sparse matrices; they are in the tests), and, not committed
+  for their size, NOAA's ERSSTv5 NetCDF-4 file (10 million deflate-compressed, chunked values) and three
+  real NetCDF-3 files from xarray-data: every variable's sum equals netCDF4's. The real MATLAB files
+  showed that `MATLAB_fields` holds one-byte strings, not character codes, which the reader now handles.
 
 ### Not done
 

@@ -1428,7 +1428,19 @@ fn mat_convert(file: &Hdf5File, o: &H5Object, depth: usize) -> Result<MatValue, 
                     .values
                     .iter()
                     .filter_map(|v| match v {
-                        H5Value::Sequence(codes) => Some(codes.iter().filter_map(|c| match c { H5Value::UInt(u) => char::from_u32(*u as u32), H5Value::Int(i) => char::from_u32(*i as u32), _ => None }).collect::<String>()),
+                        H5Value::Sequence(codes) => Some(
+                            codes
+                                .iter()
+                                .map(|c| match c {
+                                    // MATLAB stores the name as characters (1-byte strings, as in
+                                    // files written by MATLAB) or as character codes.
+                                    H5Value::Str(t) => t.clone(),
+                                    H5Value::UInt(u) => char::from_u32(*u as u32).map(String::from).unwrap_or_default(),
+                                    H5Value::Int(i) => char::from_u32(*i as u32).map(String::from).unwrap_or_default(),
+                                    _ => String::new(),
+                                })
+                                .collect::<String>(),
+                        ),
                         _ => None,
                     })
                     .collect();

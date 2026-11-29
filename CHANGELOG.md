@@ -12,6 +12,18 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.34.0] - unreleased
+
+### Added
+
+- `random::sampling`: `SimpleRatioUniforms` (bounds found numerically from the mode),
+  `NumericalInversePolynomial` (inversion from the density alone: adaptive Gauss-Legendre masses,
+  Chebyshev-Lobatto polynomial pieces of order 1–17; `ppf`, `cdf`, `rvs`, `qrvs_sobol`, `u_error`,
+  `area`) and `FastGeneratorInversion` (order 5, resolution 1e-12, with a location and a scale).
+  Against SciPy's `NumericalInversePolynomial` at order 5: u-error 5e-13 against 9e-13, with about
+  50 % more intervals. Checked by Kolmogorov-Smirnov tests. SciPy's `FastGeneratorInversion` takes a
+  distribution object; here the density is given.
+
 ## [2.33.0] - unreleased
 
 ### Changed

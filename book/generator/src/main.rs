@@ -71,6 +71,7 @@ mod wave227;
 mod rel228;
 mod cs229;
 mod smp230;
+mod smp234;
 mod optim2;
 mod signal2;
 mod quadode;
@@ -102,7 +103,7 @@ fn main() {
     // `GEN_ONLY=name` (a comma-separated list) regenerates only the named chapters.
     let only = std::env::var("GEN_ONLY").ok();
     let wanted = |name: &str| only.as_deref().is_none_or(|list| list.split(',').any(|n| n == name));
-    let chapters: [(&str, fn()); 69] = [
+    let chapters: [(&str, fn()); 70] = [
         ("derivatives", derivatives::generate),
         ("interpolation", interpolation::generate),
         ("b_splines", b_splines::generate),
@@ -148,6 +149,7 @@ fn main() {
         ("rel228", rel228::generate),
         ("cs229", cs229::generate),
         ("smp230", smp230::generate),
+        ("smp234", smp234::generate),
         ("fft", fft::generate),
         ("random", random::generate),
         ("statistics", statistics::generate),

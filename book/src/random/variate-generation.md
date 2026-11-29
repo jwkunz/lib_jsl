@@ -5,11 +5,11 @@
 | | |
 |---|---|
 | **Problem** | Generate random numbers from a distribution given only by its density (or probability mass function, or distribution function), quickly and with a known error, without a hand-made generator for each distribution |
-| **Devised by** | Alastair Walker (1974, 1977), the alias method, in Michael Vose's form (1991); Gilks and Wild (1992), adaptive rejection sampling; Wolfgang Hörmann (1995), transformed density rejection; Albert Kinderman and John Monahan (1977), the ratio of uniforms; Wolfgang Hörmann and Josef Leydold (2003), numerical inversion by Hermite interpolation; the UNU.RAN library of Leydold and Hörmann, which `scipy.stats.sampling` wraps |
+| **Devised by** | Alastair Walker (1974, 1977), the alias method, in Michael Vose's form (1991); Gilks and Wild (1992), adaptive rejection sampling; Wolfgang Hörmann (1995), transformed density rejection; Albert Kinderman and John Monahan (1977), the ratio of uniforms; Wolfgang Hörmann and Josef Leydold (2003), numerical inversion by Hermite interpolation; Gerhard Derflinger, Hörmann and Leydold (2010), polynomial inversion from the density alone; Leydold (2001), the simple ratio of uniforms; the UNU.RAN library of Leydold and Hörmann, which `scipy.stats.sampling` wraps |
 | **Accuracy** | Rejection and alias sampling are exact (up to the uniform generator). Inversion is exact to a chosen u-resolution, $10^{-12}$ by default |
 | **Cost** | Alias: set-up $O(n)$, then one uniform per variate. Rejection: a few evaluations of the density per variate. Inversion: set-up of a few thousand density and distribution evaluations, then a search and a cubic per variate |
 | **Read first** | [Sampling from probability distributions](distributions.md) |
-| **API** | [`DiscreteAliasUrn`](../../api/lib_jsl_random/sampling/struct.DiscreteAliasUrn.html), [`DiscreteGuideTable`](../../api/lib_jsl_random/sampling/struct.DiscreteGuideTable.html), [`TransformedDensityRejection`](../../api/lib_jsl_random/sampling/struct.TransformedDensityRejection.html), [`NumericalInverseHermite`](../../api/lib_jsl_random/sampling/struct.NumericalInverseHermite.html), [`rvs_ratio_uniforms`](../../api/lib_jsl_random/sampling/fn.rvs_ratio_uniforms.html) |
+| **API** | [`DiscreteAliasUrn`](../../api/lib_jsl_random/sampling/struct.DiscreteAliasUrn.html), [`DiscreteGuideTable`](../../api/lib_jsl_random/sampling/struct.DiscreteGuideTable.html), [`TransformedDensityRejection`](../../api/lib_jsl_random/sampling/struct.TransformedDensityRejection.html), [`NumericalInverseHermite`](../../api/lib_jsl_random/sampling/struct.NumericalInverseHermite.html), [`rvs_ratio_uniforms`](../../api/lib_jsl_random/sampling/fn.rvs_ratio_uniforms.html), [`SimpleRatioUniforms`](../../api/lib_jsl_random/sampling/struct.SimpleRatioUniforms.html), [`NumericalInversePolynomial`](../../api/lib_jsl_random/sampling/struct.NumericalInversePolynomial.html), [`FastGeneratorInversion`](../../api/lib_jsl_random/sampling/struct.FastGeneratorInversion.html) |
 
 </div>
 
@@ -71,6 +71,14 @@ The quantile function $x(u) = F^{-1}(u)$ has derivative $dx/du = 1/f(x)$. At the
 
 **Hermite inversion**, set-up: divide $(a, b)$ into 20 equal parts, and check each part as above, halving in $x$ the parts that fail, until none does.
 
+### The simple ratio of uniforms
+
+Ratio of uniforms needs a bounding rectangle, which for a unimodal density with its mode at $m$ is $[0, \sqrt{f(m)}] \times [v_-, v_+]$ with $v_+ = \sup_{x > m}(x - m)\sqrt{f(x)}$ and $v_- = \inf_{x < m}(x - m)\sqrt{f(x)}$ (Leydold's SROU). The library finds the two suprema numerically, by a scan over geometrically spaced points and a golden-section search, so the density needs neither normalising nor a derivative.
+
+### Numerical inversion by polynomial interpolation
+
+When only the density is known, the distribution function is built from it: the integral of the density over each interval, by adaptive Gauss-Legendre quadrature. On an interval $[a, b]$ of mass $M$, take the Chebyshev-Lobatto points $x_j$, find the probabilities $s_j = \int_a^{x_j} f / M$ at them, and interpolate $x$ as a polynomial in $s$ through $(s_j, x_j)$ (Newton's form, degree 5 by default). The interval is accepted when the polynomial inverts the integral to within $\varepsilon/2$ of the whole mass at three interior points, and otherwise halved. The result is the same table as before, built from the density alone (Derflinger, Hörmann and Leydold's PINV). `FastGeneratorInversion` is this method with a location and a scale.
+
 ## Implementation
 
 ```rust,ignore
@@ -85,10 +93,22 @@ The quantile function $x(u) = F^{-1}(u)$ has derivative $dx/du = 1/f(x)$. At the
 {{#include ../../../crates/random/src/sampling.rs:hinv}}
 ```
 
+```rust,ignore
+{{#include ../../../crates/random/src/sampling.rs:srou}}
+```
+
+```rust,ignore
+{{#include ../../../crates/random/src/sampling.rs:pinv}}
+```
+
+```rust,ignore
+{{#include ../../../crates/random/src/sampling.rs:fgi}}
+```
+
 - `TransformedDensityRejection::new(pdf, dpdf, domain, center)` takes the density and its derivative (not of its logarithm), the interval and a point near the mode. The density need not be normalised. A density that is visibly not log-concave at the construction points is refused. Between them log-concavity is assumed, as in UNU.RAN.
 - `NumericalInverseHermite::new(cdf, pdf, domain, center, u_resolution)`; `ppf` gives the quantile function, `rvs` the variates and `u_error` the measured error.
 - `qrvs_sobol` on `NumericalInverseHermite` and `DiscreteGuideTable` turns the first points of a Sobol sequence into variates (SciPy's `qrvs`): inversion keeps the low discrepancy of the sequence, which rejection cannot. The 4096 variates of the standard normal that it gives have a Kolmogorov-Smirnov distance below $5 \times 10^{-4}$ from the normal distribution, against about $0.01$ for as many random ones.
-- SciPy's `NumericalInversePolynomial` (which needs only the density and builds the distribution function itself), `SimpleRatioUniforms`, `FastGeneratorInversion` and the other UNU.RAN generators are not implemented.
+- `SimpleRatioUniforms::new(pdf, mode, domain)` needs the mode; `NumericalInversePolynomial::new(pdf, domain, center, order, u_resolution)` needs only the density (`ppf`, `cdf`, `rvs`, `qrvs_sobol`, `u_error`, `area`); `FastGeneratorInversion::new(pdf, domain, center, loc, scale)` is its order-5, $10^{-12}$ form with `ppf`, `cdf`, `rvs` and `support`. SciPy's `FastGeneratorInversion` takes a distribution object and chooses its own method; here the density is given. The other UNU.RAN generators are not implemented.
 - Discrete distributions are given by a probability vector over $0, \dots, n - 1$, not by a SciPy distribution object.
 
 ## In practice
@@ -101,11 +121,23 @@ The numerical inversion is compared with SciPy's `NumericalInverseHermite` (`boo
 
 The library's table has 17–33 % more intervals, because it halves each interval until the criterion at its middle is met with a tolerance of $\varepsilon/2$, which brings its largest u-error to half the resolution ($5 \times 10^{-13}$, against SciPy's $9 \times 10^{-13}$). The quantile functions agree with the exact ones to about $10^{-11}$ in both.
 
-The samplers are checked by their output. The Kolmogorov-Smirnov distance of 200,000 variates from the exact distribution function, against the 5 % critical value $1.628/\sqrt n$:
+Polynomial inversion is compared in the same way with `NumericalInversePolynomial` at order 5 (`book/generator/data/make_smp234_refs.py`); the library is given only the density:
+
+<p class="caption" id="tab-9-5b"><strong>Table 9.5b.</strong> Polynomial inversion against SciPy's.</p>
+
+{{#include ../generated/random/smp234_pinv.md}}
+
+The library's tables have about 50 % more intervals than SciPy's, again because the acceptance test is stricter (three points, $\varepsilon/2$), and its u-error is about half of SciPy's. The samplers are checked by their output. The Kolmogorov-Smirnov distance of 200,000 variates from the exact distribution function, against the 5 % critical value $1.628/\sqrt n$:
 
 <p class="caption" id="tab-9-6"><strong>Table 9.6.</strong> Goodness of fit of the continuous samplers.</p>
 
 {{#include ../generated/random/smp230_continuous.md}}
+
+and the simple ratio of uniforms, polynomial inversion and the fast generator:
+
+<p class="caption" id="tab-9-6b"><strong>Table 9.6b.</strong> Goodness of fit of the 2.34 samplers.</p>
+
+{{#include ../generated/random/smp234_checks.md}}
 
 and a chi-square test of the two discrete samplers on a Poisson(5) distribution truncated at 20:
 
@@ -125,7 +157,7 @@ All the tests are passed, at a single seed. They show that the samplers are not 
 
 - Rejection needs log-concavity, which is checked only at the construction points.
 - Inversion needs the distribution function as well as the density, and an interval or tails that can be cut.
-- No generator for a density known only up to a constant without a distribution function (SciPy's `NumericalInversePolynomial`), and none for multivariate densities.
+- Polynomial inversion integrates the density numerically, which is slower to set up than Hermite inversion when a distribution function is available, and it assumes a density continuous enough for the interpolation to converge. The simple ratio of uniforms accepts about 70 %. None of the generators handles multivariate densities.
 
 ## Exercises
 

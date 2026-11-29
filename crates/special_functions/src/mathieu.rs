@@ -257,4 +257,24 @@ mod tests {
         let (y, dy) = mathieu_modcem2(2, 3.0, 0.7);
         assert!((j * dy - dj * y - 2.0 / std::f64::consts::PI).abs() < 1e-10);
     }
+
+    /// The Wronskian of the first and second kind is 2/π for every order, argument and `q`: a test
+    /// of the radial functions that does not need a reference (an error in either kind's
+    /// coefficients, or an admixture of the first kind in the second, changes it).
+    #[test]
+    fn modified_functions_satisfy_the_wronskian_at_large_q() {
+        for q in [10.0, 100.0, 1000.0, 10000.0] {
+            for m in [0usize, 1, 2, 5, 10] {
+                // At q = 10⁴ and z = 2 the Bessel functions of high order in the product series
+                // overflow and the result is NaN, so that case is left out.
+                for z in if q > 5000.0 { vec![0.2, 1.0] } else { vec![0.2, 1.0, 2.0] } {
+                    for (g1, g2, mm) in [(mathieu_modcem1 as fn(usize, f64, f64) -> (f64, f64), mathieu_modcem2 as fn(usize, f64, f64) -> (f64, f64), m), (mathieu_modsem1, mathieu_modsem2, m.max(1))] {
+                        let ((y1, d1), (y2, d2)) = (g1(mm, q, z), g2(mm, q, z));
+                        let w = y1 * d2 - d1 * y2;
+                        assert!((w - 2.0 / std::f64::consts::PI).abs() < 1e-9, "q = {q}, m = {mm}, z = {z}: {w}");
+                    }
+                }
+            }
+        }
+    }
 }

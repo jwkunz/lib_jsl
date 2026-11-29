@@ -31,10 +31,14 @@ All crates in the workspace share one version. The format follows
   one, denormal numbers instead of the oblate values in three), so they agree with the library
   only where they are right.
 
-### Not done
+### Checked, no change needed
 
-- Mathieu functions at very large `q` (see #41 and #38). The quasi-Monte Carlo "seed-stable
-  stream" item was already possible: every such function takes the random generator as an argument.
+- Mathieu functions at large `q`: the modified functions of both kinds satisfy their Wronskian,
+  2/π, to 1e-14 up to `q = 10⁴` (orders up to 10); the earlier note that accuracy is lost beyond
+  `q ≈ 10³` was wrong. Beyond about `q = 2 × 10⁴`, and at large `z` sooner, Bessel functions of
+  high order overflow in the product series and the result is NaN. The book entry has the table.
+- The quasi-Monte Carlo "seed-stable stream" item was already possible: every such function
+  takes the random generator as an argument.
 
 ## [2.26.0] - unreleased
 

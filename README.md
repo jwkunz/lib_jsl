@@ -22,7 +22,7 @@ work as well as use them.
 |---|---|
 | Version | 2.27.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
 | Algorithms | 665 algorithms and components across 23 library crates |
-| Tests | 1,536 unit tests, doctests and example builds; `cargo clippy` clean |
+| Tests | 1,537 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |

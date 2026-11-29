@@ -107,9 +107,15 @@ The references are from SciPy 1.17.1, written by `book/generator/data/make_wave2
 - **$D_v$ is more accurate than SciPy's.** Where SciPy's power series loses digits to cancellation, with errors up to $10^{-1}$ in these cases, the integral representation keeps them.
 - **$W(a, x)$** is computed by power series in both libraries. Near the turning point $x^2/4 = a$ both lose a few digits to cancellation.
 
+**Large $q$.** The modified Mathieu functions of the first and second kind have the Wronskian $\mathrm{Mc}^{(1)}\mathrm{Mc}^{(2)\prime} - \mathrm{Mc}^{(1)\prime}\mathrm{Mc}^{(2)} = 2/\pi$ for every order, argument and $q$, and the same for $\mathrm{Ms}$. An error in either function's coefficients, or a leak of the first kind into the second, changes it, and there is no other reference at these $q$ (SciPy's routines are not reliable there). The worst deviation over $m \in \{0, 1, 2, 5, 10\}$, $z \in \{0.2, 1\}$ and the cosine and sine families:
+
+<p class="caption" id="tab-6-16"><strong>Table 6.16.</strong> Wronskian of the modified Mathieu functions at large q.</p>
+
+{{#include ../generated/special_functions/wave227_mathieu.md}}
+
 **Spheroidal radial functions of the second kind.** Each case is checked against SciPy's and by the Wronskian identity, whose relative residual measures the error of $R^{(2)}$ and its derivative with the library's $R^{(1)}$:
 
-<p class="caption" id="tab-6-16"><strong>Table 6.16.</strong> `pro_rad2` and `obl_rad2` against SciPy, and the Wronskian residual of each.</p>
+<p class="caption" id="tab-6-17"><strong>Table 6.17.</strong> `pro_rad2` and `obl_rad2` against SciPy, and the Wronskian residual of each.</p>
 
 {{#include ../generated/special_functions/wave227.md}}
 
@@ -123,7 +129,7 @@ Where SciPy's values are accurate the two agree to $10^{-10}$ or better, and the
 
 **Weaknesses**
 
-- Large $q$ or $c$ need large matrices and long series; beyond $q \approx 10^3$ the series lose accuracy to growth of the coefficients.
+- Large $q$ or $c$ need large matrices and long series. The modified Mathieu functions stay accurate to $10^{-14}$ (by the Wronskian test below) up to $q = 10^4$. Beyond that, and for large $z$ earlier, the product series needs Bessel functions of order up to about $8\sqrt q$ at the small argument $\sqrt q\,e^{-z}$, which overflow, and the result is NaN rather than a wrong number (2 of 20 cases at $q = 2 \times 10^4$).
 - `pbwa` is limited, like SciPy's, to $|a|, |x| \lesssim 5$.
 - No Mathieu functions of complex argument.
 

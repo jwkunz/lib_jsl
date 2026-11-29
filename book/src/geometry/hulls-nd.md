@@ -45,6 +45,8 @@ When no facet has outside points, the facets form the hull. Each new facet's hyp
 
 Lift each point $x \in \mathbb R^d$ to $(x, \|x\|^2) \in \mathbb R^{d+1}$. A sphere $\|x - c\|^2 = r^2$ becomes the hyperplane $x_{d+1} = 2c\cdot x - \|c\|^2 + r^2$. So a simplex has an empty circumsphere exactly when its lifted vertices span a lower facet of the lifted hull, a facet with no lifted point beneath it. The Delaunay triangulation is the projection of the lower hull.
 
+**Furthest-site** triangulations use the other side of the lifted hull. A lifted point beneath the *upper* hull has its sphere inside out: a simplex whose lifted vertices span an upper facet has a circumsphere that contains *all* the points, not none. `DelaunayNd::new_furthest_site` keeps those facets (closing the hull from below with a far point where the ordinary one closes it from above). The simplices triangulate the convex hull of the points, using only points that are hull vertices, and are the dual of the farthest-point Voronoi diagram, whose regions are the cells where each point is the *farthest* one. The smallest circle that contains a point set is found among their circumcentres.
+
 Grids and other sets with four or more cospherical points have many valid triangulations. The library breaks such ties with a perturbation of the lifted coordinate of order $10^{-11}$ in a unit box, as Qhull's "joggle" does, so it always returns one of them.
 
 ### Voronoi diagrams and point location
@@ -86,6 +88,14 @@ The references are from SciPy 1.17.1 (Qhull 2020.2), written by `book/generator/
 
 Every combinatorial result agrees with Qhull's: hull facets in two to six dimensions, Delaunay simplices, Voronoi ridges and non-redundant half-spaces. Every computed coordinate agrees to rounding.
 
+The furthest-site triangulation, against `Delaunay(furthest_site=True)` on random points:
+
+<p class="caption" id="tab-24-11"><strong>Table 24.11.</strong> Columns: Points, Simplices, library / SciPy, Sets of simplices.</p>
+
+{{#include ../generated/geometry/rel228_furthest.md}}
+
+The properties that define it hold as well: every circumsphere contains all the points, and the simplices tile the hull (checked for 2-D and 3-D random sets in the library's tests).
+
 ![Half-planes and the polygon they bound](../generated/geometry/halfspace_polygon.svg)
 
 <p class="caption" id="fig-24-16"><strong>Figure 24.16.</strong> Twelve random half-planes around the origin and their intersection. Six of them bound the polygon, and the other six are redundant: their dual points fall inside the dual hull.</p>
@@ -100,7 +110,7 @@ Every combinatorial result agrees with Qhull's: hull facets in two to six dimens
 
 - The size of hulls and triangulations grows like $n^{\lfloor d/2 \rfloor}$ in the worst case, which limits practical use to about eight dimensions.
 - Floating-point predicates with a tolerance, not exact arithmetic: badly degenerate inputs can produce slivers that Qhull's facet merging would avoid.
-- No incremental insertion, and no furthest-site Delaunay or Voronoi diagrams.
+- `add_points` recomputes the hull or triangulation from all the points, which costs as much as starting again (SciPy's updates the structure in place). There is no furthest-site *Voronoi* diagram, only the triangulation.
 
 ## Exercises
 

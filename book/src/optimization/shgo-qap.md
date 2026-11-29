@@ -44,6 +44,8 @@ Relax permutation matrices $P$ to doubly stochastic matrices and minimise $f(P) 
 
 At the end, $P$ is projected to the nearest permutation, by another linear assignment. Starting from the barycentre $P = \mathbf 1\mathbf 1^\top/n$ makes the method deterministic.
 
+**Seeds.** If some nodes are known to correspond (`partial_match`), the matrices are permuted to put them first and split into blocks, $A = \begin{pmatrix}A_{11} & A_{12}\\ A_{21} & A_{22}\end{pmatrix}$ and likewise $B$, with the seeds in the first block. Only the non-seed block $P$ is optimised. The seeds contribute a constant $A_{21}B_{21}^\top + A_{12}^\top B_{12}$ to the gradient, $\nabla f = A_{21}B_{21}^\top + A_{12}^\top B_{12} + A_{22}PB_{22}^\top + A_{22}^\top PB_{22}$, and linear terms to the step-size quadratic. A **randomised start** replaces the barycentre by the mean of the barycentre and a random doubly stochastic matrix, found by Sinkhorn-Knopp scaling of uniform noise; running several of them and keeping the best is the usual way to escape a poor local optimum.
+
 ### 2-opt
 
 Starting from a permutation, try the swaps $(i, j)$ in order, take the first that improves the score, and begin again. The search stops at a permutation that no single swap improves: a local optimum.
@@ -60,7 +62,7 @@ Starting from a permutation, try the swaps $(i, j)$ in order, take the first tha
 
 - `shgo` implements SciPy's `sampling_method='sobol'`: the first $n \cdot \text{iters}$ points of the unscrambled Sobol sequence, scaled to the box. These are the same samples SciPy uses, so the minimisers are the same. SciPy's default `simplicial` sampling, which refines a triangulation of the hypercube instead, is not implemented.
 - The local solver is the library's SQP with the box as constraints, where SciPy uses SLSQP. Local minima closer than $10^{-6}$ of the box size are merged.
-- `quadratic_assignment` without seeds (`partial_match`) and without shuffling; 2-opt starts from a given permutation, the identity by default. SciPy starts from a random one, or from `partial_guess`.
+- `quadratic_assignment` has the barycentre start; `quadratic_assignment_seeded` takes `partial_match` seeds and optionally a randomised start (from any uniform source: a closure returning values in $[0, 1)$, so a seeded generator makes restarts repeatable). Input shuffling (`shuffle_input`) is not implemented. 2-opt starts from a given permutation, the identity by default. SciPy starts from a random one, or from `partial_guess`.
 
 ## In practice
 
@@ -87,6 +89,14 @@ Every permutation and iteration count is SciPy's. FAQ beats 2-opt on five of the
 - `shgo` is deterministic, returns every local minimum it resolves, and handles nonlinear constraints.
 - Few local solves: one per basin, not one per random start.
 - FAQ gives good permutations of large graphs in a handful of linear assignments.
+
+Seeded FAQ against SciPy's `partial_match`, on random integer matrices:
+
+<p class="caption" id="tab-5-22"><strong>Table 5.22.</strong> Seeded Fast Approximate QAP against SciPy.</p>
+
+{{#include ../generated/optimization/rel228_qap.md}}
+
+The permutations and iteration counts are identical: the seeded algorithm is a deterministic port.
 
 **Weaknesses**
 

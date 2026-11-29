@@ -12,6 +12,25 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.28.0] - unreleased
+
+### Added
+
+- `geometry::hull_nd`: `DelaunayNd::new_furthest_site` (SciPy's `Delaunay(furthest_site=True)`:
+  simplices whose circumsphere contains all the points, from the upper facets of the lifted hull;
+  identical to SciPy's on random 2-D and 3-D sets), and `add_points` on `ConvexHullNd` and
+  `DelaunayNd` (recomputes from all the points).
+- `optimization::qap`: `quadratic_assignment_seeded` with `FaqOptions` (seeds `partial_match`,
+  iteration limit, tolerance) and an optional randomised start from any uniform source; the
+  barycentre-start results, with seeds, are identical to SciPy's, iteration counts included.
+
+### Not done
+
+- COBYQA, SciPy's `cobyla` update rules, `trust_constr` Hessian options and callbacks, simplicial
+  sampling for `shgo`, LSODA's stiffness switching as in ODEPACK, mass matrices and symbolic LU reuse
+  in `solve_ivp`, FITPACK's exact knot placement in `bisplrep`, and Quickhull facet merging stay
+  listed in #42 and #38.
+
 ## [2.27.0] - unreleased
 
 ### Added

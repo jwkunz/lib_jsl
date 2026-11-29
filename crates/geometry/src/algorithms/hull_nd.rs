@@ -326,6 +326,15 @@ impl ConvexHullNd {
         }
         Ok(ConvexHullNd { points: points.to_vec(), simplices, equations, neighbors, vertices, volume, area })
     }
+
+    /// Adds points (SciPy's `add_points`): the new points get the next indices, and the hull is
+    /// recomputed from all the points, so the result is that of a fresh `new` on the union.
+    pub fn add_points(&mut self, new: &[Vec<f64>]) -> Result<(), ErrorsJSL> {
+        let mut all = self.points.clone();
+        all.extend_from_slice(new);
+        *self = ConvexHullNd::new(&all)?;
+        Ok(())
+    }
 }
 // ANCHOR_END: convex_hull_nd
 
@@ -346,6 +355,8 @@ pub struct DelaunayNd {
     /// vertex `r = x_{v_d}`, so that `c = T⁻¹ (x − r)` gives the first `d` barycentric
     /// coordinates (SciPy's `transform`).
     pub transform: Vec<Vec<Vec<f64>>>,
+    /// Whether this is the furthest-site triangulation.
+    pub furthest_site: bool,
 }
 
 fn invert(m: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
@@ -378,6 +389,27 @@ fn invert(m: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
 
 impl DelaunayNd {
     pub fn new(points: &[Vec<f64>]) -> Result<DelaunayNd, ErrorsJSL> {
+        Self::build(points, false)
+    }
+
+    /// The furthest-site Delaunay triangulation (SciPy's `Delaunay(furthest_site=True)`): the
+    /// simplices whose circumscribed sphere contains *all* the points, from the upper facets of
+    /// the lifted hull. It triangulates the convex hull of the points, using only the points that
+    /// are vertices of the hull; the others appear in no simplex.
+    pub fn new_furthest_site(points: &[Vec<f64>]) -> Result<DelaunayNd, ErrorsJSL> {
+        Self::build(points, true)
+    }
+
+    /// Adds points (SciPy's `add_points`): the new points get the next indices. The triangulation
+    /// is recomputed from all the points, so the result is that of a fresh `new` on the union.
+    pub fn add_points(&mut self, new: &[Vec<f64>]) -> Result<(), ErrorsJSL> {
+        let mut all = self.points.clone();
+        all.extend_from_slice(new);
+        *self = Self::build(&all, self.furthest_site)?;
+        Ok(())
+    }
+
+    fn build(points: &[Vec<f64>], furthest_site: bool) -> Result<DelaunayNd, ErrorsJSL> {
         let d = points.first().map_or(0, |p| p.len());
         if d < 1 || points.iter().any(|p| p.len() != d || p.iter().any(|v| !v.is_finite())) {
             return Err(ErrorsJSL::InvalidInputRange("points must be finite and of one dimension"));
@@ -401,13 +433,15 @@ impl DelaunayNd {
             })
             .collect();
         // A point far above the paraboloid closes the hull (Qhull's Qz) and keeps upper facets
-        // separate from lower ones.
+        // separate from lower ones; for the furthest-site triangulation it is a point far below,
+        // and the upper facets are the ones kept.
         let mut with_top = lifted.clone();
         let mut top: Vec<f64> = vec![0.5; d];
-        top.push(1e3 * (d as f64 + 1.0));
+        top.push(if furthest_site { -1e3 * (d as f64 + 1.0) } else { 1e3 * (d as f64 + 1.0) });
         with_top.push(top);
         let hull = quickhull(&with_top, 1e2 * (d as f64 + 1.0) * f64::EPSILON * 4.0)?;
-        let alive: Vec<usize> = (0..hull.facets.len()).filter(|&i| hull.facets[i].alive && hull.facets[i].normal[d] < -1e-6 && !hull.facets[i].vertices.contains(&points.len())).collect();
+        let wanted = |nz: f64| if furthest_site { nz > 1e-6 } else { nz < -1e-6 };
+        let alive: Vec<usize> = (0..hull.facets.len()).filter(|&i| hull.facets[i].alive && wanted(hull.facets[i].normal[d]) && !hull.facets[i].vertices.contains(&points.len())).collect();
         let index: HashMap<usize, usize> = alive.iter().enumerate().map(|(k, &i)| (i, k)).collect();
         let simplices: Vec<Vec<usize>> = alive.iter().map(|&i| hull.facets[i].vertices.clone()).collect();
         let neighbors = alive.iter().map(|&i| hull.facets[i].neighbors.iter().map(|g| index.get(g).copied()).collect()).collect();
@@ -421,7 +455,7 @@ impl DelaunayNd {
                 out
             })
             .collect();
-        Ok(DelaunayNd { points: points.to_vec(), simplices, neighbors, transform })
+        Ok(DelaunayNd { points: points.to_vec(), simplices, neighbors, transform, furthest_site })
     }
 
     /// The barycentric coordinates of `x` in simplex `s` (`d + 1` values summing to 1).
@@ -720,6 +754,42 @@ mod tests {
         let grid: Vec<Vec<f64>> = (0..16).map(|i| vec![(i % 4) as f64, (i / 4) as f64]).collect();
         let t = DelaunayNd::new(&grid).unwrap();
         assert_eq!(t.simplices.len(), 18);
+    }
+
+    #[test]
+    fn furthest_site_spheres_contain_every_point_and_cover_the_hull() {
+        for d in [2usize, 3] {
+            let pts = lcg(30, d, 11 + d as u64);
+            let t = DelaunayNd::new_furthest_site(&pts).unwrap();
+            assert!(t.furthest_site && !t.simplices.is_empty());
+            let hull = ConvexHullNd::new(&pts).unwrap();
+            for s in &t.simplices {
+                // Only hull vertices take part, and every point lies inside the circumsphere.
+                assert!(s.iter().all(|v| hull.vertices.contains(v)));
+                let c = circumcenter(&s.iter().map(|&i| &pts[i]).collect::<Vec<_>>()).unwrap();
+                let r2 = dot(&sub(&pts[s[0]], &c), &sub(&pts[s[0]], &c));
+                assert!(pts.iter().all(|p| dot(&sub(p, &c), &sub(p, &c)) <= r2 * (1.0 + 1e-9)), "d = {d}");
+            }
+            // The simplices tile the convex hull of the points.
+            let vol: f64 = t.simplices.iter().map(|s| det((1..=d).map(|k| sub(&pts[s[k]], &pts[s[0]])).collect()).abs() / factorial(d)).sum();
+            assert!((vol - hull.volume).abs() < 1e-10, "{d}: {vol} against {}", hull.volume);
+        }
+    }
+
+    #[test]
+    fn add_points_equals_a_fresh_computation() {
+        let pts = lcg(30, 3, 5);
+        let more = lcg(10, 3, 6);
+        let mut h = ConvexHullNd::new(&pts).unwrap();
+        h.add_points(&more).unwrap();
+        let all: Vec<Vec<f64>> = pts.iter().chain(&more).cloned().collect();
+        let fresh = ConvexHullNd::new(&all).unwrap();
+        assert_eq!((h.vertices.clone(), h.simplices.len()), (fresh.vertices.clone(), fresh.simplices.len()));
+        assert!((h.volume - fresh.volume).abs() < 1e-14);
+        let mut t = DelaunayNd::new_furthest_site(&pts).unwrap();
+        t.add_points(&more).unwrap();
+        assert!(t.furthest_site && t.points.len() == 40);
+        assert_eq!(t.simplices.len(), DelaunayNd::new_furthest_site(&all).unwrap().simplices.len());
     }
 
     #[test]

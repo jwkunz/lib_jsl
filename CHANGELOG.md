@@ -12,6 +12,13 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [Unreleased]
+
+### Tried, not kept
+
+- Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
+  arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
+
 ## [2.41.0] - 2026-11-29
 
 ### Added

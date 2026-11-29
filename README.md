@@ -199,12 +199,11 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases**, from the smallest to the largest piece of work:
-  2.42, sparse ordering quality ([#50](https://github.com/jwkunz/lib_jsl/issues/50));
-  2.43, Qhull facet merging ([#51](https://github.com/jwkunz/lib_jsl/issues/51));
-  2.44, Powell's `cobyla` and `shgo` simplicial sampling ([#52](https://github.com/jwkunz/lib_jsl/issues/52));
-  2.45, `bisplrep` knot placement ([#53](https://github.com/jwkunz/lib_jsl/issues/53));
-  2.46, COBYQA ([#54](https://github.com/jwkunz/lib_jsl/issues/54)).
-  The performance gap of the general eigensolver against LAPACK (about 1.9× at n = 1024) and the HDF5 and other file-format limits are documented in the book and not scheduled.
+  2.42, Qhull facet merging ([#51](https://github.com/jwkunz/lib_jsl/issues/51));
+  2.43, Powell's `cobyla` and `shgo` simplicial sampling ([#52](https://github.com/jwkunz/lib_jsl/issues/52));
+  2.44, `bisplrep` knot placement ([#53](https://github.com/jwkunz/lib_jsl/issues/53));
+  2.45, COBYQA ([#54](https://github.com/jwkunz/lib_jsl/issues/54)).
+  Not scheduled: the sparse ordering gap against SuperLU's MMD (an attempt at better separators changed nothing, [#50](https://github.com/jwkunz/lib_jsl/issues/50)), the general eigensolver's gap against LAPACK (about 1.9× at n = 1024), and the HDF5 and other file-format limits, which are documented in the book.
 - **Known limitations** of recent features are listed in [#38](https://github.com/jwkunz/lib_jsl/issues/38).
 - The SciPy gap issues ([#13](https://github.com/jwkunz/lib_jsl/issues/13) to
   [#18](https://github.com/jwkunz/lib_jsl/issues/18)) record, item by item, what has been implemented.

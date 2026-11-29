@@ -23,12 +23,18 @@ All crates in the workspace share one version. The format follows
   disturbed by the quasi-Monte Carlo noise. It agrees with SciPy's to within SciPy's own run-to-run
   difference (1e-3).
 
-### Not done in this release
+- `special_functions::spheroidal::{pro_rad2, obl_rad2}`: the spheroidal radial functions of the
+  second kind and their derivatives, from the large-`ξ` series of the outgoing solution
+  `R⁽¹⁾ + iR⁽²⁾` (a five-term recurrence derived from the radial equation) integrated inward.
+  They satisfy the Wronskian `R⁽¹⁾R⁽²⁾′ − R⁽¹⁾′R⁽²⁾ = 1/(c(ξ² ∓ 1))` to 1e-10 or better. SciPy's
+  `pro_rad2` and `obl_rad2` fail that identity in 7 of the 14 cases tested (a wrong sign and size in
+  one, denormal numbers instead of the oblate values in three), so they agree with the library
+  only where they are right.
 
-- Spheroidal radial functions of the second kind and Mathieu functions at very large `q`
-  (planned for 2.27, see #41 and #38): the second-kind expansions need Flammer's extra terms, which
-  could not be checked against a reference here. The quasi-Monte Carlo "seed-stable stream"
-  item was already possible: every such function takes the random generator as an argument.
+### Not done
+
+- Mathieu functions at very large `q` (see #41 and #38). The quasi-Monte Carlo "seed-stable
+  stream" item was already possible: every such function takes the random generator as an argument.
 
 ## [2.26.0] - unreleased
 

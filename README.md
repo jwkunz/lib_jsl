@@ -14,15 +14,15 @@ work as well as use them.
   implemented), written for advanced undergraduates.
 - **API reference:** <https://jwkunz.github.io/lib_jsl/api/>
 - **Catalogue:** the book's [catalogue of algorithms](https://jwkunz.github.io/lib_jsl/book/catalogue.html) lists everything the library
-  implements (663 items), grouped by subject, and what it deliberately does not cover.
+  implements (665 items), grouped by subject, and what it deliberately does not cover.
 
 ## Status
 
 | | |
 |---|---|
 | Version | 2.27.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
-| Algorithms | 663 algorithms and components across 23 library crates |
-| Tests | 1,535 unit tests, doctests and example builds; `cargo clippy` clean |
+| Algorithms | 665 algorithms and components across 23 library crates |
+| Tests | 1,536 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -199,8 +199,7 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases:**
-  2.27, special functions and statistics gaps, partly done: Dunnett's confidence intervals ([#41](https://github.com/jwkunz/lib_jsl/issues/41));
-  2.28, optimisation, ODE, interpolation and geometry follow-ups ([#42](https://github.com/jwkunz/lib_jsl/issues/42));
+    2.28, optimisation, ODE, interpolation and geometry follow-ups ([#42](https://github.com/jwkunz/lib_jsl/issues/42));
   2.29, complex sparse matrices ([#36](https://github.com/jwkunz/lib_jsl/issues/36));
   2.30, the `stats.sampling` generators ([#37](https://github.com/jwkunz/lib_jsl/issues/37));
   2.31, HDF5-based formats ([#35](https://github.com/jwkunz/lib_jsl/issues/35)).

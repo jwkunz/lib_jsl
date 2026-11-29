@@ -256,7 +256,8 @@ Crate `lib_jsl_special_functions`: [API reference](../api/lib_jsl_special_functi
 - [Kelvin functions](special_functions/faddeeva-struve-kelvin.md#kelvin-functions)
 - [Mathieu functions and characteristic values (periodic and modified, both kinds)](special_functions/wave-functions.md#characteristic-values-as-eigenvalues)
 - [Parabolic cylinder functions D_v, V_v and W(a, x)](special_functions/wave-functions.md#parabolic-cylinder-functions-without-cancellation)
-- [Spheroidal wave functions: characteristic values, angular and radial functions of the first kind](special_functions/wave-functions.md#characteristic-values-as-eigenvalues)
+- [Spheroidal wave functions: characteristic values, angular functions, radial functions of the first kind](special_functions/wave-functions.md#characteristic-values-as-eigenvalues)
+- [Spheroidal radial functions of the second kind (`pro_rad2`, `obl_rad2`)](special_functions/wave-functions.md#radial-functions-of-the-second-kind)
 - [Hankel functions](special_functions/faddeeva-struve-kelvin.md#hankel-functions-and-bessel-zeros)
 - [Zeros of Bessel functions](special_functions/faddeeva-struve-kelvin.md#hankel-functions-and-bessel-zeros)
 

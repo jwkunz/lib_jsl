@@ -12,7 +12,7 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
-## [2.31.0] - unreleased
+## [2.31.0] - 2026-11-29
 
 ### Added
 
@@ -29,7 +29,7 @@ All crates in the workspace share one version. The format follows
   No file written by MATLAB itself was available, so the v7.3 mapping was tested on files given
   MATLAB's layout (attributes, transposed storage, `#refs#`) with h5py.
 
-## [2.30.0] - unreleased
+## [2.30.0] - 2026-11-29
 
 ### Added
 
@@ -42,7 +42,7 @@ All crates in the workspace share one version. The format follows
   Kolmogorov-Smirnov and chi-square tests, and against SciPy's quantile errors.
 - Not included: `NumericalInversePolynomial`, `SimpleRatioUniforms`, `FastGeneratorInversion`.
 
-## [2.29.0] - unreleased
+## [2.29.0] - 2026-11-29
 
 ### Added
 
@@ -54,7 +54,7 @@ All crates in the workspace share one version. The format follows
   `ComplexJacobi` preconditioner. The solve agrees with SciPy's to 4e-16 and the iterative solvers
   take exactly SciPy's numbers of iterations.
 
-## [2.28.0] - unreleased
+## [2.28.0] - 2026-11-29
 
 ### Added
 
@@ -73,7 +73,7 @@ All crates in the workspace share one version. The format follows
   in `solve_ivp`, FITPACK's exact knot placement in `bisplrep`, and Quickhull facet merging stay
   listed in #42 and #38.
 
-## [2.27.0] - unreleased
+## [2.27.0] - 2026-11-29
 
 ### Added
 
@@ -101,7 +101,7 @@ All crates in the workspace share one version. The format follows
 - The quasi-Monte Carlo "seed-stable stream" item was already possible: every such function
   takes the random generator as an argument.
 
-## [2.26.0] - unreleased
+## [2.26.0] - 2026-11-29
 
 ### Changed
 
@@ -118,7 +118,7 @@ All crates in the workspace share one version. The format follows
   at BLAS-1 speed, and by the unblocked Hessenberg reduction; a multi-bulge window with
   accumulated transformations (`dlaqr5`) and a blocked reduction (`dgehrd`) remain to be done.
 
-## [2.25.0] - unreleased
+## [2.25.0] - 2026-11-29
 
 ### Changed
 
@@ -140,7 +140,7 @@ All crates in the workspace share one version. The format follows
 
 - `linalg::sparse::symamd`, the column ordering of a symmetric matrix by the COLAMD machinery.
 
-## [2.24.0] - unreleased
+## [2.24.0] - 2026-11-29
 
 ### Added
 
@@ -159,7 +159,7 @@ All crates in the workspace share one version. The format follows
 - `npy_decode` returns an error, rather than panicking, for a malformed shape or one whose
   product overflows.
 
-## [2.23.0] - unreleased
+## [2.23.0] - 2026-11-29
 
 ### Added
 
@@ -173,7 +173,7 @@ All crates in the workspace share one version. The format follows
   descriptive records. All 47 files of SciPy's test suite read to exactly what `readsav` returns.
 - Book: "Scientific data files" gains the level-4 and IDL formats and rows in the SciPy interchange table.
 
-## [2.22.0] - unreleased
+## [2.22.0] - 2026-11-29
 
 ### Added
 

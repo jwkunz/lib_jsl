@@ -112,7 +112,7 @@ $A \approx LU$ keeps the factors sparse by discarding fill, and is applied by tw
   $p$ largest entries in each of the $L$ and $U$ parts of the row. Smaller $\tau$ and larger $p$ give a more accurate and more expensive factorisation; with
   $\tau = 0$ and $p = n$ it is the exact LU without pivoting.
 
-SciPy's `spilu` uses SuperLU's threshold ILU, which also pivots and orders the columns, so the two are compared by their effect (Table 7.25) rather than entry by entry.
+SciPy's `spilu` uses SuperLU's threshold ILU, which also pivots and orders the columns, so the two are compared by their effect (Table 7.26) rather than entry by entry.
 
 ### Incomplete Cholesky preconditioning
 
@@ -291,6 +291,8 @@ Pieces with at most 800 vertices, and every separator, are ordered by minimum de
 
 **IC(0)** `IncompleteCholesky::ic0(A)`, for each row $i$ in turn: let $\mathbf w$ be the entries of row $i$ of $A$ left of the diagonal. For each non-zero $w_j$ in increasing $j$, set $\ell_{ij} = w_j/\ell_{jj}$, and subtract $\ell_{ij}\ell_{mj}$ from $w_m$ for each entry $\ell_{mj}$ of column $j$ of $L$ already computed, if $w_m$ is in the pattern. Then $\ell_{ii} = (a_{ii}(1 + \alpha) - \sum_j\ell_{ij}^2)^{1/2}$. ICT is the same with the pattern test replaced by dropping.
 
+**Complex matrices.** The algorithms are those of the real case with complex arithmetic: the sparse LU pivots by modulus, so the stored multipliers $\ell_{ij} = x_i/d$ are complex, and fill depends only on the pattern. The Krylov solvers use the inner product $\langle x, y\rangle = x^{\mathsf H}y$. CG needs a Hermitian positive definite $A$, where $\alpha = \mathbf r^{\mathsf H}\mathbf z/\mathbf p^{\mathsf H}A\mathbf p$ is real. GMRES uses unitary Givens rotations with a real cosine, $G = \begin{pmatrix} c & s\\ -\bar s & c\end{pmatrix}$, $c = |f|/\rho$, $s = (f/|f|)\bar g/\rho$, $\rho = \sqrt{|f|^2 + |g|^2}$, to triangularise the Hessenberg matrix; BiCGSTAB conjugates its first argument in each inner product.
+
 **`eigsh(A, k)`**: Lanczos with full reorthogonalisation for $m = \max(2k + 1, 20)$ steps; the eigenvalues of $T_m$; if the $k$ wanted Ritz residuals $|\beta_m s_{m,i}|$ exceed
 $\text{tol}\cdot\max|\theta|$, double $m$ and repeat; then deflate as above.
 
@@ -351,6 +353,14 @@ The reordering swaps two adjacent eigenvalues of the triangular factor with one 
 ```
 
 ```rust,ignore
+{{#include ../../../crates/linalg/src/sparse/complex.rs:complex_lu}}
+```
+
+```rust,ignore
+{{#include ../../../crates/linalg/src/sparse/complex.rs:complex_krylov}}
+```
+
+```rust,ignore
 {{#include ../../../crates/linalg/src/sparse/colamd.rs:colamd}}
 ```
 
@@ -366,7 +376,7 @@ The reordering swaps two adjacent eigenvalues of the triangular factor with one 
 {{#include ../../../crates/linalg/src/sparse/expm.rs:expm_multiply}}
 ```
 
-- Only real (`f64`) matrices are supported.
+- The real solvers and eigensolvers work on `f64` matrices. Complex matrices have their own types and solvers (`ComplexCsrMatrix`, `ComplexSparseLu`, `cg_complex`, `gmres_complex`, `bicgstab_complex`), written out for `Complex<f64>`: the real code is not generic. The complex LU takes the real code's orderings, applied to the pattern of $A$. Complex eigenvalue solvers (`eigs`, `eigsh`) and the other Krylov methods (MINRES, LSQR, LGMRES), ILU and incomplete Cholesky are not provided.
 - Every solver counts iterations as SciPy's callbacks do, and returns the residual history. GMRES records one entry per inner iteration.
 - The stopping rule of `cg`, `minres`, `gmres` and `bicgstab` is $\|\mathbf b - A\mathbf x\| \le \max(\text{rtol}\,\|\mathbf b\|, \text{atol})$. SciPy's `minres` uses a looser
   test relative to $\|A\|\|\mathbf x\| + \|\mathbf b\|$, so it stops earlier (Table 7.18).
@@ -380,7 +390,7 @@ The reordering swaps two adjacent eigenvalues of the triangular factor with one 
 - `eigs` returns the eigenvalues in order of preference, a real eigenvalue with an exactly zero imaginary part. Each eigenvector is scaled so that its largest component is real and
   positive, which makes the vectors of a conjugate pair exact conjugates.
 - A residual estimate of a converged pair settles at a few times $\varepsilon|\theta|$, and can stay just above $\varepsilon|\theta|$. So the default tolerance is $8\varepsilon$ rather than ARPACK's $\varepsilon$.
-- `eigs`'s default subspace is $\max(2k + 1, 30)$ vectors, against SciPy's $\max(2k + 1, 20)$. Keeping half of a 20-vector subspace, the library needed 17,654 products on one case of Table 7.27, where SciPy needs 3,449.
+- `eigs`'s default subspace is $\max(2k + 1, 30)$ vectors, against SciPy's $\max(2k + 1, 20)$. Keeping half of a 20-vector subspace, the library needed 17,654 products on one case of Table 7.28, where SciPy needs 3,449.
   With 30 vectors it needs 750. Keeping fewer vectors at each restart, as ARPACK does, made that case faster but missed one of the six wanted values.
 
 ## In practice
@@ -481,16 +491,24 @@ The check against the textbook recurrences is exact to rounding:
 
 {{#include ../generated/linear_algebra/dir222_ic0_check.md}}
 
+Complex sparse matrices, against SciPy's complex solvers: a complex symmetric matrix, the 5-point Laplacian on a $30 \times 30$ grid plus $(1.5 + 0.8i)I$ (as arises in damped wave problems), and a Hermitian positive definite one, $B^{\mathsf H}B + I$ for a banded complex $B$. The iterative solves stop at $10^{-8}$ and $10^{-10}$ of the right-hand side:
+
+<p class="caption" id="tab-7-25"><strong>Table 7.25.</strong> Complex sparse matrices and solvers against SciPy.</p>
+
+{{#include ../generated/linear_algebra/cs229.md}}
+
+The sparse LU agrees with SciPy's SuperLU to rounding, and the iterative solvers take exactly SciPy's number of iterations, as the real ones do. The differences of the iterative solutions are the size of their stopping tolerances.
+
 Incomplete LU preconditioning on two nonsymmetric problems with 1600 unknowns, against SciPy's `spilu`. Jacobi does nothing here, because the diagonal is constant:
 
-<p class="caption" id="tab-7-25"><strong>Table 7.25.</strong> GMRES(30) with incomplete-LU preconditioners, rtol = 10⁻⁸.</p>
+<p class="caption" id="tab-7-26"><strong>Table 7.26.</strong> GMRES(30) with incomplete-LU preconditioners, rtol = 10⁻⁸.</p>
 
 {{#include ../generated/linear_algebra/sparse_ilu.md}}
 
 ILU(0), with no more storage than $A$, cuts the iterations by a factor of 8 to 16. ILUT with $\tau = 10^{-4}$ needs 4–5 iterations. SuperLU's
 threshold ILU, which also pivots and reorders, reaches 3–9 iterations with a similar amount of fill. Finally, `expm_multiply` and shift-invert `eigsh`:
 
-<p class="caption" id="tab-7-26"><strong>Table 7.26.</strong> The action of the matrix exponential and interior eigenvalues against SciPy.</p>
+<p class="caption" id="tab-7-27"><strong>Table 7.27.</strong> The action of the matrix exponential and interior eigenvalues against SciPy.</p>
 
 {{#include ../generated/linear_algebra/sparse_expm_eigsh.md}}
 
@@ -499,7 +517,7 @@ At $t = 40$ the norm $\|tB\|_1 = 160$ is beyond the simple bound, so the paramet
 `eigs` on three nonsymmetric matrices, with the error measured against the exact spectrum. That spectrum comes from dense `numpy.linalg.eigvals` for the first two matrices, and in closed form,
 $\lambda = 4 - 2\sqrt{1 - \gamma^2}\,(\cos\tfrac{i\pi}{31} + \cos\tfrac{j\pi}{31})$, for the convection-diffusion operator. Both programs start from the vector of ones, with $k = 6$ and each program's default tolerance:
 
-<p class="caption" id="tab-7-27"><strong>Table 7.27.</strong> `eigs` against SciPy's ARPACK.</p>
+<p class="caption" id="tab-7-28"><strong>Table 7.28.</strong> `eigs` against SciPy's ARPACK.</p>
 
 {{#include ../generated/linear_algebra/sparse_eigs.md}}
 
@@ -519,14 +537,14 @@ ARPACK's results are more accurate on this operator, and we have not established
 - A sparse LU with partial pivoting whose fill equals SuperLU's under the same ordering, and the orderings to feed it: COLAMD, minimum degree and nested dissection.
 - Incomplete Cholesky, with automatic shifting, for conjugate gradients.
 - `eigsh` and `svds` that find repeated eigenvalues and singular values, by deflation.
-- `eigs` for nonsymmetric matrices, with real arithmetic throughout and fewer products than ARPACK on every test of Table 7.27.
+- `eigs` for nonsymmetric matrices, with real arithmetic throughout and fewer products than ARPACK on every test of Table 7.28.
 
 **Weaknesses**
 
 - The library's minimum degree has 4–12 % more fill than SuperLU's MMD on the largest grids tested (400 × 400 and 800 × 800), and nested dissection has more fill than minimum degree up to 800 × 800. There are no supernodes or BLAS-3 kernels.
 - No algebraic multigrid or other advanced preconditioners, and the incomplete Cholesky factors have no ordering of their own: reorder $A$ first (reverse Cuthill-McKee, for example) if the iteration count matters.
 - `eigsh`'s full reorthogonalisation costs $O(nk^2)$, where ARPACK's implicit restarts keep the subspace small.
-- No complex sparse matrices, and `eigs_shift_invert` accepts only a real shift.
+- Complex sparse matrices have storage, products, LU, CG, GMRES and BiCGSTAB only (see above), and `eigs_shift_invert` accepts only a real shift.
 - `eigs` finds one copy of a repeated eigenvalue per Krylov subspace, like ARPACK; it has no deflation like `eigsh`'s.
 - Interior eigenvalues without a shift (`SmallestMagnitude`, or a small `|Im λ|` in the middle of the spectrum) converge very slowly, as with ARPACK.
 

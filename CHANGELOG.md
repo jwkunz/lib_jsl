@@ -12,6 +12,18 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.29.0] - unreleased
+
+### Added
+
+- `linalg::sparse`: complex sparse matrices. `ComplexCooMatrix` and `ComplexCsrMatrix` (products,
+  adjoint, transpose, conjugate, sums, diagonal, conversions from dense and from real and imaginary
+  parts); `ComplexSparseLu` (left-looking LU with partial pivoting by modulus, with the real
+  orderings or any column order) and `spsolve_complex`; and `cg_complex` (Hermitian positive
+  definite), `gmres_complex` and `bicgstab_complex` for any `ComplexLinearOperator`, with the
+  `ComplexJacobi` preconditioner. The solve agrees with SciPy's to 4e-16 and the iterative solvers
+  take exactly SciPy's numbers of iterations.
+
 ## [2.28.0] - unreleased
 
 ### Added

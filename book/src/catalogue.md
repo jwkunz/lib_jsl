@@ -313,6 +313,7 @@ Crate `lib_jsl_linalg`: [API reference](../api/lib_jsl_linalg/index.html) · [bo
 - [A few eigenvalues and singular values of large matrices (Lanczos with deflation: `eigsh`, `svds`)](linear_algebra/sparse.md#the-lanczos-process-for-eigenvalues)
 - [A few eigenvalues of large nonsymmetric matrices (Krylov-Schur Arnoldi: `eigs`, with shift-invert)](linear_algebra/sparse.md#the-arnoldi-process-and-krylov-schur-restarts)
 - [LGMRES: restarted GMRES augmented with earlier error approximations](linear_algebra/sparse.md#other-krylov-methods)
+- [Complex sparse matrices: storage, products, sparse LU, CG, GMRES and BiCGSTAB](linear_algebra/sparse.md#algorithm)
 - [Benchmarks against LAPACK (`ndarray-linalg`)](linear_algebra/index.md#the-production-crate)
 
 ### Linear algebra reference
@@ -1054,7 +1055,7 @@ Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · b
 
 ## What the library does not cover
 
-- Multigrid preconditioners and complex sparse matrices
+- Multigrid preconditioners, and complex sparse eigenvalue solvers and preconditioners
 - Calling external BLAS or LAPACK, and distributed computing; parallelism is limited to the optional multithreaded matrix multiply (the `threading` feature)
 - Hand-written SIMD intrinsics, except in the FFT engines
 - Single precision and generic floating-point types: numerical routines compute in `f64` and `Complex<f64>` (`f32` appears only in data containers and file formats)

@@ -5,13 +5,16 @@
 //! solvers (CG, MINRES, GMRES, LGMRES, BiCGSTAB, LSQR) for any [`LinearOperator`], with Jacobi,
 //! incomplete-LU and incomplete-Cholesky preconditioners; a few eigenvalues or singular values by
 //! Lanczos methods (`eigsh`, its shift-invert mode, `svds`) and of nonsymmetric matrices by Arnoldi's
-//! (`eigs`, `eigs_shift_invert`); and `expm_multiply`. Real (`f64`) matrices only.
+//! (`eigs`, `eigs_shift_invert`); and `expm_multiply`. These are real (`f64`); complex matrices have their own storage, LU and
+//! Krylov solvers (`ComplexCsrMatrix`, `ComplexSparseLu`, `cg_complex`, `gmres_complex`,
+//! `bicgstab_complex`).
 //!
 //! See the book entry [Sparse matrices and iterative solvers](https://jwkunz.github.io/lib_jsl/book/linear_algebra/sparse.html).
 
 mod amd;
 mod arnoldi;
 mod colamd;
+mod complex;
 mod direct;
 mod dissection;
 mod eigen;
@@ -24,6 +27,7 @@ mod lgmres;
 
 pub use arnoldi::{EigsOptions, EigsResult, EigsWhich, eigs, eigs_shift_invert};
 pub use colamd::{colamd, symamd};
+pub use complex::{ComplexCooMatrix, ComplexCsrMatrix, ComplexIterativeOptions, ComplexIterativeResult, ComplexJacobi, ComplexLinearOperator, ComplexSparseLu, bicgstab_complex, cg_complex, gmres_complex, spsolve_complex, spsolve_complex_colamd};
 pub use dissection::nested_dissection;
 pub use amd::minimum_degree;
 pub use direct::{Ordering, SparseLu, bandwidth, minimum_degree_exact, reverse_cuthill_mckee, spsolve};
@@ -359,5 +363,104 @@ mod tests {
         let o = IterativeOptions { rtol: 1e-9, ..Default::default() };
         assert!(cg(&a, &b, None, Some(&ic), o).unwrap().converged);
         assert!(IncompleteCholesky::ic0_shifted(&poisson(3).add(1.0, &CsrMatrix::identity(9), -5.0).unwrap(), 0.0).is_err());
+    }
+
+    use num_complex::Complex;
+
+    /// A complex symmetric (not Hermitian) matrix: the 5-point Laplacian plus `shift + i damping`.
+    fn helmholtz(m: usize, shift: f64, damping: f64) -> ComplexCsrMatrix {
+        let real = poisson(m);
+        let n = m * m;
+        let mut coo = ComplexCooMatrix::new(n, n);
+        for i in 0..n {
+            for p in real.indptr[i]..real.indptr[i + 1] {
+                coo.push(i, real.indices[p], Complex::new(real.data[p], 0.0));
+            }
+            coo.push(i, i, Complex::new(shift, damping));
+        }
+        coo.to_csr().unwrap()
+    }
+
+    fn crhs(n: usize) -> Vec<Complex<f64>> {
+        (0..n).map(|i| Complex::new(((i * 7) % 11) as f64 - 5.0, ((i * 3) % 5) as f64 - 2.0)).collect()
+    }
+
+    fn cresidual(a: &ComplexCsrMatrix, x: &[Complex<f64>], b: &[Complex<f64>]) -> f64 {
+        a.matvec(x).iter().zip(b).map(|(p, q)| (p - q).norm_sqr()).sum::<f64>().sqrt()
+    }
+
+    #[test]
+    fn complex_matrices_products_and_conversions() {
+        let a = helmholtz(5, 1.0, 0.7);
+        let d = a.to_dense();
+        // Round trip through dense, and the products against dense ones.
+        assert_eq!(ComplexCsrMatrix::from_dense(&d, 0.0), a);
+        let at = a.adjoint();
+        let dense_adj = d.t().mapv(|v| v.conj());
+        assert!((at.to_dense() - &dense_adj).iter().all(|v| v.norm() < 1e-15));
+        let p = a.matmul(&at).unwrap().to_dense();
+        assert!((p - d.dot(&dense_adj)).iter().all(|v| v.norm() < 1e-13));
+        let x = crhs(25);
+        let dense_ax: Vec<Complex<f64>> = (0..25).map(|i| (0..25).map(|j| d[(i, j)] * x[j]).sum()).collect();
+        assert!(a.matvec(&x).iter().zip(&dense_ax).all(|(p, q)| (p - q).norm() < 1e-13));
+        assert!(a.rmatvec(&x).iter().zip(at.matvec(&x)).all(|(p, q)| (p - q).norm() < 1e-13));
+        // From real and imaginary parts, and the sum.
+        let re = poisson(5);
+        let im = CsrMatrix::identity(25);
+        let z = ComplexCsrMatrix::from_real_imag(&re, &im).unwrap();
+        assert_eq!(z.diagonal()[3], Complex::new(4.0, 1.0));
+        let s = z.add(Complex::new(2.0, 0.0), &z.conj(), Complex::new(0.0, 0.0)).unwrap();
+        assert_eq!(s.diagonal()[0], Complex::new(8.0, 2.0));
+    }
+
+    #[test]
+    fn complex_direct_and_krylov_solvers_agree() {
+        let a = helmholtz(12, 1.5, 0.8);
+        let n = a.nrows;
+        let b = crhs(n);
+        for ordering in [Ordering::Natural, Ordering::ReverseCuthillMcKee, Ordering::MinimumDegree] {
+            let x = ComplexSparseLu::factor(&a, ordering).unwrap().solve(&b).unwrap();
+            assert!(cresidual(&a, &x, &b) < 1e-10, "{ordering:?}");
+        }
+        assert!(cresidual(&a, &spsolve_complex(&a, &b).unwrap(), &b) < 1e-10);
+        assert!(cresidual(&a, &spsolve_complex_colamd(&a, &b).unwrap(), &b) < 1e-10);
+        let o = IterativeOptions { rtol: 1e-10, ..Default::default() };
+        let jac = ComplexJacobi::new(&a).unwrap();
+        for r in [gmres_complex(&a, &b, None, None, 30, o).unwrap(), gmres_complex(&a, &b, None, Some(&jac), 30, o).unwrap(), bicgstab_complex(&a, &b, None, None, o).unwrap(), bicgstab_complex(&a, &b, None, Some(&jac), o).unwrap()] {
+            assert!(r.converged && cresidual(&a, &r.x, &b) < 1e-8 * norm2c(&b), "{} iterations", r.iterations);
+        }
+        // A singular matrix is refused.
+        let mut z = ComplexCooMatrix::new(2, 2);
+        z.push(0, 0, Complex::new(1.0, 0.0));
+        z.push(1, 0, Complex::new(2.0, 0.0));
+        assert!(ComplexSparseLu::factor(&z.to_csr().unwrap(), Ordering::Natural).is_err());
+    }
+
+    fn norm2c(v: &[Complex<f64>]) -> f64 {
+        v.iter().map(|z| z.norm_sqr()).sum::<f64>().sqrt()
+    }
+
+    #[test]
+    fn complex_cg_on_a_hermitian_positive_definite_matrix() {
+        // H = Bᴴ B + I with a complex banded B.
+        let n = 60;
+        let mut coo = ComplexCooMatrix::new(n, n);
+        for i in 0..n {
+            coo.push(i, i, Complex::new(2.0, 0.0));
+            if i + 1 < n {
+                coo.push(i, i + 1, Complex::new(-0.5, 0.7));
+                coo.push(i + 1, i, Complex::new(0.3, -0.2));
+            }
+        }
+        let bm = coo.to_csr().unwrap();
+        let h = bm.adjoint().matmul(&bm).unwrap().add(Complex::new(1.0, 0.0), &ComplexCsrMatrix::from_dense(&ndarray::Array2::from_shape_fn((n, n), |(i, j)| if i == j { Complex::new(1.0, 0.0) } else { Complex::new(0.0, 0.0) }), 0.0), Complex::new(1.0, 0.0)).unwrap();
+        let b = crhs(n);
+        let o = IterativeOptions { rtol: 1e-12, ..Default::default() };
+        let r = cg_complex(&h, &b, None, None, o).unwrap();
+        assert!(r.converged && cresidual(&h, &r.x, &b) < 1e-9, "{}", r.iterations);
+        let x = spsolve_complex(&h, &b).unwrap();
+        assert!(r.x.iter().zip(&x).all(|(p, q)| (p - q).norm() < 1e-8));
+        let jac = ComplexJacobi::new(&h).unwrap();
+        assert!(cg_complex(&h, &b, None, Some(&jac), o).unwrap().converged);
     }
 }

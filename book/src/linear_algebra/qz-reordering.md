@@ -93,13 +93,13 @@ So $A = \operatorname{reverse}\big(\operatorname{irfft}(u \cdot \operatorname{rf
 
 The references are from SciPy 1.17.1, written by `book/generator/data/make_qz213_refs.py`:
 
-<p class="caption" id="tab-7-28"><strong>Table 7.28.</strong> The real QZ algorithm, `ordqz` and sorted Schur forms against SciPy: backward error, eigenvalues (matched, relative), the number selected for each sort, and the largest difference between the projectors onto the leading subspaces.</p>
+<p class="caption" id="tab-7-29"><strong>Table 7.29.</strong> The real QZ algorithm, `ordqz` and sorted Schur forms against SciPy: backward error, eigenvalues (matched, relative), the number selected for each sort, and the largest difference between the projectors onto the leading subspaces.</p>
 
 {{#include ../generated/linear_algebra/qz213_qz.md}}
 
 The leading invariant and deflating subspaces agree with LAPACK's to $10^{-14}$ for every sort. One case differs. When $B$ is singular, LAPACK leaves the infinite eigenvalues with $\beta$ of rounding size ($4 \times 10^{-32}$) rather than zero, so the sign of that rounding error decides whether they count as left-half-plane or outside the unit circle. The library deflates them with $\beta = 0$ exactly, and only the unaffected sorts are compared for that pencil.
 
-<p class="caption" id="tab-7-29"><strong>Table 7.29.</strong> `hfft`, `ihfft` and the fast Hankel transform against `scipy.fft`.</p>
+<p class="caption" id="tab-7-30"><strong>Table 7.30.</strong> `hfft`, `ihfft` and the fast Hankel transform against `scipy.fft`.</p>
 
 {{#include ../generated/linear_algebra/qz213_transforms.md}}
 

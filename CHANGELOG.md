@@ -12,6 +12,25 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.24.0] - unreleased
+
+### Added
+
+- `file_io::npz`: NumPy `.npz` archives (`npz_decode`, `npz_encode`, `npz_encode_positional`,
+  `npz_encode_zip64`, `NpzArchive`, `read_npz_file`, `write_npz_file`): a ZIP reader and writer
+  with stored and deflated members, ZIP64, data descriptors, CRC-32 and size checks, and
+  refusals (never panics) for encrypted members, other compression methods, unsafe or repeated
+  names, truncation and decompression bombs. Archives written by `numpy.savez`,
+  `numpy.savez_compressed` and Python's `zipfile` read to exactly what `numpy.load` returns, and
+  NumPy reads the library's.
+- `file_io::npy` reads half-precision (`<f2`) arrays, widened exactly to single precision.
+- `file_io::deflate::inflate_limited`, which stops a stream expanding past a given size.
+
+### Fixed
+
+- `npy_decode` returns an error, rather than panicking, for a malformed shape or one whose
+  product overflows.
+
 ## [2.23.0] - unreleased
 
 ### Added

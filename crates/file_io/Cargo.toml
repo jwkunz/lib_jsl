@@ -8,7 +8,7 @@ homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 readme = "../../README.md"
-description = "Readers and writers for WAV, JPEG, PNG, Netpbm, CSV, NumPy .npy, Matrix Market, MATLAB, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files."
+description = "Readers and writers for WAV, JPEG, PNG, Netpbm, CSV, NumPy .npy and .npz, Matrix Market, MATLAB (levels 4 and 5), IDL save files, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files."
 
 [lib]
 path = "src/mod.rs"

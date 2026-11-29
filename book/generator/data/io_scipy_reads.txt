@@ -6,5 +6,8 @@ library.hb|1
 library_v4.mat|1
 library_plain.mat|1
 library_compressed.mat|1
+library_savez.npz|1
+library_savez_compressed.npz|1
+library_zip64.npz|1
 library.nc|1
 library_fortran.dat|1

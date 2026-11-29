@@ -75,7 +75,7 @@ fn crc32_table() -> [u32; 256] {
     table
 }
 
-fn crc32(parts: &[&[u8]]) -> u32 {
+pub(crate) fn crc32(parts: &[&[u8]]) -> u32 {
     let table = crc32_table();
     let mut c = 0xffff_ffffu32;
     for part in parts {

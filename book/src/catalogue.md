@@ -1022,7 +1022,7 @@ Crate `lib_jsl_sorting`: [API reference](../api/lib_jsl_sorting/index.html) · b
 
 ### File IO
 
-Readers and writers for WAV, JPEG, PNG, Netpbm, CSV, NumPy .npy, Matrix Market, MATLAB (levels 4 and 5), IDL save files, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files.
+Readers and writers for WAV, JPEG, PNG, Netpbm, CSV, NumPy .npy and .npz, Matrix Market, MATLAB (levels 4 and 5), IDL save files, Harwell-Boeing, NetCDF-3, Fortran unformatted and ARFF files.
 
 Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · book chapter: [foundations](foundations/index.md) · 12 items
 
@@ -1040,6 +1040,7 @@ Crate `lib_jsl_file_io`: [API reference](../api/lib_jsl_file_io/index.html) · b
 
 - [CSV files](foundations/data-files.md#csv)
 - [NumPy .npy files](foundations/data-files.md#numpy-npy)
+- [NumPy .npz archives: a ZIP reader and writer with ZIP64, stored and deflated members](foundations/data-files.md#numpy-npz)
 - [Matrix Market files](foundations/scientific-files.md#matrix-market)
 - [MATLAB level-5 MAT-files](foundations/scientific-files.md#matlab-level-5-files)
 - [MATLAB level-4 MAT-files and version detection](foundations/scientific-files.md#matlab-level-4-files)

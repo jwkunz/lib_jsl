@@ -139,6 +139,66 @@ fn idl_check() -> (usize, usize) {
     (ok, total)
 }
 
+/// The arrays of `make_io_refs.py`'s `.npz` check, built by formula.
+fn npz_arrays() -> Vec<(String, NpyArray)> {
+    use num_complex::Complex;
+    vec![
+        ("f8".into(), NpyArray::new(vec![2, 3], NpyData::F64((0..6).map(|i| i as f64 * 1.5 - 2.0).collect())).unwrap()),
+        ("i2".into(), NpyArray::new(vec![4], NpyData::I16(vec![1, -2, 300, -400])).unwrap()),
+        ("flags".into(), NpyArray::new(vec![3], NpyData::Bool(vec![true, false, true])).unwrap()),
+        ("cplx".into(), NpyArray::new(vec![2], NpyData::C128(vec![Complex::new(1.0, 2.0), Complex::new(0.0, -0.5)])).unwrap()),
+        ("scalar".into(), NpyArray::new(vec![], NpyData::U8(vec![7])).unwrap()),
+        ("ramp".into(), NpyArray::new(vec![2000], NpyData::F64((0..2000).map(|i| (i % 17) as f64).collect())).unwrap()),
+    ]
+}
+
+/// For each NumPy- or Python-written archive: how many members the library reads to exactly what
+/// `numpy.load` returns (the hash of the `.npy` bytes of each member, as `data/make_npz_refs.py`
+/// computes it), out of how many.
+fn npz_files() -> Vec<(String, usize, usize)> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/file_io/tests/data/npz");
+    let reference = std::fs::read_to_string(dir.join("reference.txt")).unwrap();
+    let fnv = |data: &[u8]| {
+        let mut h = 0xCBF29CE484222325u64;
+        for &b in data {
+            h = (h ^ b as u64).wrapping_mul(0x100000001B3);
+        }
+        format!("{h:016x}")
+    };
+    let mut out: Vec<(String, usize, usize)> = Vec::new();
+    for line in reference.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        if out.last().is_none_or(|l| l.0 != f[0]) {
+            out.push((f[0].to_string(), 0, 0));
+        }
+        let entry = out.last_mut().unwrap();
+        entry.2 += 1;
+        let ok = std::fs::read(dir.join(f[0])).ok().and_then(|bytes| NpzArchive::new(&bytes).ok()?.get(f[1]).ok()).is_some_and(|a| fnv(&npy_encode(&a).unwrap()) == f[2]);
+        entry.1 += ok as usize;
+    }
+    out
+}
+
+fn npz_check() -> (usize, usize) {
+    npz_files().iter().fold((0, 0), |(a, b), f| (a + f.1, b + f.2))
+}
+
+/// The per-archive table of the data-files entry.
+fn npz_table(back: &dyn Fn(&str) -> String) {
+    let how = |file: &str| match file {
+        "numpy_savez_positional.npz" => "`np.savez(f, a, b, c)`: members `arr_0`, `arr_1`, `arr_2`",
+        "numpy_savez_named.npz" => "`np.savez(f, **arrays)`: stored, six dtypes and shapes including a scalar",
+        "numpy_savez_compressed.npz" => "`np.savez_compressed`: deflated",
+        "python_descriptors.npz" => "`zipfile` to a stream that cannot seek: a data descriptor after each deflated member",
+        _ => "`np.savez` of a big-endian `>i4`, a Fortran-order array and a `float16` array",
+    };
+    let mut rows: Vec<Vec<String>> = npz_files().into_iter().map(|(f, ok, n)| vec![format!("`{f}`"), how(&f).to_string(), format!("{ok} of {n}"), "—".to_string()]).collect();
+    rows.push(vec!["`library_savez.npz`".into(), "the library, `npz_encode(.., false)`".into(), "—".into(), back("library_savez.npz")]);
+    rows.push(vec!["`library_savez_compressed.npz`".into(), "the library, `npz_encode(.., true)`".into(), "—".into(), back("library_savez_compressed.npz")]);
+    rows.push(vec!["`library_zip64.npz`".into(), "the library, `npz_encode_zip64`: ZIP64 records on every member and the directory".into(), "—".into(), back("library_zip64.npz")]);
+    write("foundations", "npz_archives.md", &md_table(&["Archive", "Written by", "Members the library reads identically to NumPy", "NumPy reads the library's archive"], &rows));
+}
+
 fn yes(b: bool) -> String {
     if b { "yes".into() } else { "**no**".into() }
 }
@@ -264,6 +324,23 @@ pub fn generate() {
     // IDL save files: the 47 files of SciPy's test suite against what `readsav` returns.
     let (idl_ok, idl_total) = idl_check();
     rows.push(vec!["IDL save file".into(), "SciPy's 47 test files: scalars of every type, arrays to 8-D, strings, structures, pointers, compressed".into(), format!("{idl_ok} of {idl_total} identical to `readsav`"), "(SciPy has no writer)".into()]);
+
+    // NumPy .npz archives (release 2.24): five archives written by NumPy and Python's zipfile,
+    // compared member by member with what NumPy reads, and three the library writes.
+    let (npz_ok, npz_total) = npz_check();
+    let arrays = npz_arrays();
+    let named: Vec<(&str, &NpyArray)> = arrays.iter().map(|(n, a)| (n.as_str(), a)).collect();
+    write_npz_file(dir.join("library_savez.npz"), &named, false).unwrap();
+    write_npz_file(dir.join("library_savez_compressed.npz"), &named, true).unwrap();
+    std::fs::write(dir.join("library_zip64.npz"), npz_encode_zip64(&named, true).unwrap()).unwrap();
+    rows.push(vec![
+        "NumPy .npz (`savez`, `savez_compressed`, data descriptors, big-endian, Fortran order, half precision)".into(),
+        "5 archives, 20 members".into(),
+        format!("{npz_ok} of {npz_total} members identical to what `numpy.load` returns"),
+        format!("{} (stored); {} (deflated); {} (ZIP64 records)", back("library_savez.npz"), back("library_savez_compressed.npz"), back("library_zip64.npz")),
+    ]);
+
+    npz_table(&back);
 
     // NetCDF-3.
     let nc = netcdf_decode(&read("scipy.nc")).unwrap();

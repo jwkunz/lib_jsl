@@ -157,8 +157,14 @@ fn dynamic_tables(reader: &mut BitReader) -> Result<(Huffman, Huffman), ErrorsJS
 
 /// Decompresses a raw DEFLATE stream.
 pub fn inflate(data: &[u8]) -> Result<Vec<u8>, ErrorsJSL> {
+    inflate_limited(data, usize::MAX)
+}
+
+/// Decompresses a raw DEFLATE stream, failing if the output would exceed `max_output` bytes (a
+/// guard against decompression bombs, which expand up to about 1000 to 1).
+pub fn inflate_limited(data: &[u8], max_output: usize) -> Result<Vec<u8>, ErrorsJSL> {
     let mut reader = BitReader::new(data);
-    let mut out = Vec::with_capacity(data.len() * 4);
+    let mut out = Vec::with_capacity(data.len().saturating_mul(4).min(max_output));
     loop {
         let last = reader.bits(1)? == 1;
         match reader.bits(2)? {
@@ -173,6 +179,9 @@ pub fn inflate(data: &[u8]) -> Result<Vec<u8>, ErrorsJSL> {
                 if len != !nlen & 0xffff || p + 4 + len > data.len() {
                     return Err(corrupt("Corrupt stored block."));
                 }
+                if out.len().saturating_add(len) > max_output {
+                    return Err(corrupt("Decompressed data exceed the size limit."));
+                }
                 out.extend_from_slice(&data[p + 4..p + 4 + len]);
                 reader.position = p + 4 + len;
             }
@@ -181,7 +190,12 @@ pub fn inflate(data: &[u8]) -> Result<Vec<u8>, ErrorsJSL> {
                 loop {
                     let symbol = literals.decode(&mut reader)? as usize;
                     match symbol {
-                        0..=255 => out.push(symbol as u8),
+                        0..=255 => {
+                            if out.len() >= max_output {
+                                return Err(corrupt("Decompressed data exceed the size limit."));
+                            }
+                            out.push(symbol as u8)
+                        }
                         256 => break,
                         257..=285 => {
                             let s = symbol - 257;
@@ -193,6 +207,9 @@ pub fn inflate(data: &[u8]) -> Result<Vec<u8>, ErrorsJSL> {
                             let distance = DIST_BASE[d] as usize + reader.bits(DIST_EXTRA[d] as u32)? as usize;
                             if distance > out.len() {
                                 return Err(corrupt("Distance reaches before the start."));
+                            }
+                            if out.len().saturating_add(length) > max_output {
+                                return Err(corrupt("Decompressed data exceed the size limit."));
                             }
                             let start = out.len() - distance;
                             for k in 0..length {

@@ -3,8 +3,8 @@
 //! A `.npy` file is the magic string `\x93NUMPY`, a version, a little-endian header length and a
 //! Python-literal header dictionary (`descr`, `fortran_order`, `shape`), padded so the data
 //! starts on a 64-byte boundary, followed by the raw array data. Reading supports booleans,
-//! signed and unsigned integers of 1 to 8 bytes, 32- and 64-bit floats and 64- and 128-bit
-//! complex numbers, in either byte order and in C or Fortran order; data are returned in C
+//! signed and unsigned integers of 1 to 8 bytes, 16-, 32- and 64-bit floats (half precision is
+//! widened to single) and 64- and 128-bit complex numbers, in either byte order and in C or Fortran order; data are returned in C
 //! (row-major) order. Writing produces version 1.0 C-order little-endian files.
 //!
 //! See the book entry [Data files](https://jwkunz.github.io/lib_jsl/book/foundations/data-files.html#numpy-npy).
@@ -142,8 +142,9 @@ pub fn npy_decode(bytes: &[u8]) -> Result<NpyArray, ErrorsJSL> {
     let fortran = header_value(header, "fortran_order")?.starts_with("True");
     let shape_text = header_value(header, "shape")?;
     let close = shape_text.find(')').ok_or(corrupt("Malformed .npy shape."))?;
-    let shape: Vec<usize> = shape_text[1..close].split(',').map(str::trim).filter(|s| !s.is_empty()).map(|s| s.parse().map_err(|_| corrupt("Malformed .npy shape."))).collect::<Result<_, _>>()?;
-    let count: usize = shape.iter().product();
+    let inner = shape_text.get(1..close).filter(|_| shape_text.starts_with('(')).ok_or(corrupt("Malformed .npy shape."))?;
+    let shape: Vec<usize> = inner.split(',').map(str::trim).filter(|s| !s.is_empty()).map(|s| s.parse().map_err(|_| corrupt("Malformed .npy shape."))).collect::<Result<_, _>>()?;
+    let count = shape.iter().try_fold(1usize, |a, &b| a.checked_mul(b)).ok_or(corrupt("The .npy shape is too large."))?;
     let (order, kind, size) = {
         let mut chars = descr.chars();
         let order = chars.next().ok_or(corrupt("Empty dtype."))?;
@@ -152,7 +153,8 @@ pub fn npy_decode(bytes: &[u8]) -> Result<NpyArray, ErrorsJSL> {
         (order, kind, size)
     };
     let big = order == '>';
-    let body = bytes.get(offset + header_len..offset + header_len + count * size).ok_or(corrupt("Truncated .npy data."))?;
+    let end = count.checked_mul(size).and_then(|n| n.checked_add(offset + header_len)).ok_or(corrupt("The .npy shape is too large."))?;
+    let body = bytes.get(offset + header_len..end).ok_or(corrupt("Truncated .npy data."))?;
     macro_rules! read {
         ($t:ty, $n:expr) => {
             body.chunks_exact($n).map(|c| { let a: [u8; $n] = c.try_into().expect("exact"); if big { <$t>::from_be_bytes(a) } else { <$t>::from_le_bytes(a) } }).collect::<Vec<$t>>()
@@ -168,6 +170,8 @@ pub fn npy_decode(bytes: &[u8]) -> Result<NpyArray, ErrorsJSL> {
         ('u', 2) => NpyData::U16(read!(u16, 2)),
         ('u', 4) => NpyData::U32(read!(u32, 4)),
         ('u', 8) => NpyData::U64(read!(u64, 8)),
+        // Half precision is widened to single, which is exact; it is written back as `<f4`.
+        ('f', 2) => NpyData::F32(read!(u16, 2).into_iter().map(half_to_f32).collect()),
         ('f', 4) => NpyData::F32(read!(f32, 4)),
         ('f', 8) => NpyData::F64(read!(f64, 8)),
         ('c', 8) => NpyData::C64(read!(f32, 4).chunks_exact(2).map(|p| Complex::new(p[0], p[1])).collect()),
@@ -178,6 +182,19 @@ pub fn npy_decode(bytes: &[u8]) -> Result<NpyArray, ErrorsJSL> {
     NpyArray::new(shape, data)
 }
 // ANCHOR_END: npy_decode
+
+/// An IEEE binary16 value as a single-precision float (exactly).
+fn half_to_f32(h: u16) -> f32 {
+    let sign = if h & 0x8000 != 0 { -1.0f32 } else { 1.0 };
+    let (exp, frac) = ((h >> 10) & 0x1f, (h & 0x3ff) as f32);
+    sign * match exp {
+        0 => frac * 2f32.powi(-24),
+        31 => {
+            if frac == 0.0 { f32::INFINITY } else { f32::NAN }
+        }
+        _ => (1.0 + frac / 1024.0) * 2f32.powi(exp as i32 - 15),
+    }
+}
 
 /// Reorders Fortran-order elements into C order.
 fn to_c_order(data: NpyData, shape: &[usize]) -> NpyData {

@@ -110,6 +110,22 @@ def mat4_ok(p):
 check("library_v4.mat", mat4_ok)
 check("library_plain.mat", mat_ok)
 check("library_compressed.mat", mat_ok)
+# NumPy reading the library's .npz archives (release 2.24.0).
+npz_expected = {
+    "f8": (np.arange(6) * 1.5 - 2).reshape(2, 3),
+    "i2": np.array([1, -2, 300, -400], dtype=np.int16),
+    "flags": np.array([True, False, True]),
+    "cplx": np.array([1 + 2j, -0.5j]),
+    "scalar": np.array(7, dtype=np.uint8),
+    "ramp": (np.arange(2000) % 17).astype(np.float64),
+}
+def npz_ok(p):
+    with np.load(p) as z:
+        return (list(z.files) == list(npz_expected)
+                and all(np.array_equal(z[k], v) and z[k].dtype == v.dtype and z[k].shape == v.shape for k, v in npz_expected.items()))
+check("library_savez.npz", npz_ok)
+check("library_savez_compressed.npz", npz_ok)
+check("library_zip64.npz", npz_ok)
 def nc_ok(p):
     with netcdf_file(p, "r", mmap=False) as f:
         return (np.array_equal(f.variables["temp"][:], temp) and np.array_equal(f.variables["time"][:], t)

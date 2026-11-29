@@ -198,7 +198,17 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 2.1 to 2.37 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
-- **Open from 2.35 to 2.37:** HDF5 extensible arrays and writing, `.npz` streaming ([#45](https://github.com/jwkunz/lib_jsl/issues/45)); COBYQA, Powell's exact `cobyla` rules, `shgo` simplicial sampling, `bisplrep` knots ([#43](https://github.com/jwkunz/lib_jsl/issues/43)); Qhull facet merging, ordering refinements, scaled Mathieu evaluation ([#44](https://github.com/jwkunz/lib_jsl/issues/44)).
+- **Scheduled releases**, from the smallest to the largest piece of work:
+  2.38, small API completions ([#46](https://github.com/jwkunz/lib_jsl/issues/46));
+  2.39, multivariate normal CDF, spheroidal cost, sparse ODE factorisation ([#47](https://github.com/jwkunz/lib_jsl/issues/47));
+  2.40, Mathieu range and Qhull options ([#48](https://github.com/jwkunz/lib_jsl/issues/48));
+  2.41, Delaunay ties, multivariate samplers, `pbwa` range ([#49](https://github.com/jwkunz/lib_jsl/issues/49));
+  2.42, sparse ordering quality ([#50](https://github.com/jwkunz/lib_jsl/issues/50));
+  2.43, Qhull facet merging ([#51](https://github.com/jwkunz/lib_jsl/issues/51));
+  2.44, Powell's `cobyla` and `shgo` simplicial sampling ([#52](https://github.com/jwkunz/lib_jsl/issues/52));
+  2.45, `bisplrep` knot placement ([#53](https://github.com/jwkunz/lib_jsl/issues/53));
+  2.46, COBYQA ([#54](https://github.com/jwkunz/lib_jsl/issues/54)).
+  The performance gap of the general eigensolver against LAPACK (about 1.9× at n = 1024) and the HDF5 and other file-format limits are documented in the book and not scheduled.
 - **Known limitations** of recent features are listed in [#38](https://github.com/jwkunz/lib_jsl/issues/38).
 - The SciPy gap issues ([#13](https://github.com/jwkunz/lib_jsl/issues/13) to
   [#18](https://github.com/jwkunz/lib_jsl/issues/18)) record, item by item, what has been implemented.

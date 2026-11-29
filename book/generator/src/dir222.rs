@@ -6,7 +6,7 @@ use crate::refs::{Refs, max_rel_diff};
 use crate::spectral::md_table;
 use crate::svg::{Heatmap, Legend, Plot, Series, Style};
 use crate::write;
-use lib_jsl_linalg::sparse::{CooMatrix, CsrMatrix, IncompleteCholesky, IterativeOptions, Jacobi, Ordering, SparseLu, cg, colamd, minimum_degree, nested_dissection};
+use lib_jsl_linalg::sparse::{CooMatrix, CsrMatrix, IncompleteCholesky, IterativeOptions, Jacobi, Ordering, SparseLu, cg, colamd, minimum_degree, minimum_degree_exact, nested_dissection, symamd};
 use std::time::Instant;
 
 const CHAPTER: &str = "linear_algebra";
@@ -101,18 +101,18 @@ fn fill_table(refs: &Refs) {
         let natural = SparseLu::factor(&a, Ordering::Natural).unwrap().nnz();
         let co = fill_with(&a, &colamd(&a));
         let md = fill_with(&a, &minimum_degree(&a));
+        let sy = fill_with(&a, &symamd(&a));
         let nd = fill_with(&a, &nested_dissection(&a));
-        rows.push(vec![label.to_string(), format!("{natural} / {}", w[0]), format!("{co} / {}", w[1]), format!("{md} / {}", w[2]), format!("{nd}")]);
+        rows.push(vec![label.to_string(), format!("{natural} / {}", w[0]), format!("{co} / {}", w[1]), format!("{md} / {}", w[2]), format!("{sy}"), format!("{nd}")]);
     }
-    write(CHAPTER, "dir222_fill.md", &md_table(&["Matrix", "Natural: library / SciPy", "COLAMD: library / SciPy", "Minimum degree on A + Aᵀ: library / SciPy's MMD", "Nested dissection: library"], &rows));
+    write(CHAPTER, "dir222_fill.md", &md_table(&["Matrix", "Natural: library / SciPy", "COLAMD: library / SciPy", "Minimum degree on A + Aᵀ: library / SciPy's MMD", "SYMAMD: library", "Nested dissection: library"], &rows));
 }
 
 /// Fill and arithmetic against grid size, with the time to compute each ordering.
 fn scaling(refs: &Refs) {
     let mut rows = Vec::new();
-    let mut nd_points = Vec::new();
-    let mut md_points = Vec::new();
-    for m in [50usize, 100, 200, 300, 400] {
+    let (mut md_points, mut nd_points, mut mmd_points) = (Vec::new(), Vec::new(), Vec::new());
+    for m in [50usize, 100, 200, 400, 800] {
         let a = laplacian(m);
         let t = Instant::now();
         let q = nested_dissection(&a);
@@ -122,26 +122,38 @@ fn scaling(refs: &Refs) {
         let q = minimum_degree(&a);
         let t_md = t.elapsed().as_secs_f64();
         let md = SparseLu::factor_with_order(&a, &q).unwrap();
+        // The explicit-graph algorithm takes minutes at the larger sizes.
+        let exact = if m <= 200 {
+            let t = Instant::now();
+            let q = minimum_degree_exact(&a);
+            let t_ex = t.elapsed().as_secs_f64();
+            format!("{} ({t_ex:.2} s)", SparseLu::factor_with_order(&a, &q).unwrap().nnz())
+        } else {
+            "—".to_string()
+        };
         let w = refs.values(&format!("fill grid {m}"));
         let n = (m * m) as f64;
-        nd_points.push((n, nd.nnz() as f64));
         md_points.push((n, md.nnz() as f64));
+        nd_points.push((n, nd.nnz() as f64));
+        mmd_points.push((n, w[1]));
         rows.push(vec![
             format!("{m} × {m}"),
             format!("{}", m * m),
-            format!("{} / {}", md.nnz(), w[1]),
-            format!("{}", nd.nnz()),
+            format!("{}", w[1]),
+            format!("{} ({t_md:.2} s)", md.nnz()),
+            exact,
+            format!("{} ({t_nd:.2} s)", nd.nnz()),
             format!("{:.2e}", md.flops()),
             format!("{:.2e}", nd.flops()),
-            format!("{t_md:.2} / {t_nd:.2}"),
         ]);
     }
-    write(CHAPTER, "dir222_scaling.md", &md_table(&["Grid", "Unknowns", "Fill, minimum degree: library / SciPy's MMD", "Fill, nested dissection", "Flops, minimum degree", "Flops, nested dissection", "Ordering time, minimum degree / nested dissection (s)"], &rows));
+    write(CHAPTER, "dir222_scaling.md", &md_table(&["Grid", "Unknowns", "Fill, SuperLU's MMD", "Fill, `minimum_degree` (ordering time)", "Fill, `minimum_degree_exact` (ordering time)", "Fill, `nested_dissection` (ordering time)", "Flops, `minimum_degree`", "Flops, `nested_dissection`"], &rows));
 
     let mut plot = Plot::new("Fill per unknown of the LU factors of the 2-D Laplacian", "unknowns n = m²", "nnz(L + U) / n");
     plot.log_x = true;
     plot.legend = Legend::TopLeft;
-    plot.series.push(Series::new("minimum degree", md_points.iter().map(|&(n, f)| (n, f / n)).collect(), Style::LineMarkers, 0));
+    plot.series.push(Series::new("SuperLU's MMD", mmd_points.iter().map(|&(n, f)| (n, f / n)).collect(), Style::LineMarkers, 4));
+    plot.series.push(Series::new("minimum degree (approximate)", md_points.iter().map(|&(n, f)| (n, f / n)).collect(), Style::LineMarkers, 0));
     plot.series.push(Series::new("nested dissection", nd_points.iter().map(|&(n, f)| (n, f / n)).collect(), Style::LineMarkers, 1));
     write(CHAPTER, "dir222_fill_growth.svg", &plot.render());
 }

@@ -14,15 +14,15 @@ work as well as use them.
   implemented), written for advanced undergraduates.
 - **API reference:** <https://jwkunz.github.io/lib_jsl/api/>
 - **Catalogue:** the book's [catalogue of algorithms](https://jwkunz.github.io/lib_jsl/book/catalogue.html) lists everything the library
-  implements (661 items), grouped by subject, and what it deliberately does not cover.
+  implements (662 items), grouped by subject, and what it deliberately does not cover.
 
 ## Status
 
 | | |
 |---|---|
-| Version | 2.24.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
-| Algorithms | 661 algorithms and components across 23 library crates |
-| Tests | 1,531 unit tests, doctests and example builds; `cargo clippy` clean |
+| Version | 2.25.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Algorithms | 662 algorithms and components across 23 library crates |
+| Tests | 1,533 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -183,11 +183,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.24 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.25 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases:**
-  2.25, sparse ordering quality and a warning-free book ([#39](https://github.com/jwkunz/lib_jsl/issues/39));
   2.26, linear algebra performance: LU, small Cholesky and the eigenproblem
   ([#40](https://github.com/jwkunz/lib_jsl/issues/40), with #9 and #10);
   2.27, special functions and statistics gaps ([#41](https://github.com/jwkunz/lib_jsl/issues/41));

@@ -2,10 +2,10 @@
 //! matching, bisect the coarsest graph by greedy growth, and refine the cut at every level with
 //! Fiduccia-Mattheyses passes (the scheme of METIS, in simple form).
 
-use super::direct::minimum_degree_graph;
+use super::amd::amd_graph;
 use super::formats::CsrMatrix;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
 /// A graph with vertex and edge weights, as adjacency lists of `(neighbour, edge weight)`.
 #[derive(Clone)]
@@ -40,8 +40,9 @@ impl Graph {
 /// splits the graph into two parts that no longer touch, each part is ordered recursively, and the
 /// separator is numbered last. Eliminating the parts independently confines the fill to each part
 /// and to the separator; on an `n × n` grid the fill is `O(N log N)` for `N = n²` unknowns, against
-/// `O(N^1.5)` for banded and minimum-degree orderings. Small pieces (under 100 vertices) are
-/// ordered by minimum degree.
+/// `O(N^1.5)` for banded and minimum-degree orderings. Pieces of at most 800 vertices, and the
+/// separators, are ordered by approximate minimum degree, with the vertices still to come as a
+/// frozen halo.
 ///
 /// The separators come from a multilevel bisection: the graph is coarsened by matching heavy edges,
 /// bisected by growing a region from a vertex until it holds half the weight, and refined at each
@@ -50,45 +51,82 @@ impl Graph {
 /// `k`-th.
 pub fn nested_dissection(a: &CsrMatrix) -> Vec<usize> {
     let n = a.nrows.max(a.ncols);
-    let mut sets: Vec<HashSet<usize>> = vec![HashSet::new(); n];
+    let mut gadj: Vec<Vec<usize>> = vec![Vec::new(); n];
     for i in 0..a.nrows {
         for p in a.indptr[i]..a.indptr[i + 1] {
             let j = a.indices[p];
             if i != j {
-                sets[i].insert(j);
-                sets[j].insert(i);
+                gadj[i].push(j);
+                gadj[j].push(i);
             }
         }
     }
-    let adj = sets.iter().map(|s| { let mut v: Vec<(usize, i64)> = s.iter().map(|&w| (w, 1)).collect(); v.sort_unstable(); v }).collect();
-    let graph = Graph { adj, vw: vec![1; n] };
+    for l in gadj.iter_mut() {
+        l.sort_unstable();
+        l.dedup();
+    }
+    let graph = Graph { adj: gadj.iter().map(|l| l.iter().map(|&w| (w, 1)).collect()).collect(), vw: vec![1; n] };
     let ids: Vec<usize> = (0..n).collect();
     let mut order = Vec::with_capacity(n);
-    dissect(&graph, &ids, &mut order);
+    let mut done = vec![false; n];
+    dissect(&graph, &ids, &gadj, &mut done, &mut order);
     order
 }
 // ANCHOR_END: nested_dissection
 
-const LEAF: usize = 200;
+const LEAF: usize = 800;
+
+/// Orders the vertices `ids` by approximate minimum degree, together with the neighbours they have
+/// among the vertices not yet ordered, which are never eliminated here but count in the degrees
+/// (*halo* minimum degree): the vertices still to come are the separators above, and ignoring
+/// them would order the piece as if nothing connected it to them.
+fn order_piece(ids: &[usize], gadj: &[Vec<usize>], done: &[bool]) -> Vec<usize> {
+    let mut local: HashMap<usize, usize> = ids.iter().enumerate().map(|(k, &v)| (v, k)).collect();
+    let mut all: Vec<usize> = ids.to_vec();
+    for &v in ids {
+        for &w in &gadj[v] {
+            if !done[w] && !local.contains_key(&w) {
+                local.insert(w, all.len());
+                all.push(w);
+            }
+        }
+    }
+    let adj: Vec<Vec<usize>> = all
+        .iter()
+        .map(|&v| {
+            let mut l: Vec<usize> = gadj[v].iter().filter_map(|w| local.get(w).copied()).collect();
+            l.sort_unstable();
+            l
+        })
+        .collect();
+    let frozen: Vec<bool> = (0..all.len()).map(|k| k >= ids.len()).collect();
+    amd_graph(&adj, &frozen).into_iter().map(|k| all[k]).collect()
+}
 
 /// Orders the graph `g` whose vertex `k` is the original vertex `ids[k]`, appending to `out`.
-fn dissect(g: &Graph, ids: &[usize], out: &mut Vec<usize>) {
+fn dissect(g: &Graph, ids: &[usize], gadj: &[Vec<usize>], done: &mut [bool], out: &mut Vec<usize>) {
     let n = g.n();
     if n == 0 {
         return;
     }
+    let finish = |piece: &[usize], done: &mut [bool], out: &mut Vec<usize>| {
+        let ordered = order_piece(piece, gadj, done);
+        for &v in &ordered {
+            done[v] = true;
+        }
+        out.extend(ordered);
+    };
     let comps = components(g);
     if comps.len() > 1 {
         for c in comps {
             let sub = g.induced(&c);
             let sub_ids: Vec<usize> = c.iter().map(|&v| ids[v]).collect();
-            dissect(&sub, &sub_ids, out);
+            dissect(&sub, &sub_ids, gadj, done, out);
         }
         return;
     }
     if n <= LEAF {
-        let sets: Vec<HashSet<usize>> = g.adj.iter().map(|l| l.iter().map(|&(w, _)| w).collect()).collect();
-        out.extend(minimum_degree_graph(sets).into_iter().map(|v| ids[v]));
+        finish(ids, done, out);
         return;
     }
     let part = bisect(g);
@@ -98,19 +136,17 @@ fn dissect(g: &Graph, ids: &[usize], out: &mut Vec<usize>) {
     let (left, right) = (side(0), side(1));
     if left.is_empty() || right.is_empty() {
         // No useful split: finish with minimum degree.
-        let sets: Vec<HashSet<usize>> = g.adj.iter().map(|l| l.iter().map(|&(w, _)| w).collect()).collect();
-        out.extend(minimum_degree_graph(sets).into_iter().map(|v| ids[v]));
+        finish(ids, done, out);
         return;
     }
     for part_vertices in [left, right] {
         let sub = g.induced(&part_vertices);
         let sub_ids: Vec<usize> = part_vertices.iter().map(|&v| ids[v]).collect();
-        dissect(&sub, &sub_ids, out);
+        dissect(&sub, &sub_ids, gadj, done, out);
     }
-    // The separator last, itself ordered by minimum degree on its induced graph.
-    let sub = g.induced(&sep);
-    let sets: Vec<HashSet<usize>> = sub.adj.iter().map(|l| l.iter().map(|&(w, _)| w).collect()).collect();
-    out.extend(minimum_degree_graph(sets).into_iter().map(|v| ids[sep[v]]));
+    // The separator last, by halo minimum degree among what is still to come.
+    let sep_ids: Vec<usize> = sep.iter().map(|&v| ids[v]).collect();
+    finish(&sep_ids, done, out);
 }
 
 fn components(g: &Graph) -> Vec<Vec<usize>> {

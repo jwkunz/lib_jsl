@@ -61,14 +61,15 @@ fn fill_table(refs: &Refs) {
     let mut add = |label: String, a: &CsrMatrix, key: &str| {
         let f = |o: Ordering| SparseLu::factor(a, o).unwrap().nnz().to_string();
         let s = refs.values(key);
-        rows.push(vec![label, f(Ordering::Natural), f(Ordering::ReverseCuthillMcKee), f(Ordering::MinimumDegree), format!("{}", s[0]), format!("{}", s[1]), format!("{}", s[2])]);
+        let colamd_fill = SparseLu::factor_with_order(a, &lib_jsl_linalg::sparse::colamd(a)).unwrap().nnz().to_string();
+        rows.push(vec![label, f(Ordering::Natural), f(Ordering::ReverseCuthillMcKee), colamd_fill, f(Ordering::MinimumDegree), format!("{}", s[0]), format!("{}", s[2]), format!("{}", s[1])]);
     };
     for m in [30usize, 60] {
         let perm: Vec<usize> = refs.values(&format!("perm {m}")).iter().map(|&v| v as usize).collect();
         add(format!("shuffled 2-D Laplacian, n = {}", m * m), &permute(&grid(m, -1.0, -1.0, -1.0, -1.0), &perm), &format!("fill laplacian {m}"));
     }
     add("convection-diffusion, n = 1600".into(), &grid(40, -0.7, -1.3, -0.9, -1.1), "fill convdiff 40");
-    write(CHAPTER, "sparse_md_fill.md", &md_table(&["matrix", "natural", "RCM", "minimum degree", "SuperLU natural", "SuperLU MMD on A + Aᵀ", "SuperLU COLAMD"], &rows));
+    write(CHAPTER, "sparse_md_fill.md", &md_table(&["matrix", "natural", "RCM", "COLAMD", "minimum degree", "SuperLU natural", "SuperLU COLAMD", "SuperLU MMD on A + Aᵀ"], &rows));
 }
 
 fn ilu_table(refs: &Refs) {

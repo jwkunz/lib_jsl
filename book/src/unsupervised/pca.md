@@ -37,22 +37,22 @@ PCA looks for the directions along which the data vary most. The assumption behi
 directions of large variation carry the structure of the data, and directions of small variation
 are mostly noise.
 
-**Setting up.** Subtract the mean from every point, $\widetilde{\mathbf x}_i = \mathbf x_i - \bar{\mathbf x}$, so
+**Setting up.** Subtract the mean from every point, $\mathbf x_{c,i} = \mathbf x_i - \bar{\mathbf x}$, so
 that the cloud of points is centred on the origin, and form the sample **covariance matrix**
 
 $$
-C = \frac{1}{n - 1}\sum_i\widetilde{\mathbf x}_i\widetilde{\mathbf x}_i^{\mathsf T} .
+C = \frac{1}{n - 1}\sum_i\mathbf x_{c,i}\mathbf x_{c,i}^{\mathsf T} .
 $$
 
 Its diagonal entries are the variances of the individual features, and its off-diagonal entries
 say how pairs of features vary together.
 
 **The first direction.** Project the points onto a unit vector $\mathbf u$: the coordinate of point
-$i$ along it is $\mathbf u^{\mathsf T}\widetilde{\mathbf x}_i$. The variance of these coordinates is
+$i$ along it is $\mathbf u^{\mathsf T}\mathbf x_{c,i}$. The variance of these coordinates is
 
 $$
-\frac{1}{n - 1}\sum_i(\mathbf u^{\mathsf T}\widetilde{\mathbf x}_i)^2
-= \mathbf u^{\mathsf T}\Big(\frac{1}{n - 1}\sum_i\widetilde{\mathbf x}_i\widetilde{\mathbf x}_i^{\mathsf T}\Big)\mathbf u = \mathbf u^{\mathsf T}C\mathbf u .
+\frac{1}{n - 1}\sum_i(\mathbf u^{\mathsf T}\mathbf x_{c,i})^2
+= \mathbf u^{\mathsf T}\Big(\frac{1}{n - 1}\sum_i\mathbf x_{c,i}\mathbf x_{c,i}^{\mathsf T}\Big)\mathbf u = \mathbf u^{\mathsf T}C\mathbf u .
 $$
 
 We want the unit vector that maximises $\mathbf u^{\mathsf T}C\mathbf u$. Since $C$ is symmetric it has
@@ -70,7 +70,7 @@ on. The **principal axes** are therefore the eigenvectors of the covariance matr
 eigenvalue:
 
 $$
-C = U\Lambda U^{\mathsf T}, \qquad \text{scores } \mathbf z_i = U_q^{\mathsf T}\widetilde{\mathbf x}_i,
+C = U\Lambda U^{\mathsf T}, \qquad \text{scores } \mathbf z_i = U_q^{\mathsf T}\mathbf x_{c,i},
 $$
 
 where $U_q$ holds the first $q$ eigenvectors as columns. The **scores** $\mathbf z_i$ are the
@@ -135,10 +135,10 @@ each point to features $\varphi(\mathbf x)$ and performs PCA there, using only i
 mapped training points, $\mathbf v = \sum_i\alpha_i\varphi(\mathbf x_i)$, and the coefficients solve an eigenproblem of the **centred Gram matrix**
 
 $$
-\widetilde K = K - \mathbf 1_nK - K\mathbf 1_n + \mathbf 1_nK\mathbf 1_n, \qquad \widetilde K\boldsymbol\alpha = \lambda\boldsymbol\alpha,
+K_c = K - \mathbf 1_nK - K\mathbf 1_n + \mathbf 1_nK\mathbf 1_n, \qquad K_c\boldsymbol\alpha = \lambda\boldsymbol\alpha,
 $$
 
-where $\mathbf 1_n$ is the matrix with every entry $1/n$, which centres the features. The scores of a new point are $\sum_i\alpha_i\widetilde k(\mathbf x, \mathbf x_i)$, with $\boldsymbol\alpha$ scaled to $1/\sqrt\lambda$ so that the axis has
+where $\mathbf 1_n$ is the matrix with every entry $1/n$, which centres the features. The scores of a new point are $\sum_i\alpha_ik_c(\mathbf x, \mathbf x_i)$, with $\boldsymbol\alpha$ scaled to $1/\sqrt\lambda$ so that the axis has
 unit length in feature space.
 
 | | |
@@ -159,7 +159,7 @@ The centred Gram matrix always has the eigenvalue zero (the constant vector) and
 **PCA.**
 
 1. **Centre.** Subtract from each column of the data matrix its mean, and store the means.
-2. **Covariance.** Form $C = \widetilde X^{\mathsf T}\widetilde X/(n - 1)$.
+2. **Covariance.** Form $C = X_c^{\mathsf T}X_c/(n - 1)$.
 3. **Eigendecomposition.** Compute the eigenvalues and eigenvectors of $C$ with the
    [symmetric eigensolver](../linear_algebra/eigensolvers.md).
 4. **Select.** Keep the eigenvectors of the $q$ largest eigenvalues as the principal axes. An
@@ -174,9 +174,9 @@ Forming $C$ costs $O(np^2)$ and its eigendecomposition $O(p^3)$.
 
 1. **Gram matrix.** Compute $K_{ij} = k(\mathbf x_i, \mathbf x_j)$ for all pairs of training points.
 2. **Centre it.** Subtract from each entry its row mean and its column mean, and add the
-   overall mean (the formula for $\widetilde K$ above). Store the row means and the overall
+   overall mean (the formula for $K_c$ above). Store the row means and the overall
    mean.
-3. **Eigendecomposition.** Compute the eigenvalues and eigenvectors of $\widetilde K$, and keep
+3. **Eigendecomposition.** Compute the eigenvalues and eigenvectors of $K_c$, and keep
    the $q$ largest. Scale each eigenvector by $1/\sqrt\lambda$.
 4. **Transform a new point**: compute its kernel values with all the training points, centre
    that row with the stored means, and take its dot product with each scaled eigenvector.
@@ -197,7 +197,7 @@ number of points, not the number of features.
 - PCA works through the $p \times p$ covariance matrix, which is efficient when $n \gg p$. For wide data ($p > n$), or for the best accuracy, the SVD of
   the centred data matrix is preferable: forming $C$ squares the condition number.
 - Kernel PCA stores the training data and needs a cross-kernel row per new point. With the linear kernel its scores equal `Pca`'s up
-  to sign: both are $\sqrt\lambda\,\mathbf v$ for the eigenpairs of $\widetilde X\widetilde X^{\mathsf T}$.
+  to sign: both are $\sqrt\lambda\,\mathbf v$ for the eigenpairs of $X_cX_c^{\mathsf T}$.
 
 ## In practice
 
@@ -232,7 +232,7 @@ that lies in the two-dimensional subspace is kept.
 2. Show that the principal axes are the right singular vectors of the centred data matrix, and relate the singular values to the eigenvalues of $C$.
 3. Prove that the reconstruction error with $q$ components is $\frac{n - 1}{n}\sum_{j > q}\lambda_j$ per point.
 4. Show that kernel PCA with the linear kernel reproduces the PCA scores exactly, up to sign.
-5. Derive the double-centring formula from $\widetilde\varphi(\mathbf x) = \varphi(\mathbf x) - \frac1n\sum_j\varphi(\mathbf x_j)$.
+5. Derive the double-centring formula from $\varphi_c(\mathbf x) = \varphi(\mathbf x) - \frac1n\sum_j\varphi(\mathbf x_j)$.
 
 <details>
 <summary>Hints and answers</summary>
@@ -241,7 +241,7 @@ that lies in the two-dimensional subspace is kept.
 2. With centred data $X = U\Sigma V^{\mathsf T}$, $C = X^{\mathsf T}X/(n - 1) = V\Sigma^2V^{\mathsf T}/(n - 1)$, so the principal axes are the columns of $V$ and $\lambda_j = \sigma_j^2/(n - 1)$.
 3. The reconstruction error of $\mathbf x$ with $q$ components is the squared norm of its projection on the discarded axes; averaging over the data gives $\tfrac1n\sum_i\lVert\cdot\rVert^2 = \tfrac{n - 1}n\sum_{j>q}\lambda_j$.
 4. The Gram matrix of the centred data is $XX^{\mathsf T} = U\Sigma^2U^{\mathsf T}$, so the kernel PCA scores $U\Sigma$ equal the PCA scores $XV$, up to the sign of each eigenvector.
-5. With centred features $\tilde\varphi = \varphi - \bar\varphi$, $\tilde K_{ij} = \tilde\varphi_i^{\mathsf T}\tilde\varphi_j = K_{ij} - \tfrac1n\sum_kK_{ik} - \tfrac1n\sum_kK_{kj} + \tfrac1{n^2}\sum_{kl}K_{kl}$, i.e. $\tilde K = K - \mathbf 1K - K\mathbf 1 + \mathbf 1K\mathbf 1$ with $\mathbf 1 = \tfrac1n\mathbf e\mathbf e^{\mathsf T}$.
+5. With centred features $\varphi_c = \varphi - \bar\varphi$, $K_{c,ij} = \varphi_{c,i}^{\mathsf T}\varphi_{c,j} = K_{ij} - \tfrac1n\sum_kK_{ik} - \tfrac1n\sum_kK_{kj} + \tfrac1{n^2}\sum_{kl}K_{kl}$, i.e. $K_c = K - \mathbf 1K - K\mathbf 1 + \mathbf 1K\mathbf 1$ with $\mathbf 1 = \tfrac1n\mathbf e\mathbf e^{\mathsf T}$.
 
 </details>
 

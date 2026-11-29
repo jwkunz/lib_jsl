@@ -12,6 +12,28 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.25.0] - unreleased
+
+### Changed
+
+- `linalg::sparse::minimum_degree` is now an approximate minimum degree ordering on a quotient
+  graph (elements, absorption, supervariables, approximate degrees; Amestoy, Davis and Duff). On the
+  2-D Laplacian its fill is within 6 % of SuperLU's MMD up to 200 × 200 (8 % at 400 × 400 and 12 %
+  at 800 × 800) and it orders 400 × 400 in 0.45 s instead of 74 s. The earlier explicit-graph algorithm
+  stays as `minimum_degree_exact`. `spsolve` and `Ordering::MinimumDegree` use the new one, so their
+  fill is smaller and their results differ in the last digits.
+- `nested_dissection` orders its pieces (at most 800 vertices) and its separators by halo minimum
+  degree: the vertices still to come take part in the degrees but are not eliminated. Its fill is
+  8–18 % lower than before, and it needs as many operations as `minimum_degree` at 800 × 800
+  (more below that).
+- `colamd` post-orders the assembly tree: the fill is unchanged, each subtree is contiguous.
+- Book: `mdbook build` has no warnings from the book's own content (a tilde produced by the
+  KaTeX rendering of accents closed a Markdown strikethrough early; the accents are now subscripts).
+
+### Added
+
+- `linalg::sparse::symamd`, the column ordering of a symmetric matrix by the COLAMD machinery.
+
 ## [2.24.0] - unreleased
 
 ### Added

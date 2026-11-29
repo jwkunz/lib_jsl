@@ -76,7 +76,8 @@ pub fn colamd(a: &CsrMatrix) -> Vec<usize> {
         }
     }
 
-    let mut order: Vec<usize> = Vec::with_capacity(n);
+    let mut elem_cols: Vec<Vec<usize>> = Vec::new(); // the columns eliminated with each element
+    let mut parent: Vec<usize> = Vec::new(); // the element that absorbed it, or MAX
     let mut tag = vec![usize::MAX; n];
     let mut wstamp: Vec<usize> = vec![usize::MAX; m + n];
     let mut w: Vec<usize> = vec![0; m + n];
@@ -86,6 +87,11 @@ pub fn colamd(a: &CsrMatrix) -> Vec<usize> {
             continue; // a stale entry
         }
         step += 1;
+        let t = elem_cols.len();
+        let mut cols_of_t = vec![p];
+        cols_of_t.extend(members[p].iter().copied());
+        elem_cols.push(cols_of_t);
+        parent.push(usize::MAX);
         // The new element Lp: the union of the elements containing the pivot column.
         let rows_p: Vec<usize> = col_rows[p].iter().copied().filter(|&r| alive_row[r]).collect();
         let mut lp: Vec<usize> = Vec::new();
@@ -99,9 +105,10 @@ pub fn colamd(a: &CsrMatrix) -> Vec<usize> {
             }
             alive_row[r] = false;
             row_cols[r] = Vec::new();
+            if r >= m {
+                parent[r - m] = t;
+            }
         }
-        order.push(p);
-        order.extend(members[p].iter().copied());
         col_alive[p] = false;
         remaining -= weight[p];
         lp.sort_unstable();
@@ -136,6 +143,9 @@ pub fn colamd(a: &CsrMatrix) -> Vec<usize> {
                     kept.push(r);
                 } else if w[r] == 0 {
                     alive_row[r] = false; // Le is contained in Lp
+                    if r >= m {
+                        parent[r - m] = t;
+                    }
                 } else {
                     sum += w[r];
                     kept.push(r);
@@ -175,8 +185,60 @@ pub fn colamd(a: &CsrMatrix) -> Vec<usize> {
             }
         }
     }
+    // Postorder the assembly tree: every element after the elements it absorbed, each subtree
+    // contiguous. The fill is the same; the order is the one a supernodal factorisation wants.
+    let count = elem_cols.len();
+    let mut children: Vec<Vec<usize>> = vec![Vec::new(); count];
+    let mut roots = Vec::new();
+    for t in 0..count {
+        if parent[t] == usize::MAX {
+            roots.push(t);
+        } else {
+            children[parent[t]].push(t);
+        }
+    }
+    let mut order: Vec<usize> = Vec::with_capacity(n);
+    for &root in &roots {
+        let mut stack = vec![(root, 0usize)];
+        while let Some((t, next)) = stack.pop() {
+            if next < children[t].len() {
+                stack.push((t, next + 1));
+                stack.push((children[t][next], 0));
+            } else {
+                order.extend(elem_cols[t].iter().copied());
+            }
+        }
+    }
     order.extend(tail);
     debug_assert_eq!(order.len(), n);
     order
 }
+
+// ANCHOR: symamd
+/// A column ordering for a symmetric matrix (SYMAMD): `colamd` applied to a matrix with one row,
+/// holding the two columns `i` and `j`, for each off-diagonal pair `a_ij ≠ 0`, whose `AᵀA` has the
+/// pattern of `A + Aᵀ`. It is a minimum-degree ordering of the symmetric graph, found by the
+/// COLAMD machinery, with its handling of dense vertices.
+pub fn symamd(a: &CsrMatrix) -> Vec<usize> {
+    let n = a.nrows.max(a.ncols);
+    let mut pairs: Vec<(usize, usize)> = Vec::new();
+    for i in 0..a.nrows {
+        for p in a.indptr[i]..a.indptr[i + 1] {
+            let j = a.indices[p];
+            if i != j {
+                pairs.push((i.min(j), i.max(j)));
+            }
+        }
+    }
+    pairs.sort_unstable();
+    pairs.dedup();
+    let (mut rows, mut cols) = (Vec::with_capacity(2 * pairs.len()), Vec::with_capacity(2 * pairs.len()));
+    for (k, &(i, j)) in pairs.iter().enumerate() {
+        rows.extend([k, k]);
+        cols.extend([i, j]);
+    }
+    let edges = CsrMatrix::from_triplets(pairs.len(), n, &rows, &cols, &vec![1.0; rows.len()]).expect("a valid pattern");
+    colamd(&edges)
+}
+// ANCHOR_END: symamd
 // ANCHOR_END: colamd

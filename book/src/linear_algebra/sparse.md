@@ -216,9 +216,16 @@ Each breadth-first level becomes a block of consecutive indices. The 2-D Laplaci
 
 Bandwidth is a crude measure. The **minimum-degree** heuristic (Tinney and Walker, 1967) reduces fill more directly. Eliminating a vertex
 of the elimination graph joins all its neighbours into a clique, so it chooses at every step a vertex of least degree, the one that creates the
-least fill locally. `minimum_degree` does this on an explicit elimination graph with a priority queue of degrees. AMD and SuperLU's MMD reach
-similar orderings faster, with quotient graphs, supervariables and approximate degrees. On a 2-D grid, the fill grows like $n^{3/2}$ for any banded
-order but close to $n\log n$ for minimum degree (Figure 7.16). **Nested dissection** achieves $O(n\log n)$ provably.
+least fill locally. `minimum_degree_exact` does this literally, on an explicit elimination graph with a priority queue of degrees.
+`minimum_degree` follows the **approximate minimum degree** algorithm (AMD; Amestoy, Davis and Duff, 1996), which never forms the cliques. Eliminating a vertex turns it into an
+*element*, standing for the clique of its neighbours. The degree of a remaining vertex is bounded using the sizes of the elements it belongs to, so one elimination costs
+work proportional to the size of the new element and not to its square. Three devices keep the bound sharp and the work small:
+
+- **Absorption.** An element contained in a new element is deleted, and a vertex's neighbours that the new element covers are dropped from its list.
+- **Supervariables.** Vertices left with the same neighbours and elements are indistinguishable. They are merged into one weighted vertex and eliminated together.
+- **Mass elimination.** A vertex whose only neighbour is the new element is eliminated with it.
+
+On a 2-D grid, the fill grows like $n^{3/2}$ for any banded order but close to $n\log n$ for minimum degree (Figure 7.16). **Nested dissection** achieves $O(n\log n)$ provably.
 
 **COLAMD** (Davis, Gilbert, Larimore and Ng, 2004) orders the columns of an unsymmetric, even rectangular, matrix for LU with partial pivoting. Whatever rows the pivoting chooses, the
 fill of $L$ and $U$ lies within the pattern of the Cholesky factor of $A^{\mathsf T}A$, so a good ordering of the columns is a minimum-degree ordering of the graph of $A^{\mathsf T}A$. That graph is
@@ -243,7 +250,7 @@ Finding a small balanced separator is itself hard, and the practical methods are
 3. **Uncoarsen and refine.** Project the partition onto the finer graph, and improve it there with passes of *Fiduccia-Mattheyses*: move the boundary vertex that most reduces the number of cut edges (even to a worse state, to climb over bumps) while keeping the parts balanced, and return to the best state seen.
 4. **From edges to vertices.** The cut edges form a bipartite graph between the two boundaries. The smallest set of vertices that touches every cut edge is a minimum vertex cover of that graph, and König's theorem finds it from a maximum matching. It is the separator.
 
-Pieces with at most 200 vertices are ordered by minimum degree, and disconnected pieces are handled one component at a time.
+Pieces with at most 800 vertices, and every separator, are ordered by minimum degree, with the vertices that come later (the separators above) frozen as a *halo*: they take part in the degrees but are not eliminated. Disconnected pieces are handled one component at a time.
 
 ## Algorithm
 
@@ -268,11 +275,19 @@ Pieces with at most 200 vertices are ordered by minimum degree, and disconnected
 3. Set the score of $c$ to the least of $\text{(columns left)} - 1$, the old score plus $|L_p| - 1$, and $\sum_e |L_e \setminus L_p| + |L_p| - 1$.
 4. Merge columns of $L_p$ with identical element lists into supercolumns.
 
+**Approximate minimum degree** `minimum_degree(A)`, on the graph of $A + A^{\mathsf T}$. Start with the neighbour lists as the degrees, and no elements. Then repeat:
+
+1. Take a vertex $p$ of least approximate degree. Its new element $L_p$ is the union of its neighbours and of the elements that contain it, which are deleted.
+2. For every vertex $v \in L_p$: drop from its neighbour list the vertices that $L_p$ covers, drop deleted elements from its element list, and add $p$ to it.
+3. For every element $e$ that meets $L_p$ find $|L_e \setminus L_p|$, and delete $e$ if it is zero.
+4. Set the degree of $v$ to the least of the number of vertices left, its old degree plus $|L_p \setminus v|$, and $|A_v \setminus v| + |L_p \setminus v| + \sum_e |L_e \setminus L_p|$.
+5. Eliminate with $p$ any $v$ left with no neighbour but $p$, and merge vertices with identical lists.
+
 **Nested dissection** `nested_dissection(A)`, on the graph of $A + A^{\mathsf T}$:
 
-1. If the graph is disconnected, order each component separately. If it has at most 200 vertices, order it by minimum degree.
+1. If the graph is disconnected, order each component separately. If it has at most 800 vertices, order it by halo minimum degree.
 2. Bisect it by the multilevel scheme and take the vertex separator $S$ from the cut edges.
-3. Order the two parts recursively, then $S$ by minimum degree on its own induced graph.
+3. Order the two parts recursively, then $S$ by halo minimum degree.
 
 **IC(0)** `IncompleteCholesky::ic0(A)`, for each row $i$ in turn: let $\mathbf w$ be the entries of row $i$ of $A$ left of the diagonal. For each non-zero $w_j$ in increasing $j$, set $\ell_{ij} = w_j/\ell_{jj}$, and subtract $\ell_{ij}\ell_{mj}$ from $w_m$ for each entry $\ell_{mj}$ of column $j$ of $L$ already computed, if $w_m$ is in the pattern. Then $\ell_{ii} = (a_{ii}(1 + \alpha) - \sum_j\ell_{ij}^2)^{1/2}$. ICT is the same with the pattern test replaced by dropping.
 
@@ -324,7 +339,11 @@ The reordering swaps two adjacent eigenvalues of the triangular factor with one 
 ```
 
 ```rust,ignore
-{{#include ../../../crates/linalg/src/sparse/direct.rs:minimum_degree}}
+{{#include ../../../crates/linalg/src/sparse/amd.rs:amd}}
+```
+
+```rust,ignore
+{{#include ../../../crates/linalg/src/sparse/direct.rs:minimum_degree_exact}}
 ```
 
 ```rust,ignore
@@ -412,8 +431,8 @@ Ordering decides the cost of a direct solve. The table repeats the experiment of
 {{#include ../generated/linear_algebra/sparse_fill.md}}
 
 The library's sparse LU produces exactly SuperLU's fill for the same ordering. Reverse Cuthill-McKee cuts the fill by a factor of 3, and minimum
-degree saves another 40–60 %. On larger and nonsymmetric matrices the library's minimum degree comes within 3–11 % of SuperLU's MMD and does better than
-SuperLU's default, COLAMD, which orders for unsymmetric pivoting:
+degree saves another 40–60 %. On larger and nonsymmetric matrices the library's minimum degree comes within 2–4 % of SuperLU's MMD and does much better than
+SuperLU's default, COLAMD, which orders for unsymmetric pivoting. The library's own COLAMD agrees with SuperLU's within 4 %:
 
 <p class="caption" id="tab-7-21"><strong>Table 7.21.</strong> Fill (nnz(L) + nnz(U)) under the library's orderings and SuperLU's.</p>
 
@@ -429,20 +448,20 @@ COLAMD and nested dissection, added in 2.22, against SuperLU on matrices whose p
 
 {{#include ../generated/linear_algebra/dir222_fill.md}}
 
-The natural-order fill is identical to SuperLU's, which shows that the factorisations agree. COLAMD is within about 1 % of SuperLU's on the grids, 11 % lower on the sparser random matrix and 3 % lower on the denser one. On the symmetric grids it is 50–100 % above minimum degree, as expected, since it cannot use the symmetry, and on the random matrices 18–31 % above.
-Those graphs have no small separators, and nested dissection does no better than COLAMD on the sparser one and worse on the denser. It needs a graph that can be cut. On the 3-D grid the separators are planes, and at this size minimum degree is still ahead.
+The natural-order fill is identical to SuperLU's, which shows that the factorisations agree. COLAMD is within about 1 % of SuperLU's on the grids, 11 % lower on the sparser random matrix and 3 % lower on the denser one. On the symmetric grids it is 60–110 % above minimum degree, as expected, since it cannot use the symmetry, and on the random matrices 18–29 % above. `symamd`, the same machinery applied to the graph of $A + A^{\mathsf T}$, matches minimum degree to within 0.01 %.
+The library's minimum degree is 3 % above SuperLU's MMD on the 2-D grid, 9 % below it on the 3-D grid, and 2 % below and 2 % above on the two random matrices. Those random graphs have no small separators, and nested dissection does no better than COLAMD on the sparser one and worse on the denser. It needs a graph that can be cut. On the 3-D grid the separators are planes, and at this size minimum degree is still ahead.
 
-The value of nested dissection appears with size:
+The value of nested dissection appears with size. The table gives the fill and the arithmetic on larger and larger grids, with the time to find each ordering:
 
 <p class="caption" id="tab-7-23"><strong>Table 7.23.</strong> Fill, arithmetic and ordering time on grids of growing size.</p>
 
 {{#include ../generated/linear_algebra/dir222_scaling.md}}
 
-![Fill per unknown against the number of unknowns for minimum degree and nested dissection](../generated/linear_algebra/dir222_fill_growth.svg)
+![Fill per unknown against the number of unknowns for SuperLU's MMD, minimum degree and nested dissection](../generated/linear_algebra/dir222_fill_growth.svg)
 
-<p class="caption" id="fig-7-17"><strong>Figure 7.17.</strong> Fill per unknown against the number of unknowns for minimum degree and nested dissection.</p>
+<p class="caption" id="fig-7-17"><strong>Figure 7.17.</strong> Fill per unknown against the number of unknowns for SuperLU's MMD, minimum degree and nested dissection.</p>
 
-Minimum degree's fill per unknown climbs faster. Nested dissection has the lesser arithmetic from 200 × 200 (13 % lower, then 19 % at 300 × 300 and 28 % at 400 × 400) and the lesser fill at 400 × 400 (3.5 % lower). Its ordering is also faster: at 400 × 400 it takes 2 s against 74 s for the explicit-graph minimum degree. SuperLU's MMD gives lower fill than both at every size here: 6 % below the library's minimum degree at 50 × 50, 16 % at 100 × 100 and 26 % at 400 × 400. So at these sizes a better minimum-degree implementation matters more than the asymptotic class. We think the reason is MMD's multiple elimination and tie-breaking, which the library's lowest-index rule lacks, but have not tested that.
+The quotient-graph minimum degree is the strongest of the three here. Its fill is within 2 % of SuperLU's MMD below 100 × 100 and within 12 % up to 800 × 800 (640,000 unknowns), and it orders the 400 × 400 grid in 0.45 s, against 74 s for the explicit-graph algorithm of the earlier release (0.24 s against 0.02 s at 100 × 100, and 3.8 s against 0.08 s at 200 × 200). Nested dissection has 8–12 % more fill at every size. Its arithmetic is 17–23 % higher up to 200 × 200, 8 % higher at 400 × 400, and the same at 800 × 800: $2.07 \times 10^{10}$ operations against $2.08 \times 10^{10}$. That is the asymptotics at work, but only beyond half a million unknowns. Nested dissection is also the ordering that parallelises, since its two halves are independent. Its own ordering time is four to five times that of minimum degree.
 
 ![Position of each point of a 33 × 33 grid in the nested dissection elimination order](../generated/linear_algebra/dir222_dissection.svg)
 
@@ -504,7 +523,7 @@ ARPACK's results are more accurate on this operator, and we have not established
 
 **Weaknesses**
 
-- The minimum-degree ordering works on an explicit elimination graph, which is slower than AMD's quotient graph for large problems. The library's nested dissection and minimum degree both give more fill than SuperLU's MMD on the grids tested, and there are no supernodes or BLAS-3 kernels.
+- The library's minimum degree has 4–12 % more fill than SuperLU's MMD on the largest grids tested (400 × 400 and 800 × 800), and nested dissection has more fill than minimum degree up to 800 × 800. There are no supernodes or BLAS-3 kernels.
 - No algebraic multigrid or other advanced preconditioners, and the incomplete Cholesky factors have no ordering of their own: reorder $A$ first (reverse Cuthill-McKee, for example) if the iteration count matters.
 - `eigsh`'s full reorthogonalisation costs $O(nk^2)$, where ARPACK's implicit restarts keep the subspace small.
 - No complex sparse matrices, and `eigs_shift_invert` accepts only a real shift.
@@ -553,6 +572,7 @@ ARPACK's results are more accurate on this operator, and we have not established
 - Y. Saad and M. H. Schultz, "GMRES: a generalized minimal residual algorithm for solving nonsymmetric linear systems", *SIAM Journal on Scientific and Statistical Computing* 7 (1986) 856–869.
 - H. A. van der Vorst, "Bi-CGSTAB: a fast and smoothly converging variant of Bi-CG for the solution of nonsymmetric linear systems", *SIAM Journal on Scientific and Statistical Computing* 13 (1992) 631–644.
 - A. George, "Nested dissection of a regular finite element mesh", *SIAM Journal on Numerical Analysis* 10 (1973) 345–363.
+- P. R. Amestoy, T. A. Davis and I. S. Duff, "An approximate minimum degree ordering algorithm", *SIAM Journal on Matrix Analysis and Applications* 17 (1996) 886–905.
 - T. A. Davis, J. R. Gilbert, S. I. Larimore and E. G. Ng, "A column approximate minimum degree ordering algorithm", *ACM Transactions on Mathematical Software* 30 (2004) 353–376.
 - G. Karypis and V. Kumar, "A fast and high quality multilevel scheme for partitioning irregular graphs", *SIAM Journal on Scientific Computing* 20 (1998) 359–392.
 - C. M. Fiduccia and R. M. Mattheyses, "A linear-time heuristic for improving network partitions", *Proceedings of the 19th Design Automation Conference* (1982) 175–181.

@@ -79,8 +79,10 @@ for name, a in matrices.items():
     out(f"fill {name}", [fill(a, s) for s in ("NATURAL", "COLAMD", "MMD_AT_PLUS_A", "MMD_ATA")])
 
 # Fill against grid size, for the nested dissection scaling table.
-for m in (50, 100, 200, 300, 400):
-    out(f"fill grid {m}", [fill(grid(m), s) for s in ("COLAMD", "MMD_AT_PLUS_A")])
+# (COLAMD, whose fill is twice as large, only up to 400 x 400.)
+for m in (50, 100, 200, 400, 800):
+    a = grid(m)
+    out(f"fill grid {m}", [fill(a, "COLAMD") if m <= 400 else float("nan"), fill(a, "MMD_AT_PLUS_A")])
 
 # CG iterations to rtol 1e-10 with no preconditioner and with Jacobi, on SPD matrices.
 spd = {

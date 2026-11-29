@@ -1,6 +1,7 @@
 //! Direct sparse solvers: a left-looking sparse LU factorisation with partial pivoting
 //! (Gilbert and Peierls), a fill-reducing reverse Cuthill-McKee ordering, and `spsolve`.
 
+use super::amd::minimum_degree;
 use super::formats::{CscMatrix, CsrMatrix};
 use crate::error::{LinalgError, Result};
 use std::cmp::Reverse;
@@ -53,14 +54,13 @@ pub fn reverse_cuthill_mckee(a: &CsrMatrix) -> Vec<usize> {
 }
 // ANCHOR_END: rcm
 
-// ANCHOR: minimum_degree
-/// A minimum-degree ordering of the symmetric pattern of `A + Aᵀ` (in the spirit of SciPy's
-/// `MMD_AT_PLUS_A`): repeatedly eliminate a vertex of least degree in the elimination graph, where
+// ANCHOR: minimum_degree_exact
+/// The textbook minimum-degree ordering of the symmetric pattern of `A + Aᵀ`: repeatedly eliminate a vertex of least degree in the elimination graph, where
 /// eliminating a vertex joins all its neighbours into a clique (the fill it would create). Ties go
 /// to the lowest index. This is the textbook algorithm on an explicit graph with a lazily updated
 /// priority queue; AMD and MMD reach similar orderings faster with quotient graphs,
 /// supervariables and approximate degrees.
-pub fn minimum_degree(a: &CsrMatrix) -> Vec<usize> {
+pub fn minimum_degree_exact(a: &CsrMatrix) -> Vec<usize> {
     let n = a.nrows.max(a.ncols);
     let mut adj: Vec<HashSet<usize>> = vec![HashSet::new(); n];
     for i in 0..a.nrows {
@@ -104,7 +104,7 @@ pub(super) fn minimum_degree_graph(mut adj: Vec<HashSet<usize>>) -> Vec<usize> {
     }
     order
 }
-// ANCHOR_END: minimum_degree
+// ANCHOR_END: minimum_degree_exact
 
 /// The bandwidth `max |i − j|` over the stored entries of `A` with rows and columns permuted by
 /// `perm` (`perm[k]` is the original index placed at position `k`).

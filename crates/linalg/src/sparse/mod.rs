@@ -9,6 +9,7 @@
 //!
 //! See the book entry [Sparse matrices and iterative solvers](https://jwkunz.github.io/lib_jsl/book/linear_algebra/sparse.html).
 
+mod amd;
 mod arnoldi;
 mod colamd;
 mod direct;
@@ -22,9 +23,10 @@ mod iterative;
 mod lgmres;
 
 pub use arnoldi::{EigsOptions, EigsResult, EigsWhich, eigs, eigs_shift_invert};
-pub use colamd::colamd;
+pub use colamd::{colamd, symamd};
 pub use dissection::nested_dissection;
-pub use direct::{Ordering, SparseLu, bandwidth, minimum_degree, reverse_cuthill_mckee, spsolve};
+pub use amd::minimum_degree;
+pub use direct::{Ordering, SparseLu, bandwidth, minimum_degree_exact, reverse_cuthill_mckee, spsolve};
 pub use eigen::{EigenPairs, Which, eigsh, eigsh_shift_invert, svds};
 pub use expm::expm_multiply;
 pub use ichol::IncompleteCholesky;
@@ -247,6 +249,17 @@ mod tests {
     }
 
     #[test]
+    fn symamd_orders_symmetric_matrices_like_minimum_degree() {
+        let a = poisson(40);
+        let fill = |q: Vec<usize>| SparseLu::factor_with_order(&a, &q).unwrap().nnz();
+        let q = symamd(&a);
+        assert!(is_permutation(&q, a.nrows));
+        let (sy, co, md) = (fill(q), fill(colamd(&a)), fill(minimum_degree(&a)));
+        assert!(sy < co, "symmetric {sy} against column ordering {co}");
+        assert!((sy as f64) < 1.3 * md as f64, "{sy} against {md}");
+    }
+
+    #[test]
     fn colamd_handles_rectangular_dense_and_empty_columns() {
         // 150 x 170: column 3 is dense and columns 140..170 are empty.
         let mut coo = CooMatrix::new(150, 170);
@@ -263,12 +276,49 @@ mod tests {
     }
 
     #[test]
-    fn nested_dissection_beats_minimum_degree_on_large_grids() {
-        let a = poisson(70);
+    fn minimum_degree_orderings_are_close_to_the_exact_one() {
+        let a = poisson(60);
         let fill = |q: Vec<usize>| SparseLu::factor_with_order(&a, &q).unwrap().nnz();
-        let (nd, md, nat) = (fill(nested_dissection(&a)), fill(minimum_degree(&a)), fill((0..a.nrows).collect()));
-        assert!(nd < nat / 3, "{nd} vs natural {nat}");
-        assert!((nd as f64) < 1.25 * md as f64, "{nd} vs minimum degree {md}");
+        let (amd, exact, nd, nat) = (fill(minimum_degree(&a)), fill(minimum_degree_exact(&a)), fill(nested_dissection(&a)), fill((0..a.nrows).collect()));
+        assert!(amd < nat / 3 && nd < nat / 3, "{amd} {nd} against natural {nat}");
+        assert!((amd as f64) < 1.1 * exact as f64, "approximate {amd} against exact {exact}");
+        assert!((nd as f64) < 1.3 * amd as f64, "nested dissection {nd} against {amd}");
+    }
+
+    #[test]
+    fn minimum_degree_handles_disconnected_and_dense_patterns() {
+        // Two components and an isolated vertex.
+        let mut coo = CooMatrix::new(7, 7);
+        for (i, j) in [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5)] {
+            coo.push(i, j, 1.0);
+            coo.push(j, i, 1.0);
+        }
+        for i in 0..7 {
+            coo.push(i, i, 4.0);
+        }
+        let a = coo.to_csr().unwrap();
+        assert!(is_permutation(&minimum_degree(&a), 7));
+        // A dense matrix and an arrowhead.
+        let mut d = CooMatrix::new(30, 30);
+        for i in 0..30 {
+            for j in 0..30 {
+                d.push(i, j, if i == j { 40.0 } else { 1.0 });
+            }
+        }
+        let q = minimum_degree(&d.to_csr().unwrap());
+        assert!(is_permutation(&q, 30));
+        let mut arrow = CooMatrix::new(40, 40);
+        for i in 0..40 {
+            arrow.push(i, i, 4.0);
+            arrow.push(0, i, 1.0);
+            arrow.push(i, 0, 1.0);
+        }
+        let arrow = arrow.to_csr().unwrap();
+        let q = minimum_degree(&arrow);
+        let nnz = |q: &[usize]| SparseLu::factor_with_order(&arrow, q).unwrap().nnz();
+        let natural: Vec<usize> = (0..40).collect();
+        assert_eq!(nnz(&q), nnz(&minimum_degree_exact(&arrow)), "no fill beyond the arrowhead");
+        assert!(nnz(&q) * 5 < nnz(&natural), "the hub first (natural order) fills the matrix");
     }
 
     #[test]

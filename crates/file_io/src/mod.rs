@@ -23,6 +23,7 @@ pub mod matrix_market;
 pub mod matlab;
 pub mod matlab4;
 pub mod idl;
+pub mod hdf5;
 pub mod harwell_boeing;
 pub mod netcdf;
 pub mod fortran;
@@ -40,6 +41,7 @@ pub use matrix_market::{MatrixMarket, MmField, MmFormat, MmInfo, MmSymmetry, mm_
 pub use matlab::{MatClass, MatValue, mat_decode, mat_encode, mat_whos, read_mat_file, write_mat_file};
 pub use matlab4::{MatVersion, mat4_decode, mat4_encode, mat_decode_any, mat_version, read_mat4_file, write_mat4_file};
 pub use idl::{IdlInfo, IdlSave, IdlType, IdlValue, idl_decode, read_idl_file};
+pub use hdf5::{H5Array, H5Dataset, H5Group, H5Object, H5Type, H5Value, Hdf5File, hdf5_decode, mat73_decode, netcdf4_decode, read_hdf5_file, read_mat73_file, read_netcdf4_file};
 pub use harwell_boeing::{HarwellBoeing, hb_decode, hb_encode, read_hb_file, write_hb_file};
 pub use netcdf::{NcValue, NcVariable, NetCdf, netcdf_decode, netcdf_encode, read_netcdf_file, write_netcdf_file};
 pub use fortran::{fortran_records_decode, fortran_records_encode, read_fortran_file, record_from_f32, record_from_f64, record_from_i32, record_to_f32, record_to_f64, record_to_i32, write_fortran_file};

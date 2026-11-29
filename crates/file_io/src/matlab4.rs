@@ -237,7 +237,7 @@ pub fn mat_decode_any(bytes: &[u8]) -> Result<Vec<(String, MatValue)>, ErrorsJSL
     match mat_version(bytes)? {
         MatVersion::V4 => mat4_decode(bytes),
         MatVersion::V5 => crate::matlab::mat_decode(bytes),
-        MatVersion::V73 => Err(bad("MAT-file: version 7.3 files are HDF5, which is not supported")),
+        MatVersion::V73 => crate::hdf5::mat73_decode(bytes),
     }
 }
 

@@ -12,6 +12,23 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.26.0] - unreleased
+
+### Changed
+
+- `linalg`: the level-1 kernels of the factorisations (`axpy_sub` and `dot_conj`, used by LU,
+  Cholesky, Hessenberg reduction and the triangular solves) are compiled a second time with AVX2
+  and chosen at run time where the processor has it. AVX2 only widens the vectors, so results are
+  bit for bit unchanged. Small solves and inverses are 10–20 % faster; the README has the
+  benchmark table against OpenBLAS for n up to 1024.
+- Investigated and recorded in #9 and #10 without a code change: deferring the update of
+  `Zᵀ` and of the rows and columns outside the active block until many sweeps have been chased
+  (about 12 % at n = 1024, none at 512, so not adopted), a larger or smaller leaf for the
+  column-major LU panel, and compiling the whole crate for the native CPU (no gain for the
+  general eigenproblem). The general eigenproblem is limited by the sweeps and Z updates running
+  at BLAS-1 speed, and by the unblocked Hessenberg reduction; a multi-bulge window with
+  accumulated transformations (`dlaqr5`) and a blocked reduction (`dgehrd`) remain to be done.
+
 ## [2.25.0] - unreleased
 
 ### Changed

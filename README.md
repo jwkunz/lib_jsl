@@ -20,9 +20,9 @@ work as well as use them.
 
 | | |
 |---|---|
-| Version | 2.25.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Version | 2.26.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
 | Algorithms | 662 algorithms and components across 23 library crates |
-| Tests | 1,533 unit tests, doctests and example builds; `cargo clippy` clean |
+| Tests | 1,534 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -105,7 +105,19 @@ meaning faster):
 | SVD with vectors | 44.1 µs vs 56.2 µs (0.8×) | 996 µs vs 1.20 ms (0.8×) | 37.1 ms vs 93.9 ms (0.4×) |
 | Least squares (2n × n) | 35.7 µs vs 62.9 µs (0.6×) | 668 µs vs 1.00 ms (0.7×) | 23.5 ms vs 16.5 ms (1.4×) |
 
-Most operations are within a factor of 1.6 of OpenBLAS, and several are faster. The general
+Most operations are within a factor of 1.6 of OpenBLAS, and several are faster. Measured again for
+2.26.0 on the current build machine (a 4-core Xeon at 2.1 GHz, `OPENBLAS_NUM_THREADS=1`, minimum of 15 runs
+of the `large_sizes` example; timings there vary by 20 % or more between runs), our time relative to LAPACK's:
+
+| Operation | n = 64 | n = 256 | n = 512 | n = 1024 |
+|---|---:|---:|---:|---:|
+| Solve (LU) | 1.5× | 1.2× | 1.2× | 1.2× |
+| Inverse | 1.2× | 1.1× | 1.3× | 1.7× |
+| Cholesky | 1.5× | 0.8× | 0.9× | 1.2× |
+| Symmetric eigenproblem | 1.0× | 0.8× | 0.7× | 0.8× |
+| General eigenproblem | 1.0× | 1.7× | 2.1× | 3.3× |
+
+The general
 eigenproblem is the exception at larger sizes. The table above was measured before 2.21.0, which
 added aggressive early deflation: on a later test machine (single thread, minimum of 15 runs) that
 brought the general eigenproblem with eigenvectors from 2.3 to about 1.5 times LAPACK's time at
@@ -183,12 +195,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.25 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.26 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases:**
-  2.26, linear algebra performance: LU, small Cholesky and the eigenproblem
-  ([#40](https://github.com/jwkunz/lib_jsl/issues/40), with #9 and #10);
   2.27, special functions and statistics gaps ([#41](https://github.com/jwkunz/lib_jsl/issues/41));
   2.28, optimisation, ODE, interpolation and geometry follow-ups ([#42](https://github.com/jwkunz/lib_jsl/issues/42));
   2.29, complex sparse matrices ([#36](https://github.com/jwkunz/lib_jsl/issues/36));

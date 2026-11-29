@@ -80,8 +80,8 @@ pub(crate) unsafe fn sub_matmul<T: Scalar>(m: usize, k: usize, n: usize, a: *con
 }
 
 /// `Σ x_i conj(y_i)` with four independent accumulators, so the additions pipeline.
-#[inline]
-pub(crate) fn dot_conj<T: Scalar>(x: &[T], y: &[T]) -> T {
+#[inline(always)]
+fn dot_conj_body<T: Scalar>(x: &[T], y: &[T]) -> T {
     let n = x.len().min(y.len());
     let (x, y) = (&x[..n], &y[..n]);
     let mut acc = [T::zero(); 4];
@@ -100,11 +100,48 @@ pub(crate) fn dot_conj<T: Scalar>(x: &[T], y: &[T]) -> T {
 }
 
 /// `y ← y − a x`.
-#[inline]
-pub(crate) fn axpy_sub<T: Scalar>(y: &mut [T], a: T, x: &[T]) {
+#[inline(always)]
+fn axpy_sub_body<T: Scalar>(y: &mut [T], a: T, x: &[T]) {
     for (yi, &xi) in y.iter_mut().zip(x) {
         *yi -= a * xi;
     }
+}
+
+// The two level-1 kernels above, compiled a second time with AVX2 enabled and chosen at run time
+// where the processor has it. AVX2 only widens the vectors (no fused multiply-add is enabled), so
+// the results are bit for bit those of the portable versions.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn dot_conj_avx2<T: Scalar>(x: &[T], y: &[T]) -> T {
+    dot_conj_body(x, y)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn axpy_sub_avx2<T: Scalar>(y: &mut [T], a: T, x: &[T]) {
+    axpy_sub_body(y, a, x)
+}
+
+/// `Σ x_i conj(y_i)`.
+#[inline]
+pub(crate) fn dot_conj<T: Scalar>(x: &[T], y: &[T]) -> T {
+    #[cfg(target_arch = "x86_64")]
+    if x.len() >= 8 && std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: the processor supports AVX2.
+        return unsafe { dot_conj_avx2(x, y) };
+    }
+    dot_conj_body(x, y)
+}
+
+/// `y ← y − a x`.
+#[inline]
+pub(crate) fn axpy_sub<T: Scalar>(y: &mut [T], a: T, x: &[T]) {
+    #[cfg(target_arch = "x86_64")]
+    if y.len() >= 8 && std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: the processor supports AVX2.
+        return unsafe { axpy_sub_avx2(y, a, x) };
+    }
+    axpy_sub_body(y, a, x)
 }
 
 pub(crate) fn require_square(rows: usize, cols: usize) -> Result<()> {
@@ -147,4 +184,32 @@ pub(crate) fn lincomb<T: Scalar>(alpha: T, a: &Mat<T>, beta: T, b: &Mat<T>) -> M
 /// The 1-norm: the largest column sum of absolute values.
 pub(crate) fn norm1<T: Scalar>(a: &Mat<T>) -> f64 {
     (0..a.cols).map(|j| (0..a.rows).map(|i| a.at(i, j).abs()).sum::<f64>()).fold(0.0, f64::max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use num_complex::Complex;
+
+    #[test]
+    fn dispatched_kernels_match_the_portable_ones_bit_for_bit() {
+        let mut state = 17u64;
+        let mut rnd = || {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((state >> 11) as f64 / (1u64 << 53) as f64) - 0.5
+        };
+        for n in [0usize, 1, 7, 8, 9, 31, 100, 257] {
+            let x: Vec<f64> = (0..n).map(|_| rnd()).collect();
+            let y: Vec<f64> = (0..n).map(|_| rnd()).collect();
+            assert_eq!(dot_conj(&x, &y).to_bits(), dot_conj_body(&x, &y).to_bits());
+            let (mut a, mut b) = (y.clone(), y.clone());
+            axpy_sub(&mut a, 0.37, &x);
+            axpy_sub_body(&mut b, 0.37, &x);
+            assert!(a.iter().zip(&b).all(|(p, q)| p.to_bits() == q.to_bits()));
+            let xc: Vec<Complex<f64>> = (0..n).map(|_| Complex::new(rnd(), rnd())).collect();
+            let yc: Vec<Complex<f64>> = (0..n).map(|_| Complex::new(rnd(), rnd())).collect();
+            let (d1, d2) = (dot_conj(&xc, &yc), dot_conj_body(&xc, &yc));
+            assert_eq!((d1.re.to_bits(), d1.im.to_bits()), (d2.re.to_bits(), d2.im.to_bits()));
+        }
+    }
 }

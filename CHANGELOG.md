@@ -12,6 +12,16 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.33.0] - unreleased
+
+### Changed
+
+- Matrix inverse, performance: the triangular solves inside the LU inverse are recursive on halves of
+  the rows, so the updates are large matrix products and only triangles of order 16 are solved row
+  by row (before: blocks of 32). Time relative to LAPACK (OpenBLAS, one thread): n = 64 from 1.8× to
+  1.0×, n = 256 1.0×, n = 1024 from 1.7× to 1.2×. LU itself is unchanged (1.1–1.5× at n = 64 to 1024,
+  within the 20 % run-to-run variation of the machine); a leaf-size experiment gave no gain.
+
 ## [2.32.0] - unreleased
 
 ### Changed

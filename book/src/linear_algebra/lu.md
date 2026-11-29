@@ -280,7 +280,7 @@ The production recursion:
 - `solve` factorises and solves; `factorize` returns an `LuFactorization` to reuse; `solve_t` and `solve_h`
   solve with $A^{\mathsf T}$ and $A^{\mathsf H}$.
 - The inverse is computed as $U^{-1}L^{-1}P$, using the triangularity of $L^{-1}$ to save a third of the work, as
-  LAPACK's `getri` does.
+  LAPACK's `getri` does. Both triangular solves are recursive on halves of the rows (since 2.33): the first half is solved, its contribution to the second half is one large matrix product, and only triangles of order 16 are done row by row. That took the inverse at $n = 1024$ from 1.7 to 1.2 times LAPACK's time.
 
 ## In practice
 

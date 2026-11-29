@@ -186,13 +186,16 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 2.1 to 2.24 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
-- **Deferred:** HDF5-based formats ([#35](https://github.com/jwkunz/lib_jsl/issues/35)), complex sparse matrices
-  ([#36](https://github.com/jwkunz/lib_jsl/issues/36)) and the `stats.sampling` generators
-  ([#37](https://github.com/jwkunz/lib_jsl/issues/37)).
-- **Known limitations** of recent features ([#38](https://github.com/jwkunz/lib_jsl/issues/38)) and
-  **linear algebra performance**: blocked multishift QR for large general eigenproblems
-  ([#9](https://github.com/jwkunz/lib_jsl/issues/9)) and LU and small Cholesky
-  ([#10](https://github.com/jwkunz/lib_jsl/issues/10)).
+- **Scheduled releases:**
+  2.25, sparse ordering quality and a warning-free book ([#39](https://github.com/jwkunz/lib_jsl/issues/39));
+  2.26, linear algebra performance: LU, small Cholesky and the eigenproblem
+  ([#40](https://github.com/jwkunz/lib_jsl/issues/40), with #9 and #10);
+  2.27, special functions and statistics gaps ([#41](https://github.com/jwkunz/lib_jsl/issues/41));
+  2.28, optimisation, ODE, interpolation and geometry follow-ups ([#42](https://github.com/jwkunz/lib_jsl/issues/42));
+  2.29, complex sparse matrices ([#36](https://github.com/jwkunz/lib_jsl/issues/36));
+  2.30, the `stats.sampling` generators ([#37](https://github.com/jwkunz/lib_jsl/issues/37));
+  2.31, HDF5-based formats ([#35](https://github.com/jwkunz/lib_jsl/issues/35)).
+- **Known limitations** of recent features are listed in [#38](https://github.com/jwkunz/lib_jsl/issues/38).
 - The SciPy gap issues ([#13](https://github.com/jwkunz/lib_jsl/issues/13) to
   [#18](https://github.com/jwkunz/lib_jsl/issues/18)) record, item by item, what has been implemented.
 

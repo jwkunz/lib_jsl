@@ -61,10 +61,6 @@ impl<T: Scalar> Mat<T> {
 }
 
 
-/// The block size of the blocked factorisations: large enough for the matrix-multiply kernel to
-/// run efficiently, small enough for the unblocked panel work to stay in cache.
-pub(crate) const BLOCK: usize = 32;
-
 /// `C ← C − A B` for row-major blocks (`A` is `m × k`, `B` is `k × n`, `C` is `m × n`), each given
 /// by a pointer to its first element and its row stride.
 ///

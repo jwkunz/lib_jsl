@@ -2,7 +2,7 @@
 //!
 //! See the book entry [Gaussian elimination and LU factorisation](https://jwkunz.github.io/lib_jsl/book/linear_algebra/lu.html#blocked-and-recursive-factorisation).
 
-use crate::dense::{BLOCK, Mat, axpy_sub, require_square, sub_matmul};
+use crate::dense::{Mat, axpy_sub, require_square, sub_matmul};
 use crate::error::{LinalgError, Result};
 use crate::scalar::Scalar;
 
@@ -50,46 +50,53 @@ impl<T: Scalar> LuFactorization<T> {
         x
     }
 
-    /// `X ← L⁻¹ X`, a block of rows at a time: the contribution of all earlier blocks is
-    /// subtracted with one matrix multiply, and only the small triangle within the block is done
-    /// row by row. With `lower_rhs`, `X` is known to be lower triangular (as when inverting), and
-    /// the columns that are still zero are skipped.
+    /// `X ← L⁻¹ X`, recursively on halves of the rows: the first half is solved, its contribution
+    /// to the second half is subtracted with one matrix multiply, and the second half is solved.
+    /// Only triangles of order [`SOLVE_LEAF`] are done row by row. With `lower_rhs`, `X` is known
+    /// to be lower triangular (as when inverting), and the columns that are still zero are skipped.
     fn forward(&self, x: &mut Mat<T>, lower_rhs: bool) {
+        self.forward_range(x, 0, self.lu.rows, lower_rhs);
+    }
+
+    fn forward_range(&self, x: &mut Mat<T>, lo: usize, hi: usize, lower_rhs: bool) {
         let (n, m) = (self.lu.rows, x.cols);
         let lu = &self.lu.data;
-        for i0 in (0..n).step_by(BLOCK) {
-            let i1 = (i0 + BLOCK).min(n);
-            let cols = if lower_rhs { i1 } else { m };
-            let ptr = x.data.as_mut_ptr();
-            // SAFETY: rows i0..i1 of X are disjoint from rows 0..i0; L lives in another buffer.
-            unsafe { sub_matmul(i1 - i0, i0, cols, lu.as_ptr().add(i0 * n), n, ptr, m, ptr.add(i0 * m), m) };
-            for i in i0 + 1..i1 {
+        if hi - lo <= SOLVE_LEAF {
+            let cols = if lower_rhs { hi } else { m };
+            for i in lo + 1..hi {
                 let (done, rest) = x.data.split_at_mut(i * m);
                 let row = &mut rest[..cols];
-                for k in i0..i {
+                for k in lo..i {
                     let l = lu[i * n + k];
                     if l != T::zero() {
                         axpy_sub(row, l, &done[k * m..k * m + cols]);
                     }
                 }
             }
+            return;
         }
+        let mid = lo + (hi - lo) / 2;
+        self.forward_range(x, lo, mid, lower_rhs);
+        let cols = if lower_rhs { mid } else { m };
+        let ptr = x.data.as_mut_ptr();
+        // SAFETY: rows lo..mid and rows mid..hi of X are disjoint; L lives in another buffer.
+        unsafe { sub_matmul(hi - mid, mid - lo, cols, lu.as_ptr().add(mid * n + lo), n, ptr.add(lo * m), m, ptr.add(mid * m), m) };
+        self.forward_range(x, mid, hi, lower_rhs);
     }
 
-    /// `X ← U⁻¹ X`, blocked like [`Self::forward`].
+    /// `X ← U⁻¹ X`, recursively like [`Self::forward`].
     fn backward(&self, x: &mut Mat<T>) {
+        self.backward_range(x, 0, self.lu.rows);
+    }
+
+    fn backward_range(&self, x: &mut Mat<T>, lo: usize, hi: usize) {
         let (n, m) = (self.lu.rows, x.cols);
         let lu = &self.lu.data;
-        let mut i1 = n;
-        while i1 > 0 {
-            let i0 = i1.saturating_sub(BLOCK);
-            let ptr = x.data.as_mut_ptr();
-            // SAFETY: rows i0..i1 of X are disjoint from rows i1..n.
-            unsafe { sub_matmul(i1 - i0, n - i1, m, lu.as_ptr().add(i0 * n + i1), n, ptr.add(i1 * m), m, ptr.add(i0 * m), m) };
-            for i in (i0..i1).rev() {
+        if hi - lo <= SOLVE_LEAF {
+            for i in (lo..hi).rev() {
                 let (head, tail) = x.data.split_at_mut((i + 1) * m);
                 let row = &mut head[i * m..];
-                for k in i + 1..i1 {
+                for k in i + 1..hi {
                     let u = lu[i * n + k];
                     if u != T::zero() {
                         axpy_sub(row, u, &tail[(k - i - 1) * m..(k - i) * m]);
@@ -98,8 +105,14 @@ impl<T: Scalar> LuFactorization<T> {
                 let d = T::one() / lu[i * n + i];
                 row.iter_mut().for_each(|r| *r *= d);
             }
-            i1 = i0;
+            return;
         }
+        let mid = lo + (hi - lo) / 2;
+        self.backward_range(x, mid, hi);
+        let ptr = x.data.as_mut_ptr();
+        // SAFETY: rows lo..mid and rows mid..hi of X are disjoint; U lives in another buffer.
+        unsafe { sub_matmul(mid - lo, hi - mid, m, lu.as_ptr().add(lo * n + mid), n, ptr.add(mid * m), m, ptr.add(lo * m), m) };
+        self.backward_range(x, lo, mid);
     }
 
     /// The inverse `A⁻¹ = U⁻¹ L⁻¹ P`: `L⁻¹` costs `n³/3` because it stays lower triangular, then

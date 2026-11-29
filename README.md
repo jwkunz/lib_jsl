@@ -199,7 +199,6 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases**, from the smallest to the largest piece of work:
-  2.39 (done except the spheroidal cost and the sparse ODE factorisation, [#47](https://github.com/jwkunz/lib_jsl/issues/47));
   2.40, Mathieu range and Qhull options ([#48](https://github.com/jwkunz/lib_jsl/issues/48));
   2.41, Delaunay ties, multivariate samplers, `pbwa` range ([#49](https://github.com/jwkunz/lib_jsl/issues/49));
   2.42, sparse ordering quality ([#50](https://github.com/jwkunz/lib_jsl/issues/50));

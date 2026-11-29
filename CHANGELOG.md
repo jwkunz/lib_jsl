@@ -29,6 +29,14 @@ All crates in the workspace share one version. The format follows
   real NetCDF-3 files from xarray-data: every variable's sum equals netCDF4's. The real MATLAB files
   showed that `MATLAB_fields` holds one-byte strings, not character codes, which the reader now handles.
 
+### Changed
+
+- The Hessenberg panel's matrix-vector product runs four rows at a time (bit-identical results), about 10 % off
+  the reduction at n = 1024. A sweep of the multi-bulge constants (bulges 4 to 16, chunk 16 to 48) showed no
+  difference beyond the run-to-run noise: the eigenproblem stays at about 1.9× LAPACK at n = 1024, with the
+  time split between the Hessenberg reduction (0.45 s, memory-bound), the sweeps' matrix products (0.7 s)
+  and early deflation (0.35 s).
+
 ### Not done
 
 - HDF5 extensible-array chunk indexes and layout version 5 (new in HDF5 2.0), writing HDF5, `.npz`

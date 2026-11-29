@@ -75,9 +75,10 @@ fn matlab_v73_layout() {
     }
     match get("st") {
         MatValue::Struct { fields, elements, .. } => {
-            assert_eq!(fields, &vec!["x".to_string(), "y".to_string()]);
+            // The file's members are x, y; MATLAB_fields says y, x.
+            assert_eq!(fields, &vec!["y".to_string(), "x".to_string()]);
             assert_eq!(elements.len(), 1);
-            assert_eq!(elements[0][1].as_string().as_deref(), Some("q"));
+            assert_eq!(elements[0][0].as_string().as_deref(), Some("q"));
         }
         v => panic!("{v:?}"),
     }
@@ -87,7 +88,11 @@ fn matlab_v73_layout() {
 fn netcdf4_file() {
     let p = format!("{}/tests/data/hdf5/nc4.nc", env!("CARGO_MANIFEST_DIR"));
     let nc = netcdf4_decode(&std::fs::read(p).unwrap()).unwrap();
-    assert_eq!(nc.dimensions, vec![("time".to_string(), Some(5)), ("station".to_string(), Some(4))]);
+    // `time` is the unlimited dimension, with 5 records so far.
+    assert_eq!(nc.dimensions, vec![("time".to_string(), None), ("station".to_string(), Some(4))]);
+    assert_eq!(nc.numrecs, 5);
+    // `sub/x` is a variable of the group `sub`.
+    assert_eq!(nc.variable("sub/x").unwrap().data.to_f64(), vec![1.0, 2.0, 3.0, 4.0]);
     assert_eq!(nc.attributes[0], ("title".to_string(), NcValue::Char("a NetCDF-4 test".into())));
     let t = nc.variable("temp").unwrap();
     assert_eq!(t.dims, vec![0, 1]);
@@ -98,8 +103,67 @@ fn netcdf4_file() {
 
 #[test]
 fn newest_format_features_are_reported() {
+    // latest.h5 has layout version 4 chunk indexes, which are not read.
     let p = format!("{}/tests/data/hdf5/latest.h5", env!("CARGO_MANIFEST_DIR"));
     let r = hdf5_decode(&std::fs::read(p).unwrap());
     println!("{:?}", r.as_ref().err());
     assert!(r.is_err());
+}
+
+#[test]
+fn dense_links_and_attributes() {
+    // h5py with libver='latest': 20 datasets and 15 attributes in the root group, a subgroup of 12.
+    let f = load("dense.h5");
+    assert_eq!(f.root.members.len(), 21);
+    assert_eq!(ds(&f, "ds07").to_f64().unwrap(), vec![7.0, 8.0, 9.0, 10.0]);
+    assert_eq!(f.root.attributes.len(), 15);
+    assert_eq!(f.root.attributes.iter().find(|(n, _)| n == "attr10").map(|(_, a)| a).unwrap().to_f64().unwrap(), vec![15.0]);
+    match f.root.get("sub").unwrap() {
+        H5Object::Group(g) => assert_eq!(g.members.len(), 12),
+        _ => panic!("sub is a group"),
+    }
+}
+
+#[test]
+fn netcdf4_with_many_variables() {
+    let p = format!("{}/tests/data/hdf5/nc4_many.nc", env!("CARGO_MANIFEST_DIR"));
+    let nc = netcdf4_decode(&std::fs::read(p).unwrap()).unwrap();
+    assert_eq!(nc.variables.len(), 15);
+    assert_eq!(nc.attributes.len(), 15);
+    assert_eq!(nc.variable("v09").unwrap().data.to_f64(), (0..6).map(|i| (i * 10) as f64).collect::<Vec<_>>());
+    assert_eq!(nc.variable("v03").unwrap().attributes[0], ("units".to_string(), NcValue::Char("u3".into())));
+    assert_eq!(nc.variable("series").unwrap().data.to_f64(), vec![0.0, 1.0, 2.0, 3.0, 4.0]);
+}
+
+#[test]
+fn version_2_btrees_of_several_levels() {
+    // 1500 links and 400 attributes: the indexes have internal nodes.
+    let f = load("deep_btree.h5");
+    assert_eq!(f.root.members.len(), 1500);
+    assert!(f.root.get("g0000").is_some() && f.root.get("g1499").is_some());
+    assert_eq!(f.root.attributes.len(), 400);
+    let a = f.root.attributes.iter().find(|(n, _)| n == "a399").unwrap();
+    assert_eq!(a.1.to_f64().unwrap(), vec![399.0]);
+}
+
+#[test]
+fn layout_version_4_chunk_indexes() {
+    let f = load_ok("layout4.h5");
+    let seq = |n: usize| (0..n).map(|v| v as f64).collect::<Vec<_>>();
+    for name in ["single", "fixed", "fixed_plain", "btree"] {
+        let d = ds(&f, name);
+        assert_eq!(d.to_f64().unwrap(), seq(d.values.len()), "{name}");
+    }
+    assert_eq!(ds(&f, "shuf").to_f64().unwrap(), (0..777).map(|v| (v * v) as f64).collect::<Vec<_>>());
+    // Fixed arrays with more than 2^10 chunks are paged.
+    assert_eq!(ds(&f, "paged").to_f64().unwrap(), seq(5000));
+    assert_eq!(ds(&f, "paged_gz").to_f64().unwrap(), seq(6000));
+    // Extensible arrays (resizable datasets of the newest format) are refused, by name.
+    let p = format!("{}/tests/data/hdf5/layout4_ext.h5", env!("CARGO_MANIFEST_DIR"));
+    let e = hdf5_decode(&std::fs::read(p).unwrap()).unwrap_err();
+    assert!(format!("{e:?}").contains("extensible"), "{e:?}");
+}
+
+fn load_ok(name: &str) -> lib_jsl_file_io::Hdf5File {
+    load(name)
 }

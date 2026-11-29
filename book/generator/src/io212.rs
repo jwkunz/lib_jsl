@@ -348,7 +348,7 @@ pub fn generate() {
 
     // HDF5 (release 2.31): datasets of files written by h5py and netCDF4.
     let (h5_ok, h5_total) = hdf5_check();
-    rows.push(vec!["HDF5 (h5py, netCDF4)".into(), "Numeric datasets: contiguous, chunked with deflate and shuffle, big-endian, scalar, nested groups, NetCDF-4".into(), format!("{h5_ok} of {h5_total} identical to h5py"), "(read-only)".into()]);
+    rows.push(vec!["HDF5 (h5py, netCDF4)".into(), "Numeric datasets: contiguous, chunked with deflate and shuffle (old and new chunk indexes), big-endian, scalar, nested groups, dense links, NetCDF-4".into(), format!("{h5_ok} of {h5_total} identical to h5py"), "(read-only)".into()]);
 
     // NumPy .npz archives (release 2.24): five archives written by NumPy and Python's zipfile,
     // compared member by member with what NumPy reads, and three the library writes.

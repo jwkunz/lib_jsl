@@ -241,42 +241,60 @@ pub fn mat_decode_any(bytes: &[u8]) -> Result<Vec<(String, MatValue)>, ErrorsJSL
     }
 }
 
-fn put_header(out: &mut Vec<u8>, name: &str, p: i32, t: i32, rows: usize, cols: usize, imagf: bool) -> Result<(), ErrorsJSL> {
+#[allow(clippy::too_many_arguments)]
+fn put_header(out: &mut Vec<u8>, name: &str, p: i32, t: i32, rows: usize, cols: usize, imagf: bool, big: bool) -> Result<(), ErrorsJSL> {
     if name.is_empty() || !name.is_ascii() || name.contains('\0') {
         return Err(bad("MAT-file (level 4): variable names must be non-empty ASCII"));
     }
     if rows > i32::MAX as usize || cols > i32::MAX as usize {
         return Err(bad("MAT-file (level 4): dimension above 2³¹ − 1"));
     }
-    out.extend((p * 10 + t).to_le_bytes());
-    out.extend((rows as i32).to_le_bytes());
-    out.extend((cols as i32).to_le_bytes());
-    out.extend((imagf as i32).to_le_bytes());
-    out.extend((name.len() as i32 + 1).to_le_bytes());
+    let word = |out: &mut Vec<u8>, v: i32| out.extend(if big { v.to_be_bytes() } else { v.to_le_bytes() });
+    word(out, i32::from(big) * 1000 + p * 10 + t);
+    word(out, rows as i32);
+    word(out, cols as i32);
+    word(out, imagf as i32);
+    word(out, name.len() as i32 + 1);
     out.extend(name.as_bytes());
     out.push(0);
     Ok(())
 }
 
-fn put_values(out: &mut Vec<u8>, p: i32, values: &[f64]) {
+fn put_values(out: &mut Vec<u8>, p: i32, values: &[f64], big: bool) {
+    macro_rules! put {
+        ($x:expr) => {
+            out.extend(if big { $x.to_be_bytes().to_vec() } else { $x.to_le_bytes().to_vec() })
+        };
+    }
     for &v in values {
         match p {
-            P_DOUBLE => out.extend(v.to_le_bytes()),
-            P_SINGLE => out.extend((v as f32).to_le_bytes()),
-            P_INT32 => out.extend((v as i32).to_le_bytes()),
-            P_INT16 => out.extend((v as i16).to_le_bytes()),
-            P_UINT16 => out.extend((v as u16).to_le_bytes()),
+            P_DOUBLE => put!(v),
+            P_SINGLE => put!(v as f32),
+            P_INT32 => put!(v as i32),
+            P_INT16 => put!(v as i16),
+            P_UINT16 => put!(v as u16),
             _ => out.push(v as u8),
         }
     }
 }
 
 // ANCHOR: savemat4
-/// Writes a level-4 MAT-file (SciPy's `savemat` with `format='4'`), little-endian. Level 4 holds
+/// Writes a level-4 MAT-file (SciPy's `savemat` with `format='4'`), little-endian (see
+/// [`mat4_encode_big_endian`] for the other byte order). Level 4 holds
 /// two-dimensional arrays of doubles, singles, 32- and 16-bit integers and bytes, text, and sparse
 /// matrices: other classes, logical arrays, cells, structures and arrays of more than two
 /// dimensions are refused.
 pub fn mat4_encode(variables: &[(String, MatValue)]) -> Result<Vec<u8>, ErrorsJSL> {
+    mat4_encode_with(variables, false)
+}
+
+/// As [`mat4_encode`], big-endian (`MOPT` digit 1): the byte order of MATLAB on 68000 and SPARC
+/// machines, read by every level-4 reader.
+pub fn mat4_encode_big_endian(variables: &[(String, MatValue)]) -> Result<Vec<u8>, ErrorsJSL> {
+    mat4_encode_with(variables, true)
+}
+
+fn mat4_encode_with(variables: &[(String, MatValue)], big: bool) -> Result<Vec<u8>, ErrorsJSL> {
     let mut out = Vec::new();
     for (name, v) in variables {
         match v {
@@ -293,17 +311,17 @@ pub fn mat4_encode(variables: &[(String, MatValue)]) -> Result<Vec<u8>, ErrorsJS
                 if dims.len() != 2 || dims[0] * dims[1] != real.len() || imag.as_ref().is_some_and(|i| i.len() != real.len()) {
                     return Err(bad("MAT-file (level 4): arrays must be two-dimensional and match their dimensions"));
                 }
-                put_header(&mut out, name, p, 0, dims[0], dims[1], imag.is_some())?;
-                put_values(&mut out, p, real);
+                put_header(&mut out, name, p, 0, dims[0], dims[1], imag.is_some(), big)?;
+                put_values(&mut out, p, real, big);
                 if let Some(im) = imag {
-                    put_values(&mut out, p, im);
+                    put_values(&mut out, p, im, big);
                 }
             }
             MatValue::Char { dims, chars } => {
                 if dims.len() != 2 || dims[0] * dims[1] != chars.len() || chars.iter().any(|&c| c as u32 > 255) {
                     return Err(bad("MAT-file (level 4): text must be a two-dimensional array of Latin-1 characters"));
                 }
-                put_header(&mut out, name, P_UINT8, 1, dims[0], dims[1], false)?;
+                put_header(&mut out, name, P_UINT8, 1, dims[0], dims[1], false, big)?;
                 out.extend(chars.iter().map(|&c| c as u32 as u8));
             }
             MatValue::Sparse { nrows, ncols, row_indices, col_ptr, real, imag, logical } => {
@@ -328,8 +346,8 @@ pub fn mat4_encode(variables: &[(String, MatValue)]) -> Result<Vec<u8>, ErrorsJS
                 }
                 ijv[nnz] = *nrows as f64;
                 ijv[nnz + rows] = *ncols as f64;
-                put_header(&mut out, name, P_DOUBLE, 2, rows, width, false)?;
-                put_values(&mut out, P_DOUBLE, &ijv);
+                put_header(&mut out, name, P_DOUBLE, 2, rows, width, false, big)?;
+                put_values(&mut out, P_DOUBLE, &ijv, big);
             }
             _ => return Err(bad("MAT-file (level 4): logical arrays, cells and structures cannot be stored")),
         }
@@ -364,6 +382,22 @@ mod tests {
             ("spz".into(), MatValue::Sparse { nrows: 2, ncols: 2, row_indices: vec![1, 0], col_ptr: vec![0, 1, 2], real: vec![1.0, 2.0], imag: Some(vec![-1.0, 0.5]), logical: false }),
             ("e".into(), MatValue::Numeric { class: MatClass::Double, dims: vec![0, 0], real: vec![], imag: None }),
         ]
+    }
+
+    #[test]
+    fn big_endian_writing_round_trips() {
+        let vars = vec![
+            ("a".to_string(), MatValue::from_rows(&[vec![1.0, 2.5], vec![-3.0, 4.0]])),
+            ("n".to_string(), MatValue::Numeric { class: MatClass::Int16, dims: vec![1, 3], real: vec![1.0, -2.0, 300.0], imag: None }),
+            ("z".to_string(), MatValue::Numeric { class: MatClass::Double, dims: vec![1, 2], real: vec![1.0, 2.0], imag: Some(vec![-1.0, 0.5]) }),
+            ("t".to_string(), MatValue::from_text("hi")),
+        ];
+        let big = mat4_encode_big_endian(&vars).unwrap();
+        let little = mat4_encode(&vars).unwrap();
+        assert_eq!(big.len(), little.len());
+        assert_eq!(&big[..4], &1000i32.to_be_bytes());
+        assert_eq!(mat4_decode(&big).unwrap(), mat4_decode(&little).unwrap());
+        assert_eq!(mat_version(&big).unwrap(), MatVersion::V4);
     }
 
     #[test]

@@ -6,8 +6,9 @@
 //! heap) or by link messages; datasets with compact, contiguous or chunked storage (version 1
 //! B-tree chunk index) and the deflate and shuffle filters; fixed-point, floating-point, string,
 //! bitfield, enumeration, compound, reference and variable-length string datatypes; attributes in
-//! the object header. Not supported (reported as errors): dense link and attribute storage (more
-//! than eight links or attributes in a version 2 object header), the chunk indexes of the newest
+//! the object header, and dense link and attribute storage (a fractal heap indexed by a version 2
+//! B-tree, which groups of the newest format switch to beyond eight links or attributes). Not
+//! supported (reported as errors): the chunk indexes of the newest
 //! format (fixed and extensible arrays, version 2 B-trees), external and virtual storage, other
 //! filters, and writing.
 //!
@@ -114,6 +115,9 @@ pub struct H5Group {
 pub struct H5Dataset {
     pub attributes: Vec<(String, H5Array)>,
     pub data: H5Array,
+    /// The maximum shape the dataset was created with, `None` in a position for an unlimited
+    /// dimension (empty if the file does not record it).
+    pub max_shape: Vec<Option<usize>>,
 }
 
 /// An object of the file.
@@ -427,6 +431,28 @@ fn parse_dataspace(data: &[u8], r: &Reader) -> Result<Vec<usize>, ErrorsJSL> {
     (0..rank).map(|_| c.u(r.length_size).map(|v| v as usize)).collect()
 }
 
+/// The maximum dimensions of a dataspace (`None` for an unlimited one), if it records them.
+fn dataspace_max(data: &[u8], r: &Reader) -> Option<Vec<Option<usize>>> {
+    let mut c = Cur { b: data, p: 0 };
+    let version = c.u(1).ok()?;
+    let rank = c.u(1).ok()? as usize;
+    let flags = c.u(1).ok()?;
+    if version >= 2 {
+        c.u(1).ok()?;
+    } else {
+        c.take(1).ok()?;
+    }
+    if version == 1 {
+        c.take(4).ok()?;
+    }
+    if flags & 1 == 0 {
+        return None;
+    }
+    c.take(rank * r.length_size).ok()?;
+    let unlimited = if r.length_size == 8 { u64::MAX } else { u32::MAX as u64 };
+    (0..rank).map(|_| c.u(r.length_size).ok().map(|v| if v == unlimited { None } else { Some(v as usize) })).collect()
+}
+
 /// A fixed-point or other raw element as a [`H5Value`].
 fn decode_element(raw: &[u8], t: &H5Type, r: &Reader) -> Result<H5Value, ErrorsJSL> {
     Ok(match t {
@@ -525,6 +551,9 @@ enum Layout {
     Compact(Vec<u8>),
     Contiguous { addr: u64, size: u64 },
     Chunked { btree: u64, chunk: Vec<usize> },
+    /// Layout version 4: the chunk index is one of several kinds (`index`: 1 single chunk, 2
+    /// implicit, 3 fixed array, 4 extensible array, 5 version 2 B-tree).
+    ChunkedV4 { index: u8, flags: u8, chunk: Vec<usize>, addr: u64, single: Option<(usize, u32)>, page_bits: u8 },
 }
 
 #[derive(Clone, Debug)]
@@ -554,6 +583,37 @@ fn parse_layout(data: &[u8], r: &Reader) -> Result<Layout, ErrorsJSL> {
                 _ => Err(bad("HDF5: unsupported data layout class")),
             }
         }
+        4 => {
+            let class = c.u(1)?;
+            match class {
+                0 => {
+                    let n = c.u(2)? as usize;
+                    Ok(Layout::Compact(c.take(n)?.to_vec()))
+                }
+                1 => Ok(Layout::Contiguous { addr: c.u(r.offset_size)?, size: c.u(r.length_size)? }),
+                2 => {
+                    let flags = c.u(1)? as u8;
+                    let dim = c.u(1)? as usize;
+                    let enc = c.u(1)? as usize;
+                    let chunk = (0..dim).map(|_| c.u(enc).map(|v| v as usize)).collect::<Result<Vec<_>, _>>()?;
+                    let index = c.u(1)? as u8;
+                    let (mut single, mut page_bits) = (None, 0u8);
+                    match index {
+                        1 if flags & 2 != 0 => single = Some((c.u(r.length_size)? as usize, c.u(4)? as u32)),
+                        3 => page_bits = c.u(1)? as u8,
+                        4 => {
+                            c.take(5)?;
+                        }
+                        5 => {
+                            c.take(6)?;
+                        }
+                        _ => {}
+                    }
+                    Ok(Layout::ChunkedV4 { index, flags, chunk, addr: c.u(r.offset_size)?, single, page_bits })
+                }
+                _ => Err(bad("HDF5: unsupported data layout class")),
+            }
+        }
         1 | 2 => {
             let dim = c.u(1)? as usize;
             let class = c.u(1)?;
@@ -569,7 +629,7 @@ fn parse_layout(data: &[u8], r: &Reader) -> Result<Layout, ErrorsJSL> {
                 }
             }
         }
-        _ => Err(bad("HDF5: unsupported data layout version (the newest chunk indexes are not supported)")),
+        _ => Err(bad("HDF5: unsupported data layout version (versions 1 to 4 are read; version 5 is new in HDF5 2.0)")),
     }
 }
 
@@ -668,6 +728,129 @@ fn chunk_index(r: &Reader, root: u64, dims: usize) -> Result<Vec<Chunk>, ErrorsJ
     Ok(out)
 }
 
+/// Copies chunks into an array of `total` bytes (clipping at the edges): `(offsets, address, size, mask)`.
+fn copy_chunks(r: &Reader, shape: &[usize], chunk: &[usize], list: &[Chunk], filters: &[Filter], es: usize, total: usize) -> Result<Vec<u8>, ErrorsJSL> {
+    let rank = shape.len();
+    let mut out = vec![0u8; total];
+    let chunk_dims = &chunk[..rank];
+    let chunk_elems: usize = chunk_dims.iter().product();
+    for (offsets, addr, size, mask) in list {
+        let bytes = unfilter(r.slice(*addr, *size)?.to_vec(), filters, *mask, es)?;
+        if bytes.len() < chunk_elems * es {
+            return Err(bad("HDF5: a chunk is smaller than its shape"));
+        }
+        let mut idx = vec![0usize; rank];
+        for e in 0..chunk_elems {
+            let mut lin = 0;
+            let mut inside = true;
+            for d in 0..rank {
+                let pos = offsets[d] + idx[d];
+                if pos >= shape[d] {
+                    inside = false;
+                    break;
+                }
+                lin = lin * shape[d] + pos;
+            }
+            if inside {
+                out[lin * es..(lin + 1) * es].copy_from_slice(&bytes[e * es..(e + 1) * es]);
+            }
+            for d in (0..rank).rev() {
+                idx[d] += 1;
+                if idx[d] < chunk_dims[d] {
+                    break;
+                }
+                idx[d] = 0;
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The chunks of a dataset of layout version 4, for the chunk index kinds that are read: a single
+/// chunk, implicit addresses, a fixed array (paged or not), or a version 2 B-tree.
+#[allow(clippy::too_many_arguments)]
+fn chunk_list_v4(r: &Reader, shape: &[usize], chunk: &[usize], index: u8, flags: u8, addr: usize, single: Option<(usize, u32)>, page_bits: u8, es: usize, filtered: bool) -> Result<Vec<Chunk>, ErrorsJSL> {
+    let rank = shape.len();
+    let chunk_bytes = chunk[..rank].iter().product::<usize>() * es;
+    let grid: Vec<usize> = (0..rank).map(|d| shape[d].div_ceil(chunk[d])).collect();
+    let ncells: usize = grid.iter().product();
+    let coords = |lin: usize| -> Vec<usize> {
+        let mut rest = lin;
+        let mut c = vec![0usize; rank + 1];
+        for d in (0..rank).rev() {
+            c[d] = (rest % grid[d]) * chunk[d];
+            rest /= grid[d];
+        }
+        c
+    };
+    let mut out = Vec::new();
+    match index {
+        1 => {
+            let (size, mask) = single.unwrap_or((chunk_bytes, 0));
+            out.push((vec![0; rank + 1], addr, size, mask));
+        }
+        2 => {
+            for i in 0..ncells {
+                out.push((coords(i), addr + i * chunk_bytes, chunk_bytes, 0));
+            }
+        }
+        3 => {
+            if r.slice(addr, 4)? != b"FAHD" {
+                return Err(bad("HDF5: bad fixed array header"));
+            }
+            let elem_size = r.uint(addr + 6, 1)? as usize;
+            let nelem = r.uint(addr + 8, r.length_size)? as usize;
+            let block = r.offset(addr + 8 + r.length_size)? as usize;
+            if r.slice(block, 4)? != b"FADB" {
+                return Err(bad("HDF5: bad fixed array data block"));
+            }
+            let page_elems = 1usize << page_bits.min(40);
+            // Elements are in the block itself, or in consecutive pages after its prefix (a page
+            // bitmap, then each page with its own checksum).
+            let (first, page_stride) = if nelem > page_elems {
+                let npages = nelem.div_ceil(page_elems);
+                (block + 6 + r.offset_size + npages.div_ceil(8) + 4, Some(page_elems * elem_size + 4))
+            } else {
+                (block + 6 + r.offset_size, None)
+            };
+            let valid = |a: u64| !r.undefined(a) && a != 0 && (a as usize) < r.b.len();
+            for i in 0..nelem.min(ncells) {
+                let p = match page_stride {
+                    Some(stride) => first + (i / page_elems) * stride + (i % page_elems) * elem_size,
+                    None => first + i * elem_size,
+                };
+                let a = r.offset(p)?;
+                if valid(a) {
+                    if filtered {
+                        let nb = elem_size.checked_sub(r.offset_size + 4).ok_or_else(|| bad("HDF5: bad fixed array element size"))?;
+                        out.push((coords(i), a as usize, r.uint(p + r.offset_size, nb)? as usize, r.uint(p + r.offset_size + nb, 4)? as u32));
+                    } else {
+                        out.push((coords(i), a as usize, chunk_bytes, 0));
+                    }
+                }
+            }
+        }
+        5 => {
+            let _ = flags;
+            for rec in btree2_records(r, addr)? {
+                let o = r.offset_size;
+                let a = le(&rec[..o]);
+                let (size, mask, at) = if filtered {
+                    let nb = rec.len() - o - 4 - 8 * rank;
+                    (le(&rec[o..o + nb]) as usize, le(&rec[o + nb..o + nb + 4]) as u32, o + nb + 4)
+                } else {
+                    (chunk_bytes, 0, o)
+                };
+                let mut offsets: Vec<usize> = (0..rank).map(|d| le(&rec[at + 8 * d..at + 8 * d + 8]) as usize * chunk[d]).collect();
+                offsets.push(0);
+                out.push((offsets, a as usize, size, mask));
+            }
+        }
+        _ => return Err(bad("HDF5: this chunk index kind (extensible arrays) is not supported")),
+    }
+    Ok(out)
+}
+
 /// The elements of a dataset.
 fn read_data(r: &Reader, messages: &[Message]) -> Result<H5Array, ErrorsJSL> {
     let find = |k: u16| messages.iter().find(|m| m.kind == k);
@@ -693,43 +876,12 @@ fn read_data(r: &Reader, messages: &[Message]) -> Result<H5Array, ErrorsJSL> {
             }
         }
         Layout::Chunked { btree, chunk } => {
-            let rank = shape.len();
-            let mut out = vec![0u8; total];
-            if !r.undefined(btree) && n > 0 {
-                let chunk_dims = &chunk[..rank];
-                let chunk_elems: usize = chunk_dims.iter().product();
-                for (offsets, addr, size, mask) in chunk_index(r, btree, rank + 1)? {
-                    let bytes = unfilter(r.slice(addr, size)?.to_vec(), &filters, mask, es)?;
-                    if bytes.len() < chunk_elems * es {
-                        return Err(bad("HDF5: a chunk is smaller than its shape"));
-                    }
-                    // Copy the chunk into the array, clipping at the edge.
-                    let mut idx = vec![0usize; rank];
-                    for e in 0..chunk_elems {
-                        let mut lin = 0;
-                        let mut inside = true;
-                        for d in 0..rank {
-                            let pos = offsets[d] + idx[d];
-                            if pos >= shape[d] {
-                                inside = false;
-                                break;
-                            }
-                            lin = lin * shape[d] + pos;
-                        }
-                        if inside {
-                            out[lin * es..(lin + 1) * es].copy_from_slice(&bytes[e * es..(e + 1) * es]);
-                        }
-                        for d in (0..rank).rev() {
-                            idx[d] += 1;
-                            if idx[d] < chunk_dims[d] {
-                                break;
-                            }
-                            idx[d] = 0;
-                        }
-                    }
-                }
-            }
-            out
+            let list = if !r.undefined(btree) && n > 0 { chunk_index(r, btree, shape.len() + 1)? } else { Vec::new() };
+            copy_chunks(r, &shape, &chunk, &list, &filters, es, total)?
+        }
+        Layout::ChunkedV4 { index, flags, chunk, addr, single, page_bits } => {
+            let list = if !r.undefined(addr) && n > 0 { chunk_list_v4(r, &shape, &chunk, index, flags, addr as usize, single, page_bits, es, !filters.is_empty())? } else { Vec::new() };
+            copy_chunks(r, &shape, &chunk, &list, &filters, es, total)?
         }
     };
     if raw.len() < total {
@@ -834,6 +986,165 @@ fn parse_link(data: &[u8], r: &Reader) -> Result<Option<(String, usize)>, Errors
     if link_type == 0 { Ok(Some((name, c.u(r.offset_size)? as usize))) } else { Ok(None) }
 }
 
+// ------------------------------------------------------------------ dense storage (fractal heap)
+
+/// `⌊log₂ x⌋`.
+fn log2_floor(x: usize) -> usize {
+    (usize::BITS - 1 - x.max(1).leading_zeros()) as usize
+}
+
+/// The number of bytes that HDF5 uses to encode a value up to `max`.
+fn enc_size(max: usize) -> usize {
+    (log2_floor(max) + 8) / 8
+}
+
+/// A fractal heap, reduced to what reading managed objects needs: the direct blocks, by the offset
+/// in the heap's address space at which each starts.
+struct FractalHeap {
+    offset_bytes: usize,
+    length_bytes: usize,
+    /// (heap offset of the block, file address, size)
+    blocks: Vec<(usize, usize, usize)>,
+}
+
+fn read_fractal_heap(r: &Reader, addr: usize) -> Result<FractalHeap, ErrorsJSL> {
+    if r.slice(addr, 4)? != b"FRHP" {
+        return Err(bad("HDF5: bad fractal heap header"));
+    }
+    let (o, l) = (r.offset_size, r.length_size);
+    let mut c = Cur { b: r.slice(addr, 4 + 1 + 2 + 2 + 1 + 4 + 12 * l + 3 * o + 64)?, p: 5 };
+    let _id_len = c.u(2)?;
+    let filter_len = c.u(2)? as usize;
+    let _flags = c.u(1)?;
+    let max_managed = c.u(4)? as usize;
+    c.take(l + o + l + o + 3 * l)?; // next huge id, huge B-tree, free space, free-space manager, managed space, allocated space, iterator offset
+    let _managed_objects = c.u(l)?;
+    c.take(4 * l)?; // huge objects (size, count), tiny objects (size, count)
+    let width = c.u(2)? as usize;
+    let start_size = c.u(l)? as usize;
+    let max_direct = c.u(l)? as usize;
+    let max_heap_bits = c.u(2)? as usize;
+    let _start_rows = c.u(2)?;
+    let root = c.u(o)?;
+    let root_rows = c.u(2)? as usize;
+    if filter_len > 0 {
+        return Err(bad("HDF5: filtered fractal heaps are not supported"));
+    }
+    let offset_bytes = max_heap_bits.div_ceil(8);
+    let length_bytes = enc_size(max_direct.min(max_managed));
+    let mut blocks = Vec::new();
+    if !r.undefined(root) {
+        if root_rows == 0 {
+            blocks.push((0, root as usize, start_size));
+        } else {
+            let first_row_bits = log2_floor(start_size) + log2_floor(width);
+            let max_direct_rows = log2_floor(max_direct) - log2_floor(start_size) + 2;
+            #[allow(clippy::too_many_arguments)]
+            fn walk(r: &Reader, addr: usize, rows: usize, base: usize, width: usize, start_size: usize, max_direct_rows: usize, first_row_bits: usize, offset_bytes: usize, blocks: &mut Vec<(usize, usize, usize)>, depth: usize) -> Result<(), ErrorsJSL> {
+                if depth > 16 || r.slice(addr, 4)? != b"FHIB" {
+                    return Err(bad("HDF5: bad fractal heap indirect block"));
+                }
+                let mut p = addr + 4 + 1 + r.offset_size + offset_bytes;
+                let mut offset = base;
+                for row in 0..rows {
+                    let size = if row == 0 { start_size } else { start_size << (row - 1) };
+                    for _ in 0..width {
+                        let child = r.offset(p)?;
+                        p += r.offset_size;
+                        if !r.undefined(child) {
+                            if row < max_direct_rows {
+                                blocks.push((offset, child as usize, size));
+                            } else {
+                                let child_rows = log2_floor(size) - first_row_bits + 1;
+                                walk(r, child as usize, child_rows, offset, width, start_size, max_direct_rows, first_row_bits, offset_bytes, blocks, depth + 1)?;
+                            }
+                        }
+                        offset += size;
+                    }
+                }
+                Ok(())
+            }
+            walk(r, root as usize, root_rows, 0, width, start_size, max_direct_rows, first_row_bits, offset_bytes, &mut blocks, 0)?;
+        }
+    }
+    blocks.sort_unstable();
+    Ok(FractalHeap { offset_bytes, length_bytes, blocks })
+}
+
+impl FractalHeap {
+    /// The bytes of the managed object a heap ID names.
+    fn object(&self, r: &Reader, id: &[u8]) -> Result<Vec<u8>, ErrorsJSL> {
+        if id.is_empty() || (id[0] >> 4) & 3 != 0 {
+            return Err(bad("HDF5: only managed fractal-heap objects are supported"));
+        }
+        let off = le(id.get(1..1 + self.offset_bytes).ok_or_else(|| bad("HDF5: short heap ID"))?) as usize;
+        let len = le(id.get(1 + self.offset_bytes..1 + self.offset_bytes + self.length_bytes).ok_or_else(|| bad("HDF5: short heap ID"))?) as usize;
+        let k = self.blocks.partition_point(|b| b.0 <= off).checked_sub(1).ok_or_else(|| bad("HDF5: a heap object outside every block"))?;
+        let (start, addr, size) = self.blocks[k];
+        if off + len > start + size {
+            return Err(bad("HDF5: a heap object crosses its block"));
+        }
+        Ok(r.slice(addr + (off - start), len)?.to_vec())
+    }
+}
+
+/// The records of a version 2 B-tree (all of its leaves, in order).
+fn btree2_records(r: &Reader, addr: usize) -> Result<Vec<Vec<u8>>, ErrorsJSL> {
+    if r.slice(addr, 4)? != b"BTHD" {
+        return Err(bad("HDF5: bad version 2 B-tree header"));
+    }
+    let (node_size, rec_size, depth) = (r.uint(addr + 6, 4)? as usize, r.uint(addr + 10, 2)? as usize, r.uint(addr + 12, 2)? as usize);
+    let root = r.offset(addr + 16)? as usize;
+    let root_n = r.uint(addr + 16 + r.offset_size, 2)? as usize;
+    if root_n == 0 || r.undefined(root as u64) {
+        return Ok(Vec::new());
+    }
+    // Sizes of the record counts in child pointers, from the maximum counts per level.
+    let max_leaf = (node_size - 10) / rec_size;
+    let nrec_bytes = enc_size(max_leaf);
+    let mut max_nrec = vec![max_leaf];
+    let mut cum = vec![max_leaf];
+    for d in 1..=depth {
+        let ptr = r.offset_size + nrec_bytes + if d > 1 { enc_size(cum[d - 1]) } else { 0 };
+        let m = (node_size - 10 - ptr) / (rec_size + ptr);
+        max_nrec.push(m);
+        cum.push((m + 1) * cum[d - 1] + m);
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn node(r: &Reader, addr: usize, n: usize, depth: usize, rec_size: usize, nrec_bytes: usize, cum: &[usize], out: &mut Vec<Vec<u8>>) -> Result<(), ErrorsJSL> {
+        let sig = r.slice(addr, 4)?;
+        let recs = addr + 6;
+        if depth == 0 {
+            if sig != b"BTLF" {
+                return Err(bad("HDF5: bad B-tree leaf"));
+            }
+            for k in 0..n {
+                out.push(r.slice(recs + k * rec_size, rec_size)?.to_vec());
+            }
+            return Ok(());
+        }
+        if sig != b"BTIN" {
+            return Err(bad("HDF5: bad B-tree internal node"));
+        }
+        let total_bytes = if depth > 1 { enc_size(cum[depth - 1]) } else { 0 };
+        let ptr = r.offset_size + nrec_bytes + total_bytes;
+        let ptrs = recs + n * rec_size;
+        for k in 0..=n {
+            let p = ptrs + k * ptr;
+            let child = r.offset(p)? as usize;
+            let cn = r.uint(p + r.offset_size, nrec_bytes)? as usize;
+            node(r, child, cn, depth - 1, rec_size, nrec_bytes, cum, out)?;
+            if k < n {
+                out.push(r.slice(recs + k * rec_size, rec_size)?.to_vec());
+            }
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    node(r, root, root_n, depth, rec_size, nrec_bytes, &cum, &mut out)?;
+    Ok(out)
+}
+
 struct Loader<'a> {
     r: Reader<'a>,
     objects: HashMap<u64, H5Object>,
@@ -860,17 +1171,23 @@ impl Loader<'_> {
         for m in messages.iter().filter(|m| m.kind == 0x0c) {
             attributes.push(read_attribute(&m.data, &self.r)?);
         }
-        if messages.iter().any(|m| m.kind == 0x15) {
-            // An attribute info message with dense storage (an address that is not undefined).
-            let mut c = Cur { b: &messages.iter().find(|m| m.kind == 0x15).expect("present").data, p: 0 };
+        if let Some(m) = messages.iter().find(|m| m.kind == 0x15) {
+            // Attribute info: dense storage when the fractal heap address is defined.
+            let mut c = Cur { b: &m.data, p: 0 };
             let _v = c.u(1)?;
             let f = c.u(1)?;
             if f & 1 != 0 {
                 c.take(2)?;
             }
-            let heap = c.u(self.r.offset_size)?;
-            if !self.r.undefined(heap) {
-                return Err(bad("HDF5: dense attribute storage is not supported"));
+            let (heap, index) = (c.u(self.r.offset_size)?, c.u(self.r.offset_size)?);
+            if !self.r.undefined(heap) && !self.r.undefined(index) {
+                let fh = read_fractal_heap(&self.r, heap as usize)?;
+                for rec in btree2_records(&self.r, index as usize)? {
+                    // Attribute name index records: heap ID (8 bytes), flags, creation order, hash.
+                    let body = fh.object(&self.r, &rec[..8.min(rec.len())])?;
+                    attributes.push(read_attribute(&body, &self.r)?);
+                }
+                attributes.sort_by(|x, y| x.0.cmp(&y.0));
             }
         }
         let object = if messages.iter().any(|m| m.kind == 0x11 || m.kind == 0x06 || m.kind == 0x02) && !messages.iter().any(|m| m.kind == 0x08) {
@@ -887,16 +1204,26 @@ impl Loader<'_> {
                 }
             }
             if let Some(m) = messages.iter().find(|m| m.kind == 0x02) {
-                // Link info: dense link storage is used when its fractal heap address is defined.
+                // Link info: dense link storage when the fractal heap address is defined.
                 let mut c = Cur { b: &m.data, p: 0 };
                 let _v = c.u(1)?;
                 let f = c.u(1)?;
                 if f & 1 != 0 {
                     c.take(8)?;
                 }
-                let heap = c.u(self.r.offset_size)?;
-                if !self.r.undefined(heap) {
-                    return Err(bad("HDF5: dense link storage is not supported (more than eight links in a group of the newest format)"));
+                let (heap, index) = (c.u(self.r.offset_size)?, c.u(self.r.offset_size)?);
+                if !self.r.undefined(heap) && !self.r.undefined(index) {
+                    let fh = read_fractal_heap(&self.r, heap as usize)?;
+                    let mut dense = Vec::new();
+                    for rec in btree2_records(&self.r, index as usize)? {
+                        // Link name index records: hash (4 bytes) and the heap ID.
+                        let body = fh.object(&self.r, rec.get(4..).ok_or_else(|| bad("HDF5: short link record"))?)?;
+                        if let Some(l) = parse_link(&body, &self.r)? {
+                            dense.push(l);
+                        }
+                    }
+                    dense.sort_by(|x, y| x.0.cmp(&y.0));
+                    links.extend(dense);
                 }
             }
             let mut members = Vec::new();
@@ -906,7 +1233,10 @@ impl Loader<'_> {
             }
             H5Object::Group(H5Group { attributes, members })
         } else if messages.iter().any(|m| m.kind == 0x08) {
-            H5Object::Dataset(H5Dataset { attributes, data: read_data(&self.r, &messages)? })
+            {
+                let max_shape = messages.iter().find(|m| m.kind == 0x01).and_then(|m| dataspace_max(&m.data, &self.r)).unwrap_or_default();
+                H5Object::Dataset(H5Dataset { attributes, data: read_data(&self.r, &messages)?, max_shape })
+            }
         } else {
             H5Object::Group(H5Group { attributes, members: Vec::new() })
         };
@@ -1090,7 +1420,21 @@ fn mat_convert(file: &Hdf5File, o: &H5Object, depth: usize) -> Result<MatValue, 
             let mut fields = Vec::new();
             let mut columns: Vec<Vec<MatValue>> = Vec::new();
             let mut dims = vec![1usize, 1];
-            for (name, member) in &g.members {
+            // MATLAB's own order of the fields is in the attribute MATLAB_fields (names as
+            // sequences of character codes); the file's members are alphabetical.
+            let mut ordered: Vec<(&String, &H5Object)> = g.members.iter().map(|(n, m)| (n, m)).collect();
+            if let Some(attr) = o.attribute("MATLAB_fields") {
+                let names: Vec<String> = attr
+                    .values
+                    .iter()
+                    .filter_map(|v| match v {
+                        H5Value::Sequence(codes) => Some(codes.iter().filter_map(|c| match c { H5Value::UInt(u) => char::from_u32(*u as u32), H5Value::Int(i) => char::from_u32(*i as u32), _ => None }).collect::<String>()),
+                        _ => None,
+                    })
+                    .collect();
+                ordered.sort_by_key(|(n, _)| names.iter().position(|x| x == *n).unwrap_or(usize::MAX));
+            }
+            for (name, member) in ordered {
                 fields.push(name.clone());
                 let is_array = matches!(member, H5Object::Dataset(d) if member.attribute("MATLAB_class").is_none() && d.data.dtype == H5Type::Reference);
                 if is_array {
@@ -1119,8 +1463,8 @@ fn mat_convert(file: &Hdf5File, o: &H5Object, depth: usize) -> Result<MatValue, 
 /// order the file lists them (alphabetical), as the values [`crate::mat_decode`] gives for level 5.
 /// Numeric, logical and character arrays (empty ones too), complex arrays, sparse matrices, cell
 /// arrays and structures (scalar and arrays) are read; function handles, objects and `table`s are
-/// reported as errors. The order of a structure's fields is the file's (alphabetical), not
-/// MATLAB's.
+/// reported as errors. The order of a structure's fields is MATLAB's (the attribute
+/// `MATLAB_fields`) when the file has it, and the file's (alphabetical) otherwise.
 pub fn mat73_decode(bytes: &[u8]) -> Result<Vec<(String, MatValue)>, ErrorsJSL> {
     let file = hdf5_decode(bytes)?;
     let mut out = Vec::new();
@@ -1158,9 +1502,9 @@ fn nc_value(a: &H5Array) -> Result<NcValue, ErrorsJSL> {
 // ANCHOR: netcdf4_decode
 /// Reads the root group of a NetCDF-4 file into the [`NetCdf`] of the classic model: dimensions
 /// (the file's dimension scales), global attributes and variables with their attributes. Types
-/// NetCDF-3 lacks (64-bit and unsigned integers, enumerations) are widened to `f64`; subgroups,
-/// user-defined types and the unlimited-dimension flag are not represented, so every dimension
-/// has its current length.
+/// NetCDF-3 lacks (64-bit and unsigned integers, enumerations) are widened to `f64`; subgroups and
+/// user-defined types are not represented (variables in subgroups are listed under the path
+/// `group/name`). An unlimited dimension has length `None`, and `numrecs` is its current length.
 pub fn netcdf4_decode(bytes: &[u8]) -> Result<NetCdf, ErrorsJSL> {
     let file = hdf5_decode(bytes)?;
     const INTERNAL: [&str; 6] = ["CLASS", "NAME", "DIMENSION_LIST", "REFERENCE_LIST", "_Netcdf4Dimid", "_Netcdf4Coordinates"];
@@ -1174,7 +1518,11 @@ pub fn netcdf4_decode(bytes: &[u8]) -> Result<NetCdf, ErrorsJSL> {
         {
             let placeholder = attr_string(o, "NAME").is_some_and(|n| n.starts_with("This is a netCDF dimension but not a netCDF variable"));
             let length = d.data.shape.first().copied().unwrap_or(1);
-            nc.dimensions.push((name.clone(), Some(length)));
+            let unlimited = d.max_shape.first() == Some(&None);
+            if unlimited {
+                nc.numrecs = nc.numrecs.max(length);
+            }
+            nc.dimensions.push((name.clone(), if unlimited { None } else { Some(length) }));
             if placeholder {
                 scale_names.insert(name.clone());
             }
@@ -1185,7 +1533,17 @@ pub fn netcdf4_decode(bytes: &[u8]) -> Result<NetCdf, ErrorsJSL> {
             nc.attributes.push((name.clone(), nc_value(a)?));
         }
     }
-    for (name, o) in &file.root.members {
+    let mut flat: Vec<(String, &H5Object)> = Vec::new();
+    fn collect<'a>(g: &'a H5Group, prefix: &str, out: &mut Vec<(String, &'a H5Object)>) {
+        for (name, o) in &g.members {
+            match o {
+                H5Object::Dataset(_) => out.push((format!("{prefix}{name}"), o)),
+                H5Object::Group(sub) => collect(sub, &format!("{prefix}{name}/"), out),
+            }
+        }
+    }
+    collect(&file.root, "", &mut flat);
+    for (name, o) in &flat {
         let H5Object::Dataset(d) = o else { continue };
         if scale_names.contains(name) {
             continue;

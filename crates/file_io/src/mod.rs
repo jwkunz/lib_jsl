@@ -39,7 +39,7 @@ pub use npz::{NpzArchive, npz_decode, npz_encode, npz_encode_positional, npz_enc
 pub use wav::{WavAudio, WavSampleFormat, encode_wav, parse_wav, read_wav_file, write_wav_file};
 pub use matrix_market::{MatrixMarket, MmField, MmFormat, MmInfo, MmSymmetry, mm_decode, mm_encode, mm_info, read_mm_file, write_mm_file};
 pub use matlab::{MatClass, MatValue, mat_decode, mat_encode, mat_whos, read_mat_file, write_mat_file};
-pub use matlab4::{MatVersion, mat4_decode, mat4_encode, mat_decode_any, mat_version, read_mat4_file, write_mat4_file};
+pub use matlab4::{MatVersion, mat4_decode, mat4_encode, mat4_encode_big_endian, mat_decode_any, mat_version, read_mat4_file, write_mat4_file};
 pub use idl::{IdlInfo, IdlSave, IdlType, IdlValue, idl_decode, read_idl_file};
 pub use hdf5::{H5Array, H5Dataset, H5Group, H5Object, H5Type, H5Value, Hdf5File, hdf5_decode, mat73_decode, netcdf4_decode, read_hdf5_file, read_mat73_file, read_netcdf4_file};
 pub use harwell_boeing::{HarwellBoeing, hb_decode, hb_encode, read_hb_file, write_hb_file};

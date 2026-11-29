@@ -3,7 +3,7 @@
 import h5py, numpy as np, os
 d = os.path.join(os.path.dirname(__file__), '../../../crates/file_io/tests/data/hdf5')
 lines = []
-for fn in ['basic.h5', 'nc4.nc']:
+for fn in ['basic.h5', 'nc4.nc', 'nc4_many.nc', 'dense.h5', 'layout4.h5']:
     with h5py.File(os.path.join(d, fn)) as f:
         def visit(name, obj):
             if isinstance(obj, h5py.Dataset) and obj.dtype.kind in 'iuf' and obj.size > 0:

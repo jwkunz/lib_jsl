@@ -12,6 +12,23 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.37.0] - unreleased
+
+### Added
+
+- HDF5: dense link and attribute storage (fractal heap and version 2 B-tree), so groups with more than
+  eight members and NetCDF-4 files with many variables read; chunk indexes of layout version 4 (single
+  chunk, implicit, fixed array with pages, version 2 B-tree). Checked on files from h5py (`libver` v110
+  and latest) and netCDF4, including B-trees with internal nodes (1500 links, 400 attributes).
+- MATLAB v7.3: a structure's fields in MATLAB's order (`MATLAB_fields`).
+- NetCDF-4: unlimited dimensions (`None`, with `numrecs`) and variables of subgroups (`group/name`).
+- `H5Dataset::max_shape`; `mat4_encode_big_endian` (read by SciPy).
+
+### Not done
+
+- HDF5 extensible-array chunk indexes and layout version 5 (new in HDF5 2.0), writing HDF5, `.npz`
+  streaming; a MATLAB-written v7.3 file is still needed to test the MATLAB mapping on real files (#45).
+
 ## [2.36.0] - unreleased
 
 ### Added

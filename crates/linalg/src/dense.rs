@@ -95,6 +95,57 @@ fn dot_conj_body<T: Scalar>(x: &[T], y: &[T]) -> T {
     (acc[0] + acc[1]) + (acc[2] + acc[3]) + tail
 }
 
+/// `out[i] = Σ_j data[i·stride + offset + j] conj(w_j)` for `i < out.len()`: the matrix-vector
+/// product of the rows of a row-major block with `conj(w)`, four rows at a time so that each load
+/// of `w` serves four rows. Every row is summed exactly as [`dot_conj`] sums it (four independent
+/// accumulators, then the tail), so the results are bit for bit those of row-by-row dot products.
+#[inline(always)]
+fn rows_dot_conj_body<T: Scalar>(data: &[T], stride: usize, offset: usize, w: &[T], out: &mut [T]) {
+    let n = w.len();
+    let chunks = n / 4;
+    let mut i = 0;
+    while i + 4 <= out.len() {
+        let rows: [&[T]; 4] = std::array::from_fn(|r| &data[(i + r) * stride + offset..(i + r) * stride + offset + n]);
+        let mut acc = [[T::zero(); 4]; 4];
+        for c in 0..chunks {
+            let ws: [T; 4] = std::array::from_fn(|l| w[4 * c + l].conj());
+            for r in 0..4 {
+                for l in 0..4 {
+                    acc[r][l] += rows[r][4 * c + l] * ws[l];
+                }
+            }
+        }
+        for r in 0..4 {
+            let mut tail = T::zero();
+            for j in 4 * chunks..n {
+                tail += rows[r][j] * w[j].conj();
+            }
+            out[i + r] = (acc[r][0] + acc[r][1]) + (acc[r][2] + acc[r][3]) + tail;
+        }
+        i += 4;
+    }
+    while i < out.len() {
+        out[i] = dot_conj_body(&data[i * stride + offset..i * stride + offset + n], w);
+        i += 1;
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn rows_dot_conj_avx2<T: Scalar>(data: &[T], stride: usize, offset: usize, w: &[T], out: &mut [T]) {
+    rows_dot_conj_body(data, stride, offset, w, out)
+}
+
+/// See [`rows_dot_conj_body`]: `out[i] = Σ_j data[i·stride + offset + j] conj(w_j)`.
+pub(crate) fn rows_dot_conj<T: Scalar>(data: &[T], stride: usize, offset: usize, w: &[T], out: &mut [T]) {
+    #[cfg(target_arch = "x86_64")]
+    if w.len() >= 8 && std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: the processor supports AVX2.
+        return unsafe { rows_dot_conj_avx2(data, stride, offset, w, out) };
+    }
+    rows_dot_conj_body(data, stride, offset, w, out)
+}
+
 /// `y ← y − a x`.
 #[inline(always)]
 fn axpy_sub_body<T: Scalar>(y: &mut [T], a: T, x: &[T]) {
@@ -206,6 +257,14 @@ mod tests {
             let yc: Vec<Complex<f64>> = (0..n).map(|_| Complex::new(rnd(), rnd())).collect();
             let (d1, d2) = (dot_conj(&xc, &yc), dot_conj_body(&xc, &yc));
             assert_eq!((d1.re.to_bits(), d1.im.to_bits()), (d2.re.to_bits(), d2.im.to_bits()));
+            // The four-row kernel gives each row's dot product exactly.
+            let (rows, stride, offset) = (11usize, n + 5, 2usize);
+            let data: Vec<f64> = (0..rows * stride + 4).map(|_| rnd()).collect();
+            let mut out = vec![0.0; rows];
+            rows_dot_conj(&data, stride, offset, &x, &mut out);
+            for (i, o) in out.iter().enumerate() {
+                assert_eq!(o.to_bits(), dot_conj_body(&data[i * stride + offset..i * stride + offset + n], &x).to_bits());
+            }
         }
     }
 }

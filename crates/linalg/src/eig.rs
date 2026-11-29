@@ -17,7 +17,7 @@
 //!
 //! See the book entry [Symmetric and general eigensolvers](https://jwkunz.github.io/lib_jsl/book/linear_algebra/eigensolvers.html#general-matrices-hessenberg-reduction-and-franciss-algorithm).
 
-use crate::dense::{Mat, axpy_sub, dot_conj, require_square};
+use crate::dense::{Mat, axpy_sub, dot_conj, require_square, rows_dot_conj};
 use crate::error::{LinalgError, Result};
 use crate::scalar::Scalar;
 use num_complex::Complex;
@@ -150,7 +150,8 @@ fn hessenberg_blocked<T: Scalar>(h: &mut Mat<T>) -> Vec<Vec<T>> {
             }
             // y = τ (A w − Y (Vᴴ w)), with A the matrix as it stood when the panel began.
             let wc: Vec<T> = w.iter().map(|z| z.conj()).collect();
-            let mut y: Vec<T> = (0..n).map(|i| dot_conj(&h.data[i * n + col + 1..(i + 1) * n], &wc)).collect();
+            let mut y: Vec<T> = vec![T::zero(); n];
+            rows_dot_conj(&h.data, n, col + 1, &wc, &mut y);
             let mut t = vec![T::zero(); j];
             for r in 0..m {
                 let vr = &vm.data[(col + 1 + r) * nb..(col + 1 + r) * nb + j];

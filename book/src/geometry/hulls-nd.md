@@ -112,7 +112,7 @@ The properties that define it hold as well: every circumsphere contains all the 
 
 - The size of hulls and triangulations grows like $n^{\lfloor d/2 \rfloor}$ in the worst case, which limits practical use to about eight dimensions.
 - Floating-point predicates with a tolerance, not exact arithmetic: badly degenerate inputs can produce slivers that Qhull's facet merging would avoid.
-- `ConvexHullNd::add_points` grows the hull in place, as Quickhull does (only the new points outside the hull are added, each replacing the facets it sees); `DelaunayNd::add_points` still recomputes from all the points, because the lifted coordinates are scaled to the bounding box of the points, which changes when points are added.
+- `ConvexHullNd::add_points` grows the hull in place, as Quickhull does (only the new points outside the hull are added, each replacing the facets it sees); `DelaunayNd::add_points` does the same on the lifted hull: the new points are lifted in the frame fixed at construction (the box and the joggle sequence), so the old lifted points do not move, and only the facets a new point sees are replaced. In general position the simplices are those of a fresh triangulation (tested in 2, 3 and 4 dimensions, also for single points and for the furthest-site variant); for cospherical sets the result is one of the valid triangulations, which may differ from a fresh one's. Adding 50 points to 4000 in the plane took 19 ms against 106 ms for a fresh triangulation, and 30 ms against 149 ms for 50 to 1500 points in 3-D; what remains is rebuilding the simplex lists and barycentric transforms from the live facets.
 
 ## Exercises
 

@@ -483,6 +483,25 @@ pub struct DelaunayNd {
     pub transform: Vec<Vec<Vec<f64>>>,
     /// Whether this is the furthest-site triangulation.
     pub furthest_site: bool,
+    /// The lifted hull, kept so that points can be added without starting over.
+    state: DelState,
+}
+
+/// The lifted hull behind a [`DelaunayNd`]: the points in the frame fixed at construction (lifted
+/// to the paraboloid, then the point at infinity, then any added points), the Quickhull state,
+/// and what is needed to lift the points that are added later in the same way.
+#[derive(Clone, Debug)]
+struct DelState {
+    /// The lifted points; index `top` is the point at infinity.
+    lifted: Vec<Vec<f64>>,
+    top: usize,
+    hull: Hull,
+    lo: Vec<f64>,
+    scale: f64,
+    /// The state of the generator of the lifting joggle.
+    jog: u64,
+    eps: f64,
+    options: QhullOptions,
 }
 
 fn invert(m: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
@@ -513,6 +532,19 @@ fn invert(m: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
     Some(a.into_iter().map(|r| r[n..].to_vec()).collect())
 }
 
+/// A point in the frame of the triangulation (the unit box of the construction), lifted to the
+/// paraboloid with the tiny joggle of the lifted coordinate.
+fn lift_point(p: &[f64], lo: &[f64], scale: f64, jog: &mut u64) -> Vec<f64> {
+    let mut q: Vec<f64> = p.iter().zip(lo).map(|(x, l)| (x - l) / scale).collect();
+    *jog ^= *jog << 13;
+    *jog ^= *jog >> 7;
+    *jog ^= *jog << 17;
+    let j = ((*jog >> 11) as f64 / (1u64 << 53) as f64 - 0.5) * 1e-11;
+    let r2: f64 = q.iter().map(|v| v * v).sum();
+    q.push(r2 + j);
+    q
+}
+
 impl DelaunayNd {
     pub fn new(points: &[Vec<f64>]) -> Result<DelaunayNd, ErrorsJSL> {
         Self::build(points, false, &QhullOptions::default())
@@ -538,12 +570,46 @@ impl DelaunayNd {
         Self::build(points, true, options)
     }
 
-    /// Adds points (SciPy's `add_points`): the new points get the next indices. The triangulation
-    /// is recomputed from all the points, so the result is that of a fresh `new` on the union.
+    /// Adds points (SciPy's `add_points`): the new points get the next indices. They are lifted in
+    /// the frame (the box and the joggle sequence) fixed when the triangulation was made and added to
+    /// the lifted hull as Quickhull does, so the old points are not touched: only the facets that a
+    /// new point sees are replaced. In general position the result is the triangulation of a fresh
+    /// computation; for cospherical sets it is one of the valid ones, which may differ from a fresh
+    /// computation's, since the joggle depends on the order in which the points arrive.
     pub fn add_points(&mut self, new: &[Vec<f64>]) -> Result<(), ErrorsJSL> {
-        let mut all = self.points.clone();
-        all.extend_from_slice(new);
-        *self = Self::build(&all, self.furthest_site, &QhullOptions::default())?;
+        let d = self.state.lo.len();
+        if new.iter().any(|p| p.len() != d || p.iter().any(|v| !v.is_finite())) {
+            return Err(ErrorsJSL::InvalidInputRange("points must be finite and of the triangulation's dimension"));
+        }
+        if new.is_empty() {
+            return Ok(());
+        }
+        let first = self.points.len();
+        let mut points = std::mem::take(&mut self.points);
+        points.extend_from_slice(new);
+        let mut state = std::mem::replace(&mut self.state, DelState { lifted: Vec::new(), top: 0, hull: Hull { facets: Vec::new(), interior: Vec::new() }, lo: Vec::new(), scale: 1.0, jog: 0, eps: 0.0, options: QhullOptions::default() });
+        let moved: Vec<Vec<f64>> = if state.options.joggle.is_some() { state.options.joggled(&points)[first..].to_vec() } else { new.to_vec() };
+        let first_new = state.lifted.len();
+        for p in &moved {
+            let q = lift_point(p, &state.lo, state.scale, &mut state.jog);
+            state.lifted.push(q);
+        }
+        for h in first_new..state.lifted.len() {
+            let best = state
+                .hull
+                .facets
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| f.alive)
+                .map(|(i, f)| (i, dot(&f.normal, &state.lifted[h]) + f.offset))
+                .filter(|(_, dist)| *dist > state.eps)
+                .max_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((f, _)) = best {
+                state.hull.facets[f].outside.push(h);
+            }
+        }
+        expand(&state.lifted, &mut state.hull, state.eps);
+        *self = Self::from_state(points, self.furthest_site, state);
         Ok(())
     }
 
@@ -558,32 +624,32 @@ impl DelaunayNd {
         let lo: Vec<f64> = (0..d).map(|k| moved.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)).collect();
         let hi: Vec<f64> = (0..d).map(|k| moved.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)).collect();
         let scale = (0..d).map(|k| hi[k] - lo[k]).fold(0.0f64, f64::max).max(f64::MIN_POSITIVE);
-        let mut state = 0x9E3779B97F4A7C15u64;
-        let lifted: Vec<Vec<f64>> = moved
-            .iter()
-            .map(|p| {
-                let mut q: Vec<f64> = p.iter().zip(&lo).map(|(x, l)| (x - l) / scale).collect();
-                state ^= state << 13;
-                state ^= state >> 7;
-                state ^= state << 17;
-                let jog = ((state >> 11) as f64 / (1u64 << 53) as f64 - 0.5) * 1e-11;
-                let r2: f64 = q.iter().map(|v| v * v).sum();
-                q.push(r2 + jog);
-                q
-            })
-            .collect();
+        let mut jog = 0x9E3779B97F4A7C15u64;
+        let mut lifted: Vec<Vec<f64>> = moved.iter().map(|p| lift_point(p, &lo, scale, &mut jog)).collect();
         // A point far above the paraboloid closes the hull (Qhull's Qz) and keeps upper facets
         // separate from lower ones; for the furthest-site triangulation it is a point far below,
         // and the upper facets are the ones kept.
-        let mut with_top = lifted.clone();
-        let mut top: Vec<f64> = vec![0.5; d];
-        top.push(if furthest_site { -1e3 * (d as f64 + 1.0) } else { 1e3 * (d as f64 + 1.0) });
-        with_top.push(top);
-        let hull = quickhull(&with_top, options.tolerance.unwrap_or(1e2 * (d as f64 + 1.0) * f64::EPSILON * 4.0))?;
+        let top = lifted.len();
+        let mut far: Vec<f64> = vec![0.5; d];
+        far.push(if furthest_site { -1e3 * (d as f64 + 1.0) } else { 1e3 * (d as f64 + 1.0) });
+        lifted.push(far);
+        let eps = options.tolerance.unwrap_or(1e2 * (d as f64 + 1.0) * f64::EPSILON * 4.0);
+        let hull = quickhull(&lifted, eps)?;
+        Ok(Self::from_state(points.to_vec(), furthest_site, DelState { lifted, top, hull, lo, scale, jog, eps, options: options.clone() }))
+    }
+
+    /// The triangulation from the lifted hull: its lower (or, furthest-site, upper) facets that do not
+    /// touch the point at infinity, with the hull's point indices translated to the input's.
+    fn from_state(points: Vec<Vec<f64>>, furthest_site: bool, state: DelState) -> DelaunayNd {
+        let d = state.lo.len();
+        let top = state.top;
+        let hull = &state.hull;
         let wanted = |nz: f64| if furthest_site { nz > 1e-6 } else { nz < -1e-6 };
-        let alive: Vec<usize> = (0..hull.facets.len()).filter(|&i| hull.facets[i].alive && wanted(hull.facets[i].normal[d]) && !hull.facets[i].vertices.contains(&points.len())).collect();
+        let alive: Vec<usize> = (0..hull.facets.len()).filter(|&i| hull.facets[i].alive && wanted(hull.facets[i].normal[d]) && !hull.facets[i].vertices.contains(&top)).collect();
         let index: HashMap<usize, usize> = alive.iter().enumerate().map(|(k, &i)| (i, k)).collect();
-        let simplices: Vec<Vec<usize>> = alive.iter().map(|&i| hull.facets[i].vertices.clone()).collect();
+        // Hull indices above the point at infinity are the added points, one place later than the input's.
+        let input = |h: usize| if h > top { h - 1 } else { h };
+        let simplices: Vec<Vec<usize>> = alive.iter().map(|&i| hull.facets[i].vertices.iter().map(|&h| input(h)).collect()).collect();
         let neighbors = alive.iter().map(|&i| hull.facets[i].neighbors.iter().map(|g| index.get(g).copied()).collect()).collect();
         let transform = simplices
             .iter()
@@ -595,7 +661,7 @@ impl DelaunayNd {
                 out
             })
             .collect();
-        Ok(DelaunayNd { points: points.to_vec(), simplices, neighbors, transform, furthest_site })
+        DelaunayNd { points, simplices, neighbors, transform, furthest_site, state }
     }
 
     /// The barycentric coordinates of `x` in simplex `s` (`d + 1` values summing to 1).
@@ -1051,5 +1117,52 @@ mod tests {
         let t = DelaunayNd::with_options(&grid, &QhullOptions::parse("QJ1e-8").unwrap()).unwrap();
         let area: f64 = t.simplices.iter().map(|s| det((1..=2).map(|k| sub(&grid[s[k]], &grid[s[0]])).collect()).abs() / 2.0).sum();
         assert!((area - 9.0).abs() < 1e-6, "{area}");
+    }
+
+    fn simplex_set(t: &DelaunayNd) -> Vec<Vec<usize>> {
+        let mut v: Vec<Vec<usize>> = t.simplices.iter().map(|s| { let mut s = s.clone(); s.sort_unstable(); s }).collect();
+        v.sort_unstable();
+        v
+    }
+
+    #[test]
+    fn delaunay_add_points_is_incremental_and_equals_a_fresh_triangulation() {
+        for d in [2usize, 3, 4] {
+            let all = lcg(50, d, 31 + d as u64);
+            let mut t = DelaunayNd::new(&all[..18]).unwrap();
+            t.add_points(&all[18..30]).unwrap();
+            // Points in general position: the same simplices as a fresh triangulation of those points.
+            assert_eq!(simplex_set(&t), simplex_set(&DelaunayNd::new(&all[..30]).unwrap()), "d = {d}");
+            for k in 30..50 {
+                t.add_points(&all[k..k + 1]).unwrap();
+            }
+            let fresh = DelaunayNd::new(&all).unwrap();
+            assert_eq!(simplex_set(&t), simplex_set(&fresh), "d = {d}");
+            assert_eq!(t.points.len(), 50);
+            // The empty-sphere property and the neighbour structure hold for every simplex.
+            for s in &t.simplices {
+                let c = circumcenter(&s.iter().map(|&i| &all[i]).collect::<Vec<_>>()).unwrap();
+                let r2 = dot(&sub(&all[s[0]], &c), &sub(&all[s[0]], &c));
+                assert!(all.iter().all(|p| dot(&sub(p, &c), &sub(p, &c)) >= r2 * (1.0 - 1e-9)));
+            }
+            assert_eq!(t.neighbors.len(), t.simplices.len());
+            // find_simplex works on the grown triangulation.
+            let centre: Vec<f64> = (0..d).map(|k| all.iter().map(|p| p[k]).sum::<f64>() / 50.0).collect();
+            assert!(t.find_simplex(&centre).is_some());
+        }
+        // A grid in two halves: a valid triangulation of the whole square (it may differ from a fresh one).
+        let grid: Vec<Vec<f64>> = (0..5).flat_map(|i| (0..5).map(move |j| vec![i as f64, j as f64])).collect();
+        let mut t = DelaunayNd::new(&grid[..13]).unwrap();
+        t.add_points(&grid[13..]).unwrap();
+        let area: f64 = t.simplices.iter().map(|s| det((1..=2).map(|k| sub(&grid[s[k]], &grid[s[0]])).collect()).abs() / 2.0).sum();
+        assert!((area - 16.0).abs() < 1e-6, "{area}");
+        // The furthest-site triangulation grows too, and a point outside the old box is fine.
+        let pts = lcg(25, 2, 77);
+        let mut f = DelaunayNd::new_furthest_site(&pts[..15]).unwrap();
+        f.add_points(&pts[15..]).unwrap();
+        assert_eq!(simplex_set(&f), simplex_set(&DelaunayNd::new_furthest_site(&pts).unwrap()));
+        let mut g = DelaunayNd::new(&pts).unwrap();
+        g.add_points(&[vec![5.0, 5.0], vec![-4.0, 3.0]]).unwrap();
+        assert!(g.find_simplex(&[0.0, 3.0]).is_some() && g.find_simplex(&[0.0, 4.5]).is_none() && g.points.len() == 27);
     }
 }

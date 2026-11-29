@@ -27,8 +27,10 @@ All crates in the workspace share one version. The format follows
 
 ### Changed
 
-- `ConvexHullNd::add_points` grows the hull incrementally (Quickhull's step for the new points outside it)
-  instead of recomputing; the result is the same hull.
+- `ConvexHullNd::add_points` and `DelaunayNd::add_points` (also furthest-site) grow the structure incrementally
+  (Quickhull's step for the new points outside it; the Delaunay one lifts the new points in the frame fixed at
+  construction) instead of recomputing. In general position the triangulation is a fresh one's; adding 50 points
+  to 4000 in the plane takes 19 ms against 106 ms.
 
 ## [2.39.0] - 2026-11-29
 

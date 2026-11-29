@@ -41,6 +41,187 @@ fn givens(a: C, b: C) -> (f64, C) {
 /// Reduces `h` to upper Hessenberg form in place and returns `Qᵀ` if requested.
 fn hessenberg<T: Scalar>(h: &mut Mat<T>, want_q: bool) -> Option<Mat<T>> {
     let n = h.rows;
+    let reflectors = if n >= HESSENBERG_BLOCK_MIN { hessenberg_blocked(h) } else { hessenberg_unblocked(h) };
+    if !want_q {
+        return None;
+    }
+    let q = crate::reflectors::accumulate(n, &reflectors, 1);
+    let mut qt = Mat::zeros(n, n);
+    for i in 0..n {
+        for j in 0..n {
+            qt.data[j * n + i] = q.data[i * n + j];
+        }
+    }
+    Some(qt)
+}
+
+/// Matrices at least this large are reduced to Hessenberg form by blocks.
+const HESSENBERG_BLOCK_MIN: usize = 96;
+/// The panel width of the blocked reduction.
+const HESSENBERG_NB: usize = 32;
+
+// ANCHOR: hessenberg_blocked
+/// The blocked reduction to Hessenberg form (LAPACK's `gehrd` with `lahr2` panels). A panel of
+/// `nb` columns is reduced one column at a time, but only the panel's own columns are updated, by
+/// the reflectors found so far; the reflectors accumulate as `V` (unit lower trapezoidal) and `T`
+/// (upper triangular) with `Q = I − V T Vᴴ`, and `Y = A V T` is built alongside. The rest of the
+/// matrix is then updated once, by two matrix products: from the right, `A ← A − Y Vᴴ`, and from
+/// the left, `A ← (I − V Tᴴ Vᴴ) A`. About half of the work becomes matrix multiplication; the
+/// other half is the matrix-vector product `A v` that each column needs.
+///
+/// Returns the unit reflectors, as the unblocked reduction does.
+fn hessenberg_blocked<T: Scalar>(h: &mut Mat<T>) -> Vec<Vec<T>> {
+    let n = h.rows;
+    let mut reflectors: Vec<Vec<T>> = Vec::with_capacity(n);
+    let mut k0 = 0;
+    while k0 + 2 < n {
+        let nb = HESSENBERG_NB.min(n - 2 - k0);
+        let mut vm: Mat<T> = Mat::zeros(n, nb);
+        let mut ym: Mat<T> = Mat::zeros(n, nb);
+        let mut tm: Mat<T> = Mat::zeros(nb, nb);
+        for j in 0..nb {
+            let col = k0 + j;
+            let mut a: Vec<T> = (0..n).map(|i| h.data[i * n + col]).collect();
+            if j > 0 {
+                // The column as the earlier reflectors of the panel leave it: from the right, ...
+                let vc: Vec<T> = (0..j).map(|p| vm.data[col * nb + p].conj()).collect();
+                for (i, ai) in a.iter_mut().enumerate() {
+                    let row = &ym.data[i * nb..i * nb + j];
+                    let mut sum = T::zero();
+                    for p in 0..j {
+                        sum += row[p] * vc[p];
+                    }
+                    *ai -= sum;
+                }
+                // ... and from the left, (I − V Tᴴ Vᴴ) a on the rows below k0.
+                let mut w = vec![T::zero(); j];
+                for r in k0 + 1..n {
+                    let vr = &vm.data[r * nb..r * nb + j];
+                    for p in 0..j {
+                        w[p] += vr[p].conj() * a[r];
+                    }
+                }
+                let mut w2 = vec![T::zero(); j];
+                for p in 0..j {
+                    for q in 0..=p {
+                        w2[p] += tm.data[q * nb + p].conj() * w[q];
+                    }
+                }
+                for r in k0 + 1..n {
+                    let vr = &vm.data[r * nb..r * nb + j];
+                    let mut sum = T::zero();
+                    for p in 0..j {
+                        sum += vr[p] * w2[p];
+                    }
+                    a[r] -= sum;
+                }
+            }
+            // The reflector for a[col+1..].
+            let m = n - col - 1;
+            let x: Vec<T> = a[col + 1..].to_vec();
+            let norm = x.iter().map(|v| v.abs_sqr()).sum::<f64>().sqrt();
+            let phase = if x[0].abs() > 0.0 { x[0].scale(1.0 / x[0].abs()) } else { T::one() };
+            let alpha = phase.scale(-norm);
+            let mut v = x;
+            v[0] -= alpha;
+            let vnorm = v.iter().map(|z| z.abs_sqr()).sum::<f64>().sqrt();
+            for i in 0..=col {
+                h.data[i * n + col] = a[i];
+            }
+            if norm == 0.0 || vnorm == 0.0 {
+                reflectors.push(vec![T::zero(); m]);
+                for i in col + 1..n {
+                    h.data[i * n + col] = T::zero();
+                }
+                continue; // V, Y and T keep their zero columns: the reflector is the identity
+            }
+            v.iter_mut().for_each(|z| *z = z.scale(1.0 / vnorm));
+            // I − 2 v vᴴ = I − τ w wᴴ with w = v / v₀ (unit first element) and τ = 2 |v₀|².
+            let v0 = v[0];
+            let tau = 2.0 * v0.abs_sqr();
+            let inv0 = T::one() / v0;
+            let w: Vec<T> = v.iter().map(|&z| z * inv0).collect();
+            h.data[(col + 1) * n + col] = alpha;
+            for i in col + 2..n {
+                h.data[i * n + col] = T::zero();
+            }
+            for (r, &wr) in w.iter().enumerate() {
+                vm.data[(col + 1 + r) * nb + j] = wr;
+            }
+            // y = τ (A w − Y (Vᴴ w)), with A the matrix as it stood when the panel began.
+            let wc: Vec<T> = w.iter().map(|z| z.conj()).collect();
+            let mut y: Vec<T> = (0..n).map(|i| dot_conj(&h.data[i * n + col + 1..(i + 1) * n], &wc)).collect();
+            let mut t = vec![T::zero(); j];
+            for r in 0..m {
+                let vr = &vm.data[(col + 1 + r) * nb..(col + 1 + r) * nb + j];
+                for p in 0..j {
+                    t[p] += vr[p].conj() * w[r];
+                }
+            }
+            for (i, yi) in y.iter_mut().enumerate() {
+                let row = &ym.data[i * nb..i * nb + j];
+                let mut sum = T::zero();
+                for p in 0..j {
+                    sum += row[p] * t[p];
+                }
+                *yi = (*yi - sum).scale(tau);
+                ym.data[i * nb + j] = *yi;
+            }
+            for p in 0..j {
+                let mut sum = T::zero();
+                for q in p..j {
+                    sum += tm.data[p * nb + q] * t[q];
+                }
+                tm.data[p * nb + j] = sum.scale(-tau);
+            }
+            tm.data[j * nb + j] = T::from_complex(Complex::new(tau, 0.0));
+            reflectors.push(v);
+        }
+        let cols = n - (k0 + nb);
+        if cols > 0 {
+            // Vᴴ, nb × n.
+            let mut vh: Mat<T> = Mat::zeros(nb, n);
+            for r in 0..n {
+                for p in 0..nb {
+                    vh.data[p * n + r] = vm.data[r * nb + p].conj();
+                }
+            }
+            let rows_below = n - (k0 + 1);
+            // SAFETY: all matrices are distinct buffers (or, for `h`, regions read and written
+            // by different calls); strides and extents follow the shapes above.
+            unsafe {
+                let hp = h.data.as_mut_ptr();
+                // From the right: A[:, k0+nb..] −= Y Vᴴ[:, k0+nb..].
+                T::gemm_sub(n, nb, cols, ym.data.as_ptr(), nb as isize, 1, vh.data.as_ptr().add(k0 + nb), n as isize, 1, hp.add(k0 + nb), n as isize, 1);
+                // From the left: A[k0+1.., k0+nb..] −= V (Tᴴ (Vᴴ A)).
+                let mut wn: Mat<T> = Mat::zeros(nb, cols);
+                T::gemm_sub(nb, rows_below, cols, vh.data.as_ptr().add(k0 + 1), n as isize, 1, hp.add((k0 + 1) * n + k0 + nb), n as isize, 1, wn.data.as_mut_ptr(), cols as isize, 1);
+                // wn = −Vᴴ A; u = Tᴴ Vᴴ A = −Tᴴ wn.
+                let mut u: Mat<T> = Mat::zeros(nb, cols);
+                for p in 0..nb {
+                    for q in 0..=p {
+                        let c = -tm.data[q * nb + p].conj();
+                        if c == T::zero() {
+                            continue;
+                        }
+                        let (dst, src) = (&mut u.data[p * cols..(p + 1) * cols], &wn.data[q * cols..(q + 1) * cols]);
+                        for (d, &sv) in dst.iter_mut().zip(src) {
+                            *d += c * sv;
+                        }
+                    }
+                }
+                T::gemm_sub(rows_below, nb, cols, vm.data.as_ptr().add((k0 + 1) * nb), nb as isize, 1, u.data.as_ptr(), cols as isize, 1, hp.add((k0 + 1) * n + k0 + nb), n as isize, 1);
+            }
+        }
+        k0 += nb;
+    }
+    reflectors
+}
+// ANCHOR_END: hessenberg_blocked
+
+/// The reduction to Hessenberg form one column at a time (the reference for the blocked one).
+fn hessenberg_unblocked<T: Scalar>(h: &mut Mat<T>) -> Vec<Vec<T>> {
+    let n = h.rows;
     let mut reflectors: Vec<Vec<T>> = Vec::new();
     let mut t = vec![T::zero(); n];
     for k in 0..n.saturating_sub(2) {
@@ -79,17 +260,7 @@ fn hessenberg<T: Scalar>(h: &mut Mat<T>, want_q: bool) -> Option<Mat<T>> {
         }
         reflectors.push(v);
     }
-    if !want_q {
-        return None;
-    }
-    let q = crate::reflectors::accumulate(n, &reflectors, 1);
-    let mut qt = Mat::zeros(n, n);
-    for i in 0..n {
-        for j in 0..n {
-            qt.data[j * n + i] = q.data[i * n + j];
-        }
-    }
-    Some(qt)
+    reflectors
 }
 
 /// Rotates rows `i` and `j` of `x`: `(a, b) ← (f(a, b), g(a, b))` elementwise.
@@ -280,9 +451,16 @@ fn real_schur(a: &mut Mat<f64>, mut zt: Option<&mut Mat<f64>>) -> Result<Vec<boo
             }
             let bottom = hi - 1;
             if !shifts.is_empty() && bottom >= l + 2 {
-                for &(sum, prod) in shifts.iter().rev() {
-                    let half = 0.5 * sum;
-                    sweep(a, zt.as_deref_mut(), l, bottom, half, half, half * half - prod, full);
+                if bottom + 1 - l >= MULTI_SWEEP_MIN && shifts.len() >= 2 {
+                    let list: Vec<(f64, f64, f64)> = shifts.iter().rev().map(|&(sum, prod)| (0.5 * sum, 0.5 * sum, 0.25 * sum * sum - prod)).collect();
+                    for group in list.chunks(BULGES) {
+                        multi_sweep(a, zt.as_deref_mut(), l, bottom, group, full);
+                    }
+                } else {
+                    for &(sum, prod) in shifts.iter().rev() {
+                        let half = 0.5 * sum;
+                        sweep(a, zt.as_deref_mut(), l, bottom, half, half, half * half - prod, full);
+                    }
                 }
                 continue;
             }
@@ -461,35 +639,41 @@ fn aed(a: &mut Mat<f64>, zt: Option<&mut Mat<f64>>, l: usize, hi: usize, nw: usi
         }
     }
     let r0 = if full { 0 } else { l };
-    let mut tmp = vec![0.0; jw];
-    for r in r0..kw {
-        let row = &a.data[r * n + kw..r * n + hi];
-        for (j, out) in tmp.iter_mut().enumerate() {
-            *out = (0..jw).map(|k| row[k] * v[(k, j)]).sum();
+    // The window's orthogonal factor V, applied to the rest of H (rows above, columns to the
+    // right) and to Zᵀ by matrix products.
+    let vv: Vec<f64> = (0..jw * jw).map(|x| v[(x / jw, x % jw)]).collect();
+    let jwi = jw as isize;
+    if kw > r0 {
+        let nr = kw - r0;
+        let mut tmp = vec![0.0f64; nr * jw];
+        // SAFETY: `tmp` and `vv` are separate buffers from `a`; strides follow the shapes.
+        unsafe { f64::gemm_sub(nr, jw, jw, a.data.as_ptr().add(r0 * n + kw), n as isize, 1, vv.as_ptr(), jwi, 1, tmp.as_mut_ptr(), jwi, 1) };
+        for (r, row) in tmp.chunks_exact(jw).enumerate() {
+            for (dst, &x) in a.data[(r0 + r) * n + kw..(r0 + r) * n + hi].iter_mut().zip(row) {
+                *dst = -x;
+            }
         }
-        a.data[r * n + kw..r * n + hi].copy_from_slice(&tmp);
     }
     let c1 = if full { n } else { hi };
     if c1 > hi {
-        let mut block = vec![0.0; jw * (c1 - hi)];
-        for i in 0..jw {
-            for c in hi..c1 {
-                block[i * (c1 - hi) + c - hi] = (0..jw).map(|k| v[(k, i)] * a.data[(kw + k) * n + c]).sum();
+        let nc = c1 - hi;
+        let mut tmp = vec![0.0f64; jw * nc];
+        // SAFETY: as above (Vᵀ is read as V with its strides swapped).
+        unsafe { f64::gemm_sub(jw, jw, nc, vv.as_ptr(), 1, jwi, a.data.as_ptr().add(kw * n + hi), n as isize, 1, tmp.as_mut_ptr(), nc as isize, 1) };
+        for (i, row) in tmp.chunks_exact(nc).enumerate() {
+            for (dst, &x) in a.data[(kw + i) * n + hi..(kw + i) * n + c1].iter_mut().zip(row) {
+                *dst = -x;
             }
-        }
-        for i in 0..jw {
-            a.data[(kw + i) * n + hi..(kw + i) * n + c1].copy_from_slice(&block[i * (c1 - hi)..(i + 1) * (c1 - hi)]);
         }
     }
     if let Some(zt) = zt {
         let m = zt.cols;
-        let mut block = vec![0.0; jw * m];
-        for i in 0..jw {
-            for c in 0..m {
-                block[i * m + c] = (0..jw).map(|k| v[(k, i)] * zt.data[(kw + k) * m + c]).sum();
-            }
+        let mut tmp = vec![0.0f64; jw * m];
+        // SAFETY: as above.
+        unsafe { f64::gemm_sub(jw, jw, m, vv.as_ptr(), 1, jwi, zt.data.as_ptr().add(kw * m), m as isize, 1, tmp.as_mut_ptr(), m as isize, 1) };
+        for (dst, &x) in zt.data[kw * m..hi * m].iter_mut().zip(&tmp) {
+            *dst = -x;
         }
-        zt.data[kw * m..hi * m].copy_from_slice(&block);
     }
     // The deflated eigenvalues are final: mark complex pairs and undo the accumulated shift.
     let mut k = kw + ns;
@@ -618,6 +802,172 @@ fn sweep(a: &mut Mat<f64>, mut zt: Option<&mut Mat<f64>>, l: usize, nn: usize, m
     }
 }
 // ANCHOR_END: sweep
+
+/// Active blocks at least this large chase their bulges together (see [`multi_sweep`]).
+const MULTI_SWEEP_MIN: usize = 120;
+/// The number of bulges chased together.
+const BULGES: usize = 8;
+/// The distance between consecutive bulges; reflector `k` of a sweep may run once the previous
+/// sweep has finished reflector `k + 4`, which keeps the rows and columns they touch disjoint.
+const SPACING: usize = 4;
+/// The number of positions each bulge advances between two updates of the rest of the matrix.
+const CHUNK: usize = 32;
+
+// ANCHOR: multi_sweep
+/// Several implicit double-shift sweeps at once (the idea of LAPACK's `laqr5`). Sweep `s` is the
+/// one [`sweep`] would do with shifts `shifts[s] = (x, y, w)`, after the sweeps before it; its
+/// reflector at row `k` may run as soon as the previous sweep has passed row `k + 4`, so the
+/// bulges follow each other four rows apart, `SPACING`, along the diagonal. They advance in
+/// chunks. Within a chunk every reflector is applied only inside a window of rows and columns
+/// (the entries the next reflectors read), and the product `Q` of the chunk's reflectors is
+/// accumulated on the window; the rest of the matrix and `Zᵀ` are then updated with three matrix
+/// products by `Q`, where applying the reflectors one by one would stream through the whole
+/// matrix three times for each of them.
+///
+/// Unlike [`sweep`], every bulge starts at the top of the active block `l..=nn`.
+#[allow(clippy::too_many_arguments)]
+fn multi_sweep(a: &mut Mat<f64>, mut zt: Option<&mut Mat<f64>>, l: usize, nn: usize, shifts: &[(f64, f64, f64)], full: bool) {
+    let n = a.rows;
+    let ce = if full { n } else { nn + 1 };
+    let rs = if full { 0 } else { l };
+    macro_rules! at {
+        ($i:expr, $j:expr) => {
+            a.data[($i) * n + ($j)]
+        };
+    }
+    // The fill below the sub-diagonal that earlier sweeps leave behind.
+    for i in l..nn - 1 {
+        at!(i + 2, i) = 0.0;
+        if i != l {
+            at!(i + 2, i - 1) = 0.0;
+        }
+    }
+    let m = shifts.len();
+    let ramp = SPACING * (m - 1);
+    let mut tau0 = l;
+    while tau0 < nn + ramp {
+        let kmin = l.max(tau0.saturating_sub(ramp));
+        let kmax = (nn - 1).min(tau0 + CHUNK - 1);
+        if kmin > kmax {
+            tau0 += CHUNK;
+            continue;
+        }
+        let w0 = l.max(kmin.saturating_sub(1));
+        let w1 = (nn + 1).min(kmax + 4);
+        let w = w1 - w0;
+        let mut q_acc = Mat::<f64>::identity(w);
+        for tau in tau0..tau0 + CHUNK {
+            for (si, &(sx, sy, sw)) in shifts.iter().enumerate() {
+                let Some(k) = tau.checked_sub(SPACING * si) else { continue };
+                if k < l || k >= nn {
+                    continue;
+                }
+                let last = k + 1 == nn;
+                let (mut p, mut q, mut r, x);
+                if k == l {
+                    let z = at!(l, l);
+                    let (rr, ss) = (sx - z, sy - z);
+                    p = (rr * ss - sw) / at!(l + 1, l) + at!(l, l + 1);
+                    q = at!(l + 1, l + 1) - z - rr - ss;
+                    r = at!(l + 2, l + 1);
+                    x = p.abs() + q.abs() + r.abs();
+                    p /= x;
+                    q /= x;
+                    r /= x;
+                } else {
+                    p = at!(k, k - 1);
+                    q = at!(k + 1, k - 1);
+                    r = if last { 0.0 } else { at!(k + 2, k - 1) };
+                    at!(k + 1, k - 1) = 0.0;
+                    if !last {
+                        at!(k + 2, k - 1) = 0.0;
+                    }
+                    x = p.abs() + q.abs() + r.abs();
+                    if x != 0.0 {
+                        p /= x;
+                        q /= x;
+                        r /= x;
+                    }
+                }
+                let sgn = (p * p + q * q + r * r).sqrt().copysign(p);
+                if sgn == 0.0 {
+                    continue;
+                }
+                if k != l {
+                    at!(k, k - 1) = -sgn * x;
+                }
+                p += sgn;
+                let (hx, hy, hz) = (p / sgn, q / sgn, r / sgn);
+                q /= p;
+                r /= p;
+                for j in k..w1 {
+                    let mut t = at!(k, j) + q * at!(k + 1, j);
+                    if !last {
+                        t += r * at!(k + 2, j);
+                        at!(k + 2, j) -= t * hz;
+                    }
+                    at!(k + 1, j) -= t * hy;
+                    at!(k, j) -= t * hx;
+                }
+                for i in w0..=nn.min(k + 3) {
+                    let mut t = hx * at!(i, k) + hy * at!(i, k + 1);
+                    if !last {
+                        t += hz * at!(i, k + 2);
+                        at!(i, k + 2) -= t * r;
+                    }
+                    at!(i, k + 1) -= t * q;
+                    at!(i, k) -= t;
+                }
+                // Q ← Q P.
+                let kk = k - w0;
+                for row in q_acc.data.chunks_exact_mut(w) {
+                    let mut t = hx * row[kk] + hy * row[kk + 1];
+                    if !last {
+                        t += hz * row[kk + 2];
+                        row[kk + 2] -= t * r;
+                    }
+                    row[kk + 1] -= t * q;
+                    row[kk] -= t;
+                }
+            }
+        }
+        // The rest of the matrix and Zᵀ: rows w0..w1 ← Qᵀ ·, and columns w0..w1 ← · Q.
+        let wi = w as isize;
+        let rest = ce.saturating_sub(w1);
+        if rest > 0 {
+            let mut tmp = vec![0.0f64; w * rest];
+            // SAFETY: `tmp` and `q_acc` are separate buffers from `a`; strides follow the shapes
+            // (Qᵀ is read as Q with its strides swapped).
+            unsafe { f64::gemm_sub(w, w, rest, q_acc.data.as_ptr(), 1, wi, a.data.as_ptr().add(w0 * n + w1), n as isize, 1, tmp.as_mut_ptr(), rest as isize, 1) };
+            for (r, row) in tmp.chunks_exact(rest).enumerate() {
+                for (dst, &v) in a.data[(w0 + r) * n + w1..(w0 + r) * n + ce].iter_mut().zip(row) {
+                    *dst = -v;
+                }
+            }
+        }
+        let top = w0 - rs;
+        if top > 0 {
+            let mut tmp = vec![0.0f64; top * w];
+            // SAFETY: as above.
+            unsafe { f64::gemm_sub(top, w, w, a.data.as_ptr().add(rs * n + w0), n as isize, 1, q_acc.data.as_ptr(), wi, 1, tmp.as_mut_ptr(), wi, 1) };
+            for (r, row) in tmp.chunks_exact(w).enumerate() {
+                for (dst, &v) in a.data[(rs + r) * n + w0..(rs + r) * n + w1].iter_mut().zip(row) {
+                    *dst = -v;
+                }
+            }
+        }
+        if let Some(zt) = zt.as_deref_mut() {
+            let mut tmp = vec![0.0f64; w * n];
+            // SAFETY: as above.
+            unsafe { f64::gemm_sub(w, w, n, q_acc.data.as_ptr(), 1, wi, zt.data.as_ptr().add(w0 * n), n as isize, 1, tmp.as_mut_ptr(), n as isize, 1) };
+            for (dst, &v) in zt.data[w0 * n..w1 * n].iter_mut().zip(&tmp) {
+                *dst = -v;
+            }
+        }
+        tau0 += CHUNK;
+    }
+}
+// ANCHOR_END: multi_sweep
 
 /// Triangularises each complex-conjugate 2 × 2 block of a real Schur form with one unitary
 /// rotation `G = [x, x^⊥]`, `x` the unit eigenvector of the block, turning it into the complex
@@ -766,8 +1116,146 @@ pub(crate) fn eigvals<T: Scalar>(a: &Mat<T>) -> Result<Vec<C>> {
     Ok((0..t.rows).map(|i| t.at(i, i)).collect())
 }
 
+// ANCHOR: eig_real
+/// Eigenvalues and unit-norm eigenvectors of a real matrix, without leaving real arithmetic until
+/// the end (LAPACK's `geev`): the eigenvectors of the quasi-triangular Schur factor `T` by back
+/// substitution through its 1 × 1 and 2 × 2 diagonal blocks (a real vector for a real eigenvalue,
+/// a complex one for the first of a conjugate pair), and the products `Z X` as real matrix
+/// multiplications on the real and imaginary parts. A conjugate pair's eigenvalues come with the
+/// positive imaginary part first.
+fn eig_real(a: &Mat<f64>) -> Result<(Vec<C>, Mat<C>)> {
+    require_square(a.rows, a.cols)?;
+    let n = a.rows;
+    let mut h = a.clone();
+    let d = balance(&mut h);
+    let mut zt = hessenberg(&mut h, true).expect("Z requested");
+    let pair = real_schur(&mut h, Some(&mut zt))?;
+    let t = &h;
+    let norm = t.data.iter().fold(0.0f64, |m, v| m.max(v.abs())).max(f64::MIN_POSITIVE);
+    let small = f64::EPSILON * norm;
+    let guard = |z: C| if z.norm() < small { C::new(small, 0.0) } else { z };
+    // The eigenvalues.
+    let mut values = vec![C::new(0.0, 0.0); n];
+    let mut k = 0;
+    while k < n {
+        if pair[k] {
+            let (p, q, r, s) = (t.at(k, k), t.at(k, k + 1), t.at(k + 1, k), t.at(k + 1, k + 1));
+            let half = (p - s) * 0.5;
+            let im = (-(half * half + q * r)).max(0.0).sqrt();
+            values[k] = C::new((p + s) * 0.5, im);
+            values[k + 1] = C::new((p + s) * 0.5, -im);
+            k += 2;
+        } else {
+            values[k] = C::new(t.at(k, k), 0.0);
+            k += 1;
+        }
+    }
+    // Eigenvectors of T, as rows of Xᵗ: row k is the real vector for a real eigenvalue, and the
+    // real part (row k) and imaginary part (row k + 1) of the vector of a pair's first eigenvalue.
+    let mut xt = Mat::<f64>::zeros(n, n);
+    let mut k = 0;
+    while k < n {
+        if !pair[k] {
+            let lambda = t.at(k, k);
+            let x = &mut xt.data[k * n..(k + 1) * n];
+            x[k] = 1.0;
+            let mut j = k as isize - 1;
+            while j >= 0 {
+                let ju = j as usize;
+                let (j0, size) = if ju > 0 && pair[ju - 1] { (ju - 1, 2) } else { (ju, 1) };
+                let row_sum = |i: usize, x: &[f64]| (j0 + size..=k).map(|m| t.at(i, m) * x[m]).sum::<f64>();
+                if size == 1 {
+                    let mut den = t.at(j0, j0) - lambda;
+                    if den.abs() < small {
+                        den = small;
+                    }
+                    x[j0] = -row_sum(j0, x) / den;
+                } else {
+                    let (r0, r1) = (-row_sum(j0, x), -row_sum(j0 + 1, x));
+                    let (a00, a01, a10, a11) = (t.at(j0, j0) - lambda, t.at(j0, j0 + 1), t.at(j0 + 1, j0), t.at(j0 + 1, j0 + 1) - lambda);
+                    let mut det = a00 * a11 - a01 * a10;
+                    if det.abs() < small * small {
+                        det = small * small;
+                    }
+                    x[j0] = (r0 * a11 - a01 * r1) / det;
+                    x[j0 + 1] = (a00 * r1 - a10 * r0) / det;
+                }
+                j = j0 as isize - 1;
+            }
+            k += 1;
+        } else {
+            let lambda = values[k];
+            let (p, q) = (t.at(k, k), t.at(k, k + 1));
+            let mut x = vec![C::new(0.0, 0.0); n];
+            x[k] = C::new(q, 0.0);
+            x[k + 1] = C::new(lambda.re - p, lambda.im);
+            let top = k + 1;
+            let mut j = k as isize - 1;
+            while j >= 0 {
+                let ju = j as usize;
+                let (j0, size) = if ju > 0 && pair[ju - 1] { (ju - 1, 2) } else { (ju, 1) };
+                let row_sum = |i: usize, x: &[C]| (j0 + size..=top).fold(C::new(0.0, 0.0), |s, m| s + x[m] * t.at(i, m));
+                if size == 1 {
+                    x[j0] = -row_sum(j0, &x) / guard(C::new(t.at(j0, j0), 0.0) - lambda);
+                } else {
+                    let (r0, r1) = (-row_sum(j0, &x), -row_sum(j0 + 1, &x));
+                    let (a00, a01, a10, a11) = (C::new(t.at(j0, j0), 0.0) - lambda, C::new(t.at(j0, j0 + 1), 0.0), C::new(t.at(j0 + 1, j0), 0.0), C::new(t.at(j0 + 1, j0 + 1), 0.0) - lambda);
+                    let det = guard(a00 * a11 - a01 * a10);
+                    x[j0] = (r0 * a11 - a01 * r1) / det;
+                    x[j0 + 1] = (a00 * r1 - a10 * r0) / det;
+                }
+                j = j0 as isize - 1;
+            }
+            for (m, z) in x.iter().enumerate() {
+                xt.data[k * n + m] = z.re;
+                xt.data[(k + 1) * n + m] = z.im;
+            }
+            k += 2;
+        }
+    }
+    // W = −Z X, a real matrix product (Zᵀ and Xᵗ are read through transposed strides).
+    let mut w = Mat::<f64>::zeros(n, n);
+    if n > 0 {
+        let n_ = n as isize;
+        // SAFETY: three distinct n × n buffers; (rs, cs) = (1, n) reads Zᵀ as Z and Xᵗ as X.
+        unsafe { f64::gemm_sub(n, n, n, zt.data.as_ptr(), 1, n_, xt.data.as_ptr(), 1, n_, w.data.as_mut_ptr(), n_, 1) };
+    }
+    // Undo the balancing, normalise, and assemble the complex eigenvectors.
+    let mut vectors = Mat::<C>::zeros(n, n);
+    let mut k = 0;
+    while k < n {
+        if pair[k] {
+            let mut sq = 0.0;
+            for i in 0..n {
+                let (re, im) = (-w.data[i * n + k] * d[i], -w.data[i * n + k + 1] * d[i]);
+                sq += re * re + im * im;
+            }
+            let s = if sq > 0.0 { 1.0 / sq.sqrt() } else { 1.0 };
+            for i in 0..n {
+                let v = C::new(-w.data[i * n + k] * d[i] * s, -w.data[i * n + k + 1] * d[i] * s);
+                vectors.data[i * n + k] = v;
+                vectors.data[i * n + k + 1] = v.conj();
+            }
+            k += 2;
+        } else {
+            let sq: f64 = (0..n).map(|i| (w.data[i * n + k] * d[i]).powi(2)).sum();
+            let s = if sq > 0.0 { 1.0 / sq.sqrt() } else { 1.0 };
+            for i in 0..n {
+                vectors.data[i * n + k] = C::new(-w.data[i * n + k] * d[i] * s, 0.0);
+            }
+            k += 1;
+        }
+    }
+    Ok((values, vectors))
+}
+// ANCHOR_END: eig_real
+
 /// Eigenvalues (in Schur order) and unit-norm eigenvectors as columns.
 pub(crate) fn eig<T: Scalar>(a: &Mat<T>) -> Result<(Vec<C>, Mat<C>)> {
+    if !T::IS_COMPLEX {
+        let real = Mat { rows: a.rows, cols: a.cols, data: a.data.iter().map(|v| v.re()).collect() };
+        return eig_real(&real);
+    }
     let (t, zt, d) = schur(a, true)?;
     let zt = zt.expect("Z requested");
     let n = t.rows;
@@ -818,3 +1306,113 @@ pub(crate) fn eig<T: Scalar>(a: &Mat<T>) -> Result<(Vec<C>, Mat<C>)> {
     Ok((values, vectors))
 }
 
+
+#[cfg(test)]
+mod hessenberg_tests {
+    use super::*;
+
+    fn rnd(state: &mut u64) -> f64 {
+        *state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((*state >> 11) as f64 / (1u64 << 53) as f64) - 0.5
+    }
+
+    fn check<T: Scalar>(n: usize, mut make: impl FnMut() -> T) {
+        let a = Mat { rows: n, cols: n, data: (0..n * n).map(|_| make()).collect::<Vec<T>>() };
+        let (mut hb, mut hu) = (a.clone(), a.clone());
+        let rb = hessenberg_blocked(&mut hb);
+        let ru = hessenberg_unblocked(&mut hu);
+        assert_eq!(rb.len(), ru.len());
+        let diff = hb.data.iter().zip(&hu.data).map(|(x, y)| (*x - *y).abs()).fold(0.0, f64::max);
+        assert!(diff < 1e-9, "n = {n}: blocked and unblocked differ by {diff}");
+        // Hessenberg form.
+        for i in 2..n {
+            for j in 0..i - 1 {
+                assert_eq!(hb.data[i * n + j].abs(), 0.0);
+            }
+        }
+    }
+
+    #[test]
+    fn blocked_reduction_equals_the_unblocked_one() {
+        let mut s = 5u64;
+        for n in [3, 4, 33, 34, 35, 97, 130, 200] {
+            check::<f64>(n, || rnd(&mut s));
+            check::<C>(n, || C::new(rnd(&mut s), rnd(&mut s)));
+        }
+    }
+}
+
+#[cfg(test)]
+mod eig_real_tests {
+    use super::*;
+
+    #[test]
+    fn real_eigenvectors_satisfy_the_eigenvalue_equation() {
+        let mut s = 11u64;
+        let mut rnd = || {
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((s >> 11) as f64 / (1u64 << 53) as f64) - 0.5
+        };
+        for n in [1, 2, 3, 5, 12, 40, 101, 150] {
+            let a = Mat { rows: n, cols: n, data: (0..n * n).map(|_| rnd()).collect::<Vec<f64>>() };
+            let (vals, vecs) = eig_real(&a).unwrap();
+            let mut pairs = 0;
+            for k in 0..n {
+                let mut res = 0.0f64;
+                let mut nrm = 0.0f64;
+                for i in 0..n {
+                    let av: C = (0..n).map(|j| vecs.at(j, k) * a.at(i, j)).sum();
+                    res = res.max((av - vals[k] * vecs.at(i, k)).norm());
+                    nrm += vecs.at(i, k).norm_sqr();
+                }
+                assert!((nrm - 1.0).abs() < 1e-12);
+                assert!(res < 1e-9, "n = {n}, k = {k}: residual {res}");
+                if vals[k].im > 0.0 {
+                    pairs += 1;
+                    assert!((vals[k + 1] - vals[k].conj()).norm() == 0.0);
+                }
+            }
+            if n >= 12 {
+                assert!(pairs > 0);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod multi_sweep_tests {
+    use super::*;
+
+    #[test]
+    fn pipelined_sweeps_equal_the_sequential_ones() {
+        let mut st = 3u64;
+        let mut rnd = || {
+            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((st >> 11) as f64 / (1u64 << 53) as f64) - 0.5
+        };
+        for &(n, nsh) in &[(40usize, 3usize), (130, 5), (300, 14), (301, 1)] {
+            let mut a = Mat { rows: n, cols: n, data: (0..n * n).map(|_| rnd()).collect::<Vec<f64>>() };
+            let mut zt = hessenberg(&mut a, true).unwrap();
+            for i in 2..n {
+                for j in 0..i - 1 {
+                    a.data[i * n + j] = 0.0;
+                }
+            }
+            let shifts: Vec<(f64, f64, f64)> = (0..nsh).map(|i| (0.1 * i as f64 - 0.3, 0.1 * i as f64 - 0.3, 0.05 + 0.02 * i as f64)).collect();
+            let (mut a1, mut z1) = (a.clone(), zt.clone());
+            for &(x, y, w) in &shifts {
+                sweep(&mut a1, Some(&mut z1), 0, n - 1, x, y, w, true);
+            }
+            let mut a2 = a.clone();
+            multi_sweep(&mut a2, Some(&mut zt), 0, n - 1, &shifts, true);
+            let mut diff = 0.0f64;
+            for i in 0..n {
+                for j in i.saturating_sub(1)..n {
+                    diff = diff.max((a1.at(i, j) - a2.at(i, j)).abs());
+                }
+            }
+            let zdiff = z1.data.iter().zip(&zt.data).map(|(x, y)| (x - y).abs()).fold(0.0, f64::max);
+            assert!(diff < 1e-10 && zdiff < 1e-10, "n = {n}, {nsh} shifts: A differs by {diff}, Z by {zdiff}");
+        }
+    }
+}

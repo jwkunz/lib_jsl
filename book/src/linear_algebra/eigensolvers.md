@@ -161,7 +161,25 @@ The undeflated eigenvalues then serve as shifts for several double-shift sweeps.
 
 One subtlety: the double-shift sweeps leave stale bulge entries below the sub-diagonal, which EISPACK's algorithm never reads again, so the window must be read as a Hessenberg matrix.
 
-On this book's build machine, against OpenBLAS (single-threaded), the change took the general eigenproblem with eigenvectors at $n = 512$ from 3.3 to 2.3 times LAPACK's time, and at $n = 256$ from 2.3 to about 1.5 times; timings there vary by up to 20 % between runs. The remaining gap is LAPACK's small-bulge multishift sweep (`dlaqr5`). It chases many bulges together through a window and applies the accumulated transformation to the rest of the matrix by matrix multiplication, where the library chases them one after another.
+On this book's build machine, against OpenBLAS (single-threaded), the change took the general eigenproblem with eigenvectors at $n = 512$ from 3.3 to 2.3 times LAPACK's time, and at $n = 256$ from 2.3 to about 1.5 times; timings there vary by up to 20 % between runs.
+
+### Multi-bulge sweeps and blocked reduction (2.32)
+
+Release 2.32 closed most of the rest of the gap with three changes, each checked against the version it replaced.
+
+1. **Pipelined bulges.** The shifts that aggressive early deflation returns are used by one sweep each. Sweep $s$ may run its reflector at row $k$ once the previous sweep has finished row $k + 4$: the rows and columns they touch are then disjoint, so the result equals that of the sweeps in sequence (a test compares them to rounding). The bulges follow each other along the diagonal.
+2. **Deferred updates.** The bulges advance in chunks. Within a chunk the reflectors are applied only inside a window of rows and columns, and their product $Q$ is accumulated there. The rest of the matrix and the Schur vectors are then updated by three matrix products with $Q$, where one reflector at a time streams through the whole matrix. This is the idea of LAPACK's `dlaqr5`.
+3. **Blocked Hessenberg reduction and real eigenvectors.** The reduction works on panels of 32 columns (`dlahr2`): half of its work becomes matrix multiplication. The window's orthogonal factor in early deflation is applied by matrix products too. For a real matrix the eigenvectors are found from the real Schur form by back-substitution through its $1 \times 1$ and $2 \times 2$ blocks, and $Z X$ is a real product, where the complex Schur form needed four times the arithmetic.
+
+```rust,ignore
+{{#include ../../../crates/linalg/src/eig.rs:multi_sweep}}
+```
+
+```rust,ignore
+{{#include ../../../crates/linalg/src/eig.rs:eig_real}}
+```
+
+With eigenvectors the library now takes about 1.1 to 1.3 times LAPACK's time at $n = 512$ and about 1.8 to 1.9 times at $n = 1024$ (from 2.1 and 3.3). What remains is mostly the matrix-vector half of the Hessenberg reduction, and the early-deflation window's own Schur decomposition, which is done unblocked.
 
 ## Algorithm
 

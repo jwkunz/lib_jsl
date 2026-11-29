@@ -12,6 +12,18 @@ All crates in the workspace share one version. The format follows
   roadmap (issues #32–#38); the book's introduction has a "Getting the library" section; stale figures and
   references to closed issues are corrected.
 
+## [2.32.0] - unreleased
+
+### Changed
+
+- General (non-symmetric) eigenproblem, performance: a blocked Hessenberg reduction, multi-bulge QR
+  sweeps whose updates are applied by matrix products (the idea of LAPACK's `laqr5`), the aggressive
+  early deflation window applied by matrix products, and real-arithmetic eigenvectors for real
+  matrices (no complex Schur form). With eigenvectors, time relative to LAPACK (OpenBLAS, one
+  thread): 3.3× to about 1.9× at n = 1024, 2.1× to about 1.2× at n = 512. Results agree with
+  the previous code to rounding; new tests check the blocked reduction, the pipelined sweeps and
+  the eigenvector residuals. The remaining gap is listed in #38.
+
 ## [2.31.0] - 2026-11-29
 
 ### Added

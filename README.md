@@ -20,9 +20,9 @@ work as well as use them.
 
 | | |
 |---|---|
-| Version | 2.31.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Version | 2.32.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
 | Algorithms | 683 algorithms and components across 23 library crates |
-| Tests | 1,552 unit tests, doctests and example builds; `cargo clippy` clean |
+| Tests | 1,555 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -115,14 +115,14 @@ of the `large_sizes` example; timings there vary by 20 % or more between runs), 
 | Inverse | 1.2× | 1.1× | 1.3× | 1.7× |
 | Cholesky | 1.5× | 0.8× | 0.9× | 1.2× |
 | Symmetric eigenproblem | 1.0× | 0.8× | 0.7× | 0.8× |
-| General eigenproblem | 1.0× | 1.7× | 2.1× | 3.3× |
+| General eigenproblem (2.32.0) | 1.0× | 1.2–1.4× | 1.1–1.3× | 1.8–1.9× |
 
 The general
-eigenproblem is the exception at larger sizes. The table above was measured before 2.21.0, which
-added aggressive early deflation: on a later test machine (single thread, minimum of 15 runs) that
-brought the general eigenproblem with eigenvectors from 2.3 to about 1.5 times LAPACK's time at
-n = 256 and from 3.3 to 2.3 times at n = 512. LAPACK's blocked multishift sweeps are not
-implemented here ([#9](https://github.com/jwkunz/lib_jsl/issues/9)). OpenBLAS's default multithreading is slower than its
+eigenproblem is the exception at the largest size. Its row is for 2.32.0, which added a blocked
+Hessenberg reduction, real-arithmetic eigenvectors and multi-bulge sweeps with matrix-multiply
+updates (the idea of LAPACK's `dlaqr5`): with eigenvectors it took 3.3 to about 1.9 times LAPACK's
+time at n = 1024 and 2.1 to about 1.2 times at n = 512 ([#9](https://github.com/jwkunz/lib_jsl/issues/9)).
+OpenBLAS's default multithreading is slower than its
 single-threaded mode at these sizes; the optional `threading` feature enables
 `matrixmultiply`'s threads, which pay off from a few hundred rows (see the `large_sizes`
 example in `crates/linalg_bench`). Reproduce with
@@ -195,11 +195,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.31 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.32 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases:**
-  2.32, general eigensolver performance ([#9](https://github.com/jwkunz/lib_jsl/issues/9));
   2.33, LU and inverse performance ([#10](https://github.com/jwkunz/lib_jsl/issues/10));
   2.34, the remaining `stats.sampling` methods ([#37](https://github.com/jwkunz/lib_jsl/issues/37));
   2.35, optimisation, ODE and interpolation follow-ups ([#43](https://github.com/jwkunz/lib_jsl/issues/43));

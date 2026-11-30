@@ -267,12 +267,68 @@ fn expand(points: &[Vec<f64>], hull: &mut Hull, eps: f64) {
 }
 // ANCHOR_END: quickhull
 
+/// Drops the hull vertices that are not extreme. A point on an edge or in the relative interior of a
+/// face of the hull can become a vertex of the simplicial facets (it was outside the hull while it was
+/// still growing); Qhull's facet merging removes it. A vertex is extreme exactly when the normals of
+/// the facets that meet there span `ℝᵈ` (otherwise they lie in the subspace orthogonal to the face the
+/// point is inside). When some are not, the hull is built again on the extreme points alone.
+fn drop_non_extreme(points: &[Vec<f64>], hull: Hull, eps: f64) -> Hull {
+    let d = hull.interior.len();
+    let n = points.len();
+    let spread = (0..d).map(|k| points.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max) - points.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)).fold(0.0f64, f64::max);
+    let tol = (5.0 * eps / spread.max(f64::MIN_POSITIVE)).max(1e-14);
+    let mut incident: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, f) in hull.facets.iter().enumerate().filter(|(_, f)| f.alive) {
+        for &v in &f.vertices {
+            incident[v].push(i);
+        }
+    }
+    let mut keep = vec![false; n];
+    let mut all = true;
+    for v in 0..n {
+        if incident[v].is_empty() {
+            continue;
+        }
+        let mut basis: Vec<Vec<f64>> = Vec::new();
+        for &fi in &incident[v] {
+            let mut x = hull.facets[fi].normal.clone();
+            for q in &basis {
+                let c = dot(q, &x);
+                x.iter_mut().zip(q).for_each(|(a, b)| *a -= c * b);
+            }
+            let nn = dot(&x, &x).sqrt();
+            if nn > tol {
+                basis.push(x.iter().map(|t| t / nn).collect());
+                if basis.len() == d {
+                    break;
+                }
+            }
+        }
+        keep[v] = basis.len() == d;
+        all &= keep[v];
+    }
+    if all || keep.iter().filter(|&&k| k).count() <= d {
+        return hull;
+    }
+    let ids: Vec<usize> = (0..n).filter(|&v| keep[v]).collect();
+    let sub_points: Vec<Vec<f64>> = ids.iter().map(|&v| points[v].clone()).collect();
+    match quickhull(&sub_points, eps) {
+        Ok(mut h) => {
+            for f in h.facets.iter_mut() {
+                f.vertices.iter_mut().for_each(|v| *v = ids[*v]);
+            }
+            h
+        }
+        Err(_) => hull,
+    }
+}
+
 /// A tolerance for "on the facet" from the size of the coordinates (Qhull's is similar).
 fn default_eps(points: &[Vec<f64>]) -> f64 {
     let d = points.first().map_or(1, |p| p.len());
     let m = points.iter().flat_map(|p| p.iter()).fold(0.0f64, |m, v| m.max(v.abs())).max(1e-300);
     let spread = (0..d).map(|k| points.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max) - points.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)).fold(0.0f64, f64::max);
-    1e2 * (d as f64) * f64::EPSILON * m.max(spread)
+    10.0 * (d as f64) * f64::EPSILON * m.max(spread)
 }
 
 fn factorial(k: usize) -> f64 {
@@ -388,7 +444,7 @@ impl ConvexHullNd {
         }
         let work = options.joggled(points);
         let eps = options.tolerance.unwrap_or_else(|| default_eps(&work));
-        let hull = quickhull(&work, eps)?;
+        let hull = drop_non_extreme(&work, quickhull(&work, eps)?, eps);
         Ok(Self::from_hull(points.to_vec(), work, hull, eps, options.clone()))
     }
 
@@ -458,6 +514,7 @@ impl ConvexHullNd {
             }
         }
         expand(&work, &mut hull, eps);
+        let hull = drop_non_extreme(&work, hull, eps);
         *self = Self::from_hull(points, work, hull, eps, self.options.clone());
         Ok(())
     }

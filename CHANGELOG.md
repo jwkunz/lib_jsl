@@ -19,6 +19,23 @@ All crates in the workspace share one version. The format follows
 - Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
   arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
 
+## [2.42.0] - 2026-11-30
+
+### Changed
+
+- `ConvexHullNd` handles degenerate input as Qhull's facet merging does: a point on an edge or in the relative interior of a
+  face is no longer a vertex (a vertex must be extreme: the normals of the facets meeting there must span the space), and
+  the hull is rebuilt on the extreme points when some were not. Lattices, a cube's surface and edges, and 2-D/3-D/4-D
+  point sets on faces now give SciPy's vertex counts, volumes and areas; this also holds after `add_points`.
+- The default tolerance for "on a facet" is `10·d·ε·max(extent)` (was `100·d·ε·…`), so two nearly parallel planes
+  1e-13 apart keep their vertices (SciPy 21, here 22 of 40 points; the old tolerance gave 19).
+- Facets stay simplices (`Qt`), so in four or more dimensions the number of simplices of a merged facet can differ from Qhull's
+  (a 5-cube: 228 here, 316 in SciPy); in 3-D it is fixed by the vertices and agrees.
+
+### Added
+
+- Tests against SciPy on 13 degenerate and nearly coplanar sets (`crates/geometry/tests/qhull_degenerate.rs`).
+
 ## [2.41.0] - 2026-11-29
 
 ### Added

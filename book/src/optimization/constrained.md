@@ -9,7 +9,7 @@
 | **Accuracy** | To the tolerance on the constraint violation and the optimality conditions; SQP converges superlinearly, the augmented Lagrangian method linearly in its outer iterations |
 | **Cost** | SQP: per iteration, gradients of $f$ and all constraints, a dense quadratic program and an $O(n^3)$ factorisation. Augmented Lagrangian: an unconstrained minimisation (L-BFGS) per outer iteration |
 | **Read first** | [Background: what a minimum looks like](index.md#background-what-a-minimum-looks-like), [Newton and quasi-Newton methods: Newton, BFGS and L-BFGS](newton-quasi-newton.md) |
-| **API** | [`sqp`](../../api/lib_jsl_optimization/constrained/fn.sqp.html), [`augmented_lagrangian`](../../api/lib_jsl_optimization/constrained/fn.augmented_lagrangian.html), [`ConstrainedProblem`](../../api/lib_jsl_optimization/constrained/trait.ConstrainedProblem.html), [`ConstrainedResult`](../../api/lib_jsl_optimization/constrained/struct.ConstrainedResult.html); [`cobyla`](../../api/lib_jsl_optimization/cobyla/fn.cobyla.html), [`cobyqa`](../../api/lib_jsl_optimization/cobyqa/fn.cobyqa.html), [`CobyqaOptions`](../../api/lib_jsl_optimization/cobyqa/struct.CobyqaOptions.html), [`trust_constr`](../../api/lib_jsl_optimization/trust_constr/fn.trust_constr.html), [`minimize_trust_krylov`](../../api/lib_jsl_optimization/trust_region/fn.minimize_trust_krylov.html), [`least_squares_lsmr`](../../api/lib_jsl_optimization/bounded/fn.least_squares_lsmr.html), [`lsmr`](../../api/lib_jsl_linalg/sparse/fn.lsmr.html) |
+| **API** | [`sqp`](../../api/lib_jsl_optimization/constrained/fn.sqp.html), [`augmented_lagrangian`](../../api/lib_jsl_optimization/constrained/fn.augmented_lagrangian.html), [`ConstrainedProblem`](../../api/lib_jsl_optimization/constrained/trait.ConstrainedProblem.html), [`ConstrainedResult`](../../api/lib_jsl_optimization/constrained/struct.ConstrainedResult.html); [`cobyla`](../../api/lib_jsl_optimization/cobyla/fn.cobyla.html), [`slsqp`](../../api/lib_jsl_optimization/slsqp/fn.slsqp.html), [`SlsqpOptions`](../../api/lib_jsl_optimization/slsqp/struct.SlsqpOptions.html), [`cobyqa`](../../api/lib_jsl_optimization/cobyqa/fn.cobyqa.html), [`CobyqaOptions`](../../api/lib_jsl_optimization/cobyqa/struct.CobyqaOptions.html), [`trust_constr`](../../api/lib_jsl_optimization/trust_constr/fn.trust_constr.html), [`minimize_trust_krylov`](../../api/lib_jsl_optimization/trust_region/fn.minimize_trust_krylov.html), [`least_squares_lsmr`](../../api/lib_jsl_optimization/bounded/fn.least_squares_lsmr.html), [`lsmr`](../../api/lib_jsl_linalg/sparse/fn.lsmr.html) |
 
 </div>
 
@@ -309,7 +309,7 @@ The library solves the linear ball-constrained subproblem as the limit of the st
 
 The references are from SciPy 1.17.1, written by `book/generator/data/make_opt216_refs.py`. The optima come from SLSQP at tolerance $10^{-14}$; for the first problem the minimum is known exactly:
 
-<p class="caption" id="tab-5-8"><strong>Table 5.8.</strong> COBYLA, COBYQA and trust-constr against SciPy.</p>
+<p class="caption" id="tab-5-8"><strong>Table 5.8.</strong> COBYLA, COBYQA, SLSQP and trust-constr against SciPy.</p>
 
 {{#include ../generated/optimization/opt216_constrained.md}}
 
@@ -320,6 +320,20 @@ The references are from SciPy 1.17.1, written by `book/generator/data/make_opt21
 ![Points at which COBYLA and trust-constr evaluate the Rosenbrock function](../generated/optimization/constrained_paths.svg)
 
 <p class="caption" id="fig-5-9"><strong>Figure 5.9.</strong> Where COBYLA and trust-constr evaluate the objective on the Rosenbrock problem in a disc. Both creep along the curved valley toward the boundary, where the minimum lies.</p>
+
+### SLSQP
+
+**SLSQP** (Kraft, 1988; SciPy's default method for constrained problems) is the sequential quadratic programming method of this chapter in the form that SciPy uses, and `shgo`'s local solver. `slsqp` takes the bounds as slices (or `None`) and the constraints from the problem's `inequalities` ($g \le 0$) and `equalities`, with the problem's gradient and Jacobians (central differences when it gives none).
+- Each iteration solves the quadratic program $\min \tfrac12 d^\top B d + \nabla f^\top d$ subject to the linearised constraints and to $x_l \le x + d \le x_u$, where $B$ is a positive definite BFGS approximation of the Hessian of the Lagrangian, started at the identity. The update uses the change of the Lagrangian's gradient with the multipliers of the last subproblem (the bounds' are left out) and Powell's damping, which mixes $y$ with $Bs$ when $s^\top y < 0.2\, s^\top B s$.
+- The step $\alpha d$ is chosen on the $\ell_1$ merit function $f + \sum_j \mu_j |c_j|$ (violations of the equalities and the inequalities), with weights $\mu_j = \max(|\lambda_j|, \tfrac12(\mu_j + |\lambda_j|))$ that follow the multipliers. The line search accepts a decrease of 0.1 of the predicted one and otherwise interpolates a quadratic, in at most ten tries.
+- When the linearised constraints cannot all hold, the constants of the constraints are scaled by a variable $\delta \in [0, 1]$ whose shortfall $1 - \delta$ is penalised heavily in the subproblem, so that the step goes as far toward feasibility as the linearisation allows. If the direction is not a descent direction of the merit function, or the line search fails, $B$ is reset to the identity once.
+- The run stops when the model predicts a decrease and a violation below `ftol` (default $10^{-6}$), or when the objective, or the point, changes by less than `ftol` with the violation below it; `maxiter` is 100.
+
+```rust,ignore
+{{#include ../../../crates/optimization/src/slsqp.rs:slsqp}}
+```
+
+Against SciPy 1.17 with analytic derivatives the library follows the same iterations: 34 iterations and 47 evaluations on Rosenbrock from $(-1.2, 1)$ in both (the same point to six digits); 5 and 5 on Hock and Schittkowski's no. 71; 11 and 11 on the largest box of surface area 6 (15 evaluations in both); 25 and 25 on Rosenbrock with bounds; 2 and 2 from $(1, 1)$ on the tutorial problem, which both end at its stationary point $(0, 0)$ (from $(-\tfrac12, 1)$ the library needs 5 iterations and SciPy 6). In the disc the library takes 24 against 27. A case built so that the linearisation is inconsistent (min $x + y$ between two circles, started at their common centre) takes 6 iterations from the origin and 10 from $(0.1, -0.05)$ in both. Table 5.8's SLSQP rows differ in the derivatives: the library's problems have none for the constraints, so both use finite differences.
 
 ### COBYQA
 

@@ -190,6 +190,7 @@ Crate `lib_jsl_optimization`: [API reference](../api/lib_jsl_optimization/index.
 - [Nonlinear conjugate gradient](optimization/gradient-methods.md#nonlinear-conjugate-gradients)
 - [Constrained optimisation (SQP, augmented Lagrangian)](optimization/constrained.md)
 - [COBYLA (derivative-free, linear approximations)](optimization/constrained.md#cobyla-and-trust-constr)
+- [SLSQP (sequential least-squares quadratic programming)](optimization/constrained.md#slsqp)
 - [COBYQA (derivative-free, quadratic models, bounds and nonlinear constraints)](optimization/constrained.md#cobyqa)
 - [trust-constr (Byrd-Omojokun SQP with an interior-point barrier)](optimization/constrained.md#cobyla-and-trust-constr)
 - [trust-krylov (GLTR Lanczos trust-region subproblems)](optimization/constrained.md#large-problems-trust-krylov-and-lsmr)

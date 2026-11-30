@@ -14,15 +14,15 @@ work as well as use them.
   implemented), written for advanced undergraduates.
 - **API reference:** <https://jwkunz.github.io/lib_jsl/api/>
 - **Catalogue:** the book's [catalogue of algorithms](https://jwkunz.github.io/lib_jsl/book/catalogue.html) lists everything the library
-  implements (690 items), grouped by subject, and what it deliberately does not cover.
+  implements (691 items), grouped by subject, and what it deliberately does not cover.
 
 ## Status
 
 | | |
 |---|---|
-| Version | 2.47.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
-| Algorithms | 690 algorithms and components across 23 library crates |
-| Tests | 1,599 unit tests, doctests and example builds; `cargo clippy` clean |
+| Version | 2.48.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Algorithms | 691 algorithms and components across 23 library crates |
+| Tests | 1,602 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -195,11 +195,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.47 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.48 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases**, from the smallest to the largest piece of work:
-  2.48, SLSQP ([#55](https://github.com/jwkunz/lib_jsl/issues/55));
   2.49, Qhull-style triangulation of merged facets and tie resolution ([#56](https://github.com/jwkunz/lib_jsl/issues/56)).
   Not scheduled: the sparse ordering gap against SuperLU's MMD (an attempt at better separators changed nothing, [#50](https://github.com/jwkunz/lib_jsl/issues/50)), the general eigensolver's gap against LAPACK (about 1.9× at n = 1024), and the HDF5 and other file-format limits, which are documented in the book.
 - **Known limitations** of recent features are listed in [#38](https://github.com/jwkunz/lib_jsl/issues/38).

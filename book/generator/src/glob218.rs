@@ -62,7 +62,9 @@ fn shgo_table(refs: &Refs) {
         let w = refs.get(&format!("shgo {name}"));
         let theirs: Vec<Vec<f64>> = w[2].chunks(d).map(|c| c.to_vec()).collect();
         let tol = 1e-6 * (hi - lo);
-        let dx = r.x.iter().zip(&w[0]).map(|(a, b)| (a - b).abs()).fold(0.0f64, f64::max);
+        // Equal minima (Himmelblau's four) come in either order: compare with the nearest of SciPy's minima.
+        let dist = |q: &[f64]| r.x.iter().zip(q).map(|(a, b)| (a - b).abs()).fold(0.0f64, f64::max);
+        let dx = theirs.iter().map(|q| dist(q)).chain(std::iter::once(dist(&w[0]))).fold(f64::INFINITY, f64::min);
         rows.push(vec![
             label.into(),
             format!("{:.6}", r.fun),

@@ -9,6 +9,7 @@ use lib_jsl_linalg::sparse::{CooMatrix, LsmrOptions, lsmr};
 use lib_jsl_optimization::bounded::{LeastSquaresOptions, Loss, least_squares_lsmr};
 use lib_jsl_optimization::cobyla::{CobylaOptions, cobyla};
 use lib_jsl_optimization::cobyqa::{CobyqaOptions, cobyqa};
+use lib_jsl_optimization::slsqp::{SlsqpOptions, slsqp};
 use lib_jsl_optimization::constrained::{ConstrainedOptions, ConstrainedProblem};
 use lib_jsl_optimization::trust_constr::trust_constr;
 use lib_jsl_optimization::trust_region::{TrustRegionOptions, minimize_trust_krylov};
@@ -109,6 +110,14 @@ fn constrained_table(refs: &Refs) {
             format!("COBYQA: {label}"),
             format!("{} ({} evaluations)", fmt_diff(max_diff(&r.x, &opt[0])), r.nfev),
             format!("{} ({} evaluations)", fmt_diff(max_diff(&s[0], &opt[0])), s[1][1]),
+        ]);
+        let p = Problem { name, trail: RefCell::new(Vec::new()) };
+        let r = slsqp(&p, start(name), None, None, SlsqpOptions::new(1e-12, 500)).unwrap();
+        let s = refs.get(&format!("{name} slsqp"));
+        rows.push(vec![
+            format!("SLSQP: {label}"),
+            format!("{} ({} iterations)", fmt_diff(max_diff(&r.x, &opt[0])), r.nit),
+            format!("{} ({} iterations)", fmt_diff(max_diff(&s[0], &opt[0])), s[1][1]),
         ]);
         let p = Problem { name, trail: RefCell::new(Vec::new()) };
         let r = trust_constr(&p, start(name), ConstrainedOptions { tolerance: 1e-8, max_iterations: 3000 }).unwrap();

@@ -19,6 +19,16 @@ All crates in the workspace share one version. The format follows
 - Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
   arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
 
+## [2.48.0] - 2026-11-30
+
+### Added
+
+- `optimization::slsqp::slsqp`: SLSQP, SciPy's default method for constrained problems and `shgo`'s local solver: a BFGS-approximated quadratic program with the bounds and the linearised constraints at each step, Powell's damping, the ℓ₁ merit function with multiplier-following weights and a safeguarded line search, a relaxation of subproblems whose linearised constraints are inconsistent, and SciPy's tolerances (`ftol`, `maxiter`). Compared with SciPy 1.17 on Rosenbrock (34 iterations and 47 evaluations in both), HS071 (5 and 5), the box of surface area 6 (11 and 11), Rosenbrock with bounds (25 and 25), the tutorial problem (2 and 2, the same stationary point), and a case with inconsistent linearisations (6 and 10 iterations in both); in the disc 24 against 27 and on the tutorial from (−½, 1) 5 against 6. `SlsqpOptions`, `SlsqpResult` (with the multipliers, `nfev`, `njev`, `nit` and a status) and the book's table of constrained solvers has SLSQP rows.
+
+### Changed
+
+- `shgo` solves its local problems with `slsqp` (the box as its bounds) instead of `sqp` with the box as inequalities, as SciPy does.
+
 ## [2.47.0] - 2026-11-30
 
 ### Added

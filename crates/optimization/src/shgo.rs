@@ -3,7 +3,8 @@
 //!
 //! See the book entry [Global and combinatorial optimisation](https://jwkunz.github.io/lib_jsl/book/optimization/shgo-qap.html).
 
-use crate::constrained::{ConstrainedOptions, ConstrainedProblem, sqp};
+use crate::constrained::{ConstrainedOptions, ConstrainedProblem};
+use crate::slsqp::{SlsqpOptions, slsqp};
 use lib_jsl_core::ErrorsJSL;
 use lib_jsl_geometry::algorithms::hull_nd::DelaunayNd;
 use lib_jsl_random::quasi_random::SobolSequence;
@@ -29,7 +30,7 @@ pub struct ShgoOptions {
     /// Iterations: with simplicial sampling each refines the complex; with Sobol sampling each adds `n`
     /// points of the sequence.
     pub iters: usize,
-    /// Tolerances of the local SQP solves.
+    /// Tolerances of the local SLSQP solves (`tolerance` is SLSQP's `ftol`).
     pub local: ConstrainedOptions,
 }
 
@@ -67,41 +68,6 @@ pub struct ShgoResult {
     pub minimizers: Vec<Vec<f64>>,
 }
 
-/// The problem with the box added as inequalities.
-struct Boxed<'a, P: ConstrainedProblem> {
-    p: &'a P,
-    lo: &'a [f64],
-    hi: &'a [f64],
-}
-
-impl<P: ConstrainedProblem> ConstrainedProblem for Boxed<'_, P> {
-    fn objective(&self, x: &[f64]) -> f64 {
-        self.p.objective(x)
-    }
-    fn gradient(&self, x: &[f64]) -> Vec<f64> {
-        self.p.gradient(x)
-    }
-    fn equalities(&self, x: &[f64]) -> Vec<f64> {
-        self.p.equalities(x)
-    }
-    fn equality_jacobian(&self, x: &[f64]) -> Vec<Vec<f64>> {
-        self.p.equality_jacobian(x)
-    }
-    fn inequalities(&self, x: &[f64]) -> Vec<f64> {
-        let mut g = self.p.inequalities(x);
-        g.extend(x.iter().zip(self.lo).map(|(v, l)| l - v));
-        g.extend(x.iter().zip(self.hi).map(|(v, h)| v - h));
-        g
-    }
-    fn inequality_jacobian(&self, x: &[f64]) -> Vec<Vec<f64>> {
-        let n = x.len();
-        let mut j = self.p.inequality_jacobian(x);
-        j.extend((0..n).map(|i| (0..n).map(|k| if k == i { -1.0 } else { 0.0 }).collect()));
-        j.extend((0..n).map(|i| (0..n).map(|k| if k == i { 1.0 } else { 0.0 }).collect()));
-        j
-    }
-}
-
 /// Fills `nbrs` with the edges of the Delaunay triangulation of `pts` (in one dimension, of adjacent points).
 fn fill_neighbours(nbrs: &mut [Vec<usize>], pts: &[Vec<f64>]) -> Result<(), ErrorsJSL> {
     if pts[0].len() == 1 {
@@ -136,7 +102,7 @@ fn fill_neighbours(nbrs: &mut [Vec<usize>], pts: &[Vec<f64>]) -> Result<(), Erro
 /// Delaunay-triangulated. A
 /// sample whose value is lower than at all its neighbours in the triangulation is a
 /// *minimiser*: it approximates a local minimum, and the number of them estimates the number of
-/// basins (the rank of the complex's homology, in the language of the paper). A local SQP solve
+/// basins (the rank of the complex's homology, in the language of the paper). A local SLSQP solve
 /// is started from each minimiser in order of value, and the distinct results are returned with
 /// the best of them.
 pub fn shgo<P: ConstrainedProblem>(problem: &P, lower: &[f64], upper: &[f64], options: ShgoOptions) -> Result<ShgoResult, ErrorsJSL> {
@@ -220,25 +186,27 @@ pub fn shgo<P: ConstrainedProblem>(problem: &P, lower: &[f64], upper: &[f64], op
     }
     let mut minimizers: Vec<usize> = (0..pts.len()).filter(|&i| vals[i].is_finite() && !nbrs[i].is_empty() && nbrs[i].iter().all(|&j| vals[i] < vals[j])).collect();
     minimizers.sort_by(|&a, &b| vals[a].total_cmp(&vals[b]));
-    let boxed = Boxed { p: problem, lo: lower, hi: upper };
+    let local = SlsqpOptions::new(options.local.tolerance, options.local.max_iterations);
     let mut xl: Vec<Vec<f64>> = Vec::new();
     let mut funl: Vec<f64> = Vec::new();
     let mut nlfev = 0;
     for &m in &minimizers {
         nlfev += 1;
-        let r = sqp(&boxed, pts[m].clone(), options.local)?;
-        if r.constraint_violation > 1e-6 {
+        let r = slsqp(problem, pts[m].clone(), Some(lower), Some(upper), local)?;
+        if r.maxcv > 1e-6 || !r.fun.is_finite() {
             continue;
         }
         let scale = lower.iter().zip(upper).map(|(l, h)| h - l).fold(0.0f64, f64::max);
-        let dup = xl.iter().any(|x| x.iter().zip(&r.parameters).map(|(a, b)| (a - b).abs()).fold(0.0f64, f64::max) <= 1e-6 * scale);
+        let dup = xl.iter().any(|x| x.iter().zip(&r.x).map(|(a, b)| (a - b).abs()).fold(0.0f64, f64::max) <= 1e-6 * scale);
         if !dup {
-            xl.push(r.parameters);
-            funl.push(r.objective_value);
+            xl.push(r.x);
+            funl.push(r.fun);
         }
     }
     let mut order: Vec<usize> = (0..xl.len()).collect();
-    order.sort_by(|&a, &b| funl[a].total_cmp(&funl[b]));
+    // Minima that tie to 1e-8 keep the order in which their minimisers were found (as SciPy's list does), so that
+    // the "best" of equal minima does not depend on rounding noise.
+    order.sort_by(|&a, &b| (funl[a] * 1e8).round().total_cmp(&(funl[b] * 1e8).round()));
     let xl: Vec<Vec<f64>> = order.iter().map(|&i| xl[i].clone()).collect();
     let funl: Vec<f64> = order.iter().map(|&i| funl[i]).collect();
     let (x, fun) = match xl.first() {

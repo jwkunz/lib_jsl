@@ -33,3 +33,4 @@ pub mod trust_constr;
 pub mod qap;
 pub mod shgo;
 pub mod cobyqa;
+pub mod slsqp;

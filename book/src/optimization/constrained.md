@@ -290,7 +290,7 @@ The augmented Lagrangian outer iteration:
 
 SciPy offers two further constrained methods, and the library now has both.
 
-**COBYLA** (Powell, 1994) needs no derivatives. It keeps a simplex of $n + 1$ points and the linear functions that interpolate the objective and each constraint on it. Each step minimises the linear objective subject to the linear constraints within a ball of radius $\rho$. If the linearised constraints cannot all be met in the ball, it first minimises their largest violation. Points are compared by the merit $f + \mu \max_i(-c_i)_+$, with $\mu$ raised whenever a step would not reduce it. Geometry steps keep the simplex well shaped, and $\rho$ halves when steps stop paying off, down to `rhoend`.
+**COBYLA** (Powell, 1994) needs no derivatives. It keeps a simplex of $n + 1$ points and the linear functions that interpolate the objective and each constraint on it. Each step minimises the linear objective subject to the linear constraints within a ball of radius $\rho$. If the linearised constraints cannot all be met in the ball, it first minimises their largest violation. Points are compared by the merit $f + \mu \max_i(-c_i)_+$, with $\mu$ raised whenever a step would not reduce it. Geometry steps keep the simplex well shaped (no vertex farther than $2.1\Delta$ from the base, none closer than $\Delta/4$ to the opposite face), and the vertex that a new point replaces is the one with the largest barycentric weight of the new point, the farthest among the well-weighted ones. The trust-region radius $\Delta$ is separate from the accuracy radius $\rho$: it doubles the length of a successful step and halves after a poor one, and only when it is down at $\rho$, with a well-shaped simplex, is $\rho$ halved, down to `rhoend`. $\mu$ is lowered with $\rho$ so that it does not stay large after the constraints have been met.
 
 The library solves the linear ball-constrained subproblem as the limit of the strictly convex QP $\min g^\top d + \tfrac{\mu_q}{2}\|d\|^2$, with $\mu_q$ found by bisection so that $\|d\| = \rho$. Powell instead uses a purpose-built active-set method.
 
@@ -313,8 +313,8 @@ The references are from SciPy 1.17.1, written by `book/generator/data/make_opt21
 
 {{#include ../generated/optimization/opt216_constrained.md}}
 
-- On the first problem, from $(1, 1)$, SciPy's COBYLA stops at $(0.34, 0)$ with $f = 0$. That point lies on the constraint $x_1 \ge 0$ but is not the minimum, $f = -\tfrac12$ at $(-1/\sqrt2, 1/\sqrt2)$, which the library's COBYLA finds.
-- On the Rosenbrock problem, both COBYLAs use up SciPy's default budget of 1000 evaluations before converging. With more room, SciPy's needs 1304 evaluations and the library's 4905. The difference comes from Powell's more careful choice of which vertex to replace and of when to lower $\mu$, which the library simplifies.
+- On the first problem, from $(1, 1)$, SciPy's COBYLA stops at $(0.34, 0)$ with $f = 0$. Every point $(a, 0)$ with $a > 0$ satisfies the optimality conditions (the gradient $(0, a)$ is a multiple of the constraint's), and neither method is led away from the line; the library stops at $(0.10, 0)$. The minimum, $f = -\tfrac12$ at $(-1/\sqrt2, 1/\sqrt2)$, is found from other starts (the test uses $(-0.5, 1)$).
+- On the Rosenbrock problem, both COBYLAs use up SciPy's default budget of 1000 evaluations before converging. With more room, SciPy's needs 1304 evaluations in the table's reference (about 1160 with SciPy 1.17's current COBYLA) and the library's 1367; before 2.42 it needed 4905, because the radius only ever shrank, so the creep along the curved valley took thousands of steps of a millimetre. The test checks that it stays under 2000.
 - trust-constr reaches the optima to $10^{-6}$ or better in both libraries.
 
 ![Points at which COBYLA and trust-constr evaluate the Rosenbrock function](../generated/optimization/constrained_paths.svg)

@@ -20,9 +20,9 @@ work as well as use them.
 
 | | |
 |---|---|
-| Version | 2.42.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Version | 2.43.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
 | Algorithms | 689 algorithms and components across 23 library crates |
-| Tests | 1,585 unit tests, doctests and example builds; `cargo clippy` clean |
+| Tests | 1,586 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -195,11 +195,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.42 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.43 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases**, from the smallest to the largest piece of work:
-  2.43, Powell's `cobyla` and `shgo` simplicial sampling ([#52](https://github.com/jwkunz/lib_jsl/issues/52));
   2.44, `bisplrep` knot placement ([#53](https://github.com/jwkunz/lib_jsl/issues/53));
   2.45, COBYQA ([#54](https://github.com/jwkunz/lib_jsl/issues/54)).
   Not scheduled: the sparse ordering gap against SuperLU's MMD (an attempt at better separators changed nothing, [#50](https://github.com/jwkunz/lib_jsl/issues/50)), the general eigensolver's gap against LAPACK (about 1.9× at n = 1024), and the HDF5 and other file-format limits, which are documented in the book.

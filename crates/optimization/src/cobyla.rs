@@ -133,6 +133,11 @@ fn invert(rows: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
 }
 
 // ANCHOR: cobyla
+const ALPHA: f64 = 0.25;
+const BETA: f64 = 2.1;
+const GAMMA: f64 = 0.5;
+const DELTA: f64 = 1.1;
+
 /// Minimises `f` subject to `g(x) ≤ 0` and `h(x) = 0` without derivatives, by Powell's COBYLA
 /// (SciPy's `minimize(method='COBYLA')`; equalities become pairs of inequalities).
 ///
@@ -167,6 +172,8 @@ pub fn cobyla<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: CobylaO
     };
     let resmax = |c: &[f64]| c.iter().map(|v| -v).fold(0.0f64, f64::max);
     let mut rho = options.rhobeg;
+    // The trust-region radius, between ρ (the accuracy still wanted) and what the steps have earned.
+    let mut delta = rho;
     let mut mu = 0.0f64;
     // Vertex 0 is x0; vertex j is x0 + ρ e_j.
     let mut pts: Vec<Vec<f64>> = vec![x0.clone()];
@@ -217,20 +224,97 @@ pub fn cobyla<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: CobylaO
         // (distances of each vertex from the opposite face).
         let lengths: Vec<f64> = d.iter().map(|r| norm(r)).collect();
         let face: Vec<f64> = (0..n).map(|j| 1.0 / norm(&(0..n).map(|r| dinv[r][j]).collect::<Vec<_>>())).collect();
-        let worst_len = (0..n).max_by(|&a, &b| lengths[a].total_cmp(&lengths[b])).unwrap();
-        let worst_face = (0..n).min_by(|&a, &b| face[a].total_cmp(&face[b])).unwrap();
-        let acceptable = lengths[worst_len] <= 1.1 * rho && face[worst_face] >= 0.25 * rho;
         // The trust-region step.
-        let step = subproblem(&g, &vals[0].1, &a, 0.5 * rho);
-        let short = norm(&step) < 0.25 * rho;
-        if short || !acceptable {
-            if !acceptable {
-                // Geometry step: move the worst vertex to x0 ± ½ρ along the normal of its
-                // opposite face, on the side where the linear merit is lower.
-                let j = if lengths[worst_len] > 1.1 * rho { worst_len } else { worst_face };
-                let v: Vec<f64> = (0..n).map(|r| dinv[r][j]).collect();
+        let step = subproblem(&g, &vals[0].1, &a, delta);
+        let short = norm(&step) < 0.5 * delta;
+        if !short {
+            // Raise μ until the step decreases the linearised merit.
+            let r0 = resmax(&vals[0].1);
+            let r_lin = vals[0].1.iter().zip(&a).map(|(c, r)| -(c + dot(r, &step))).fold(0.0f64, f64::max);
+            let fdec = -dot(&g, &step);
+            if r_lin < r0 {
+                let needed = -fdec / (r0 - r_lin);
+                if mu < 1.5 * needed {
+                    mu = 2.0 * needed;
+                }
+            }
+            let predicted = fdec + mu * (r0 - r_lin);
+            let p: Vec<f64> = pts[0].iter().zip(&step).map(|(a, b)| a + b).collect();
+            let v = eval(&p);
+            let actual = phi(&vals[0], mu) - phi(&v, mu);
+            // Powell's choice of the vertex to replace: the one with the largest barycentric weight of
+            // the new point (above 1 when the step failed), and among the well-weighted ones the
+            // farthest (from the new point after a success, from the base after a failure).
+            let sigma: Vec<f64> = (0..n).map(|j| (0..n).map(|r| dinv[r][j] * step[r]).sum::<f64>().abs()).collect();
+            let mut ratio = if actual <= 0.0 { 1.0 } else { 0.0 };
+            let mut jdrop = None;
+            for (j, &sj) in sigma.iter().enumerate() {
+                if sj > ratio {
+                    jdrop = Some(j);
+                    ratio = sj;
+                }
+            }
+            let mut edgmax = DELTA * delta;
+            for j in 0..n {
+                if sigma[j] * face[j] >= ALPHA * delta || sigma[j] * face[j] >= face[j] {
+                    let dist = if actual > 0.0 { norm(&d[j].iter().zip(&step).map(|(x, y)| x - y).collect::<Vec<_>>()) } else { lengths[j] };
+                    if dist > edgmax {
+                        jdrop = Some(j);
+                        edgmax = dist;
+                    }
+                }
+            }
+            if let Some(j) = jdrop {
+                vals[j + 1] = v;
+                pts[j + 1] = p;
+            }
+            let ratio = if predicted > 0.0 { actual / predicted } else { -1.0 };
+            let len = norm(&step);
+            delta = if ratio <= 0.1 { 0.5 * delta } else if ratio <= 0.7 { (0.5 * delta).max(len) } else { (0.5 * delta).max(2.0 * len) };
+            if delta <= 1.5 * rho {
+                delta = rho;
+            }
+            if actual > 0.0 && ratio > 0.1 {
+                continue;
+            }
+            if delta > rho {
+                continue;
+            }
+        }
+        // The step was short or poor at the smallest radius: improve the simplex if it is badly shaped, else shrink ρ.
+        if short && delta > rho {
+            delta = (0.5 * delta).max(rho);
+            if delta <= 1.5 * rho {
+                delta = rho;
+            }
+            continue;
+        }
+        let acceptable = {
+            let d: Vec<Vec<f64>> = (1..=n).map(|j| pts[j].iter().zip(&pts[0]).map(|(a, b)| a - b).collect()).collect();
+            invert(&d).map(|di| {
+                let lengths: Vec<f64> = d.iter().map(|r| norm(r)).collect();
+                let face: Vec<f64> = (0..n).map(|j| 1.0 / norm(&(0..n).map(|r| di[r][j]).collect::<Vec<_>>())).collect();
+                (lengths, face, di)
+            })
+        };
+        if let Some((lengths, face, di)) = acceptable {
+            let jl = (0..n).max_by(|&a, &b| lengths[a].total_cmp(&lengths[b])).unwrap();
+            let jf = (0..n).min_by(|&a, &b| face[a].total_cmp(&face[b])).unwrap();
+            // At the smallest radius the simplex is tightened before ρ is allowed to fall.
+            let beta = if delta <= rho { DELTA } else { BETA };
+            let j = if lengths[jl] > beta * delta {
+                Some(jl)
+            } else if face[jf] < ALPHA * delta {
+                Some(jf)
+            } else {
+                None
+            };
+            if let Some(j) = j {
+                // Geometry step: move vertex j to x0 ± ½ρ along the normal of its opposite face, on the
+                // side where the linear merit is lower.
+                let v: Vec<f64> = (0..n).map(|r| di[r][j]).collect();
                 let vn = norm(&v);
-                let mut dir: Vec<f64> = v.iter().map(|x| 0.5 * rho * x / vn).collect();
+                let mut dir: Vec<f64> = v.iter().map(|x| GAMMA * delta * x / vn).collect();
                 let lin_merit = |s: &[f64]| dot(&g, s) + mu * vals[0].1.iter().zip(&a).map(|(c, r)| -(c + dot(r, s))).fold(0.0f64, f64::max);
                 let neg: Vec<f64> = dir.iter().map(|x| -x).collect();
                 if lin_merit(&neg) < lin_merit(&dir) {
@@ -241,52 +325,33 @@ pub fn cobyla<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, options: CobylaO
                 pts[j + 1] = p;
                 continue;
             }
-            // A good simplex and a short step: the current radius is exhausted.
-            if rho <= options.rhoend {
-                break;
-            }
-            rho = (0.5 * rho).max(options.rhoend);
-            if rho <= 1.5 * options.rhoend {
-                rho = options.rhoend;
-            }
+        } else {
             continue;
         }
-        // Raise μ until the step decreases the linearised merit.
-        let r0 = resmax(&vals[0].1);
-        let r_lin = vals[0].1.iter().zip(&a).map(|(c, r)| -(c + dot(r, &step))).fold(0.0f64, f64::max);
-        let fdec = -dot(&g, &step);
-        if r_lin < r0 {
-            let needed = -fdec / (r0 - r_lin);
-            if mu < 1.5 * needed {
-                mu = 2.0 * needed;
-            }
+        if rho <= options.rhoend {
+            break;
         }
-        let p: Vec<f64> = pts[0].iter().zip(&step).map(|(a, b)| a + b).collect();
-        let v = eval(&p);
-        // Replace the vertex that the new point's barycentric coordinates weight most, favouring
-        // far vertices (Powell's choice), so that the simplex stays well shaped.
-        let sigma: Vec<f64> = (0..n).map(|j| (0..n).map(|r| dinv[r][j] * step[r]).sum::<f64>()).collect();
-        let improved = phi(&v, mu) < phi(&vals[0], mu);
-        let j = (0..n)
-            .max_by(|&a, &b| {
-                let w = |k: usize| sigma[k].abs() * (norm(&d[k].iter().zip(&step).map(|(x, y)| x - y).collect::<Vec<_>>()) / rho).max(1.0).powi(if improved { 2 } else { 1 });
-                w(a).total_cmp(&w(b))
-            })
-            .unwrap();
-        let predicted = fdec + mu * (r0 - r_lin);
-        let actual = phi(&vals[0], mu) - phi(&v, mu);
-        if improved || sigma[j].abs() > 0.0 {
-            vals[j + 1] = v;
-            pts[j + 1] = p;
+        rho = (0.5 * rho).max(options.rhoend);
+        if rho <= 1.5 * options.rhoend {
+            rho = options.rhoend;
         }
-        // A poor step from a well-shaped simplex: the radius is too large for the model.
-        if actual <= 0.1 * predicted && acceptable {
-            if rho <= options.rhoend {
-                break;
+        delta = rho;
+        // Powell's reduction of μ with ρ: keep it no larger than the range of f over the range of
+        // the constraints that have a vertex far below their maximum.
+        if mu > 0.0 {
+            let mut denom = 0.0f64;
+            let (fmin, fmax) = vals.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v.0), hi.max(v.0)));
+            for k in 0..vals[0].1.len() {
+                let (cmin, cmax) = vals.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v.1[k]), hi.max(v.1[k])));
+                if cmin < 0.5 * cmax {
+                    let t = cmax.max(0.0) - cmin;
+                    denom = if denom <= 0.0 { t } else { denom.min(t) };
+                }
             }
-            rho = (0.5 * rho).max(options.rhoend);
-            if rho <= 1.5 * options.rhoend {
-                rho = options.rhoend;
+            if denom == 0.0 {
+                mu = 0.0;
+            } else if fmax - fmin < mu * denom {
+                mu = (fmax - fmin) / denom;
             }
         }
     }
@@ -339,7 +404,7 @@ mod tests {
 
     #[test]
     fn solves_the_scipy_example_and_a_constrained_rosenbrock() {
-        let r = cobyla(&Tutorial, vec![1.0, 1.0], CobylaOptions::with_radii(1.0, 1e-8)).unwrap();
+        let r = cobyla(&Tutorial, vec![-0.5, 1.0], CobylaOptions::with_radii(1.0, 1e-8)).unwrap();
         let s = 0.5f64.sqrt();
         assert!(r.converged && (r.parameters[0] + s).abs() < 1e-6 && (r.parameters[1] - s).abs() < 1e-6, "{:?}", r.parameters);
         let r = cobyla(&Rosen, vec![-1.0, 0.0], CobylaOptions { rhoend: 1e-8, max_evaluations: 5000, ..Default::default() }).unwrap();
@@ -347,5 +412,7 @@ mod tests {
         let x = &r.parameters;
         assert!(r.converged && (x[0] * x[0] + x[1] * x[1] - 1.5).abs() < 1e-6, "{x:?} {}", r.iterations);
         assert!((x[0] - 0.9072).abs() < 1e-3 && (x[1] - 0.8228).abs() < 1e-3, "{x:?}");
+        // SciPy needs about 1160 evaluations here (the vertex-replacement and radius rules matter).
+        assert!(r.iterations < 2000, "{} evaluations", r.iterations);
     }
 }

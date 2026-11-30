@@ -19,6 +19,17 @@ All crates in the workspace share one version. The format follows
 - Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
   arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
 
+## [2.43.0] - 2026-11-30
+
+### Added
+
+- `shgo` simplicial sampling, SciPy's default: `ShgoSampling::{Simplicial, Sobol}` in `ShgoOptions` (`ShgoOptions::simplicial(iters)`; `with_samples` keeps Sobol sampling). The corners and centre of the box are triangulated and refined by edge midpoints; vertices violating an inequality stay in the complex with value +∞. Himmelblau's four minima are resolved by the fourth iteration.
+
+### Changed
+
+- `cobyla` follows Powell's rules for the simplex and the penalty, with a trust-region radius separate from ρ (as in the reimplementation SciPy ships from 1.16): the vertex replaced is the one with the largest barycentric weight of the new point, geometry is acceptable up to 2.1Δ and Δ/4, μ is lowered with ρ, and Δ grows after good steps. The constrained Rosenbrock problem took 4905 evaluations and now takes 1367 (SciPy: 1304 in the book's reference). From (1, 1) the first test problem now stops on the line x₁ = 0 (where every point satisfies the optimality conditions, as in SciPy) instead of at the minimum.
+- `ShgoOptions` has a `sampling` field, and the default is simplicial.
+
 ## [2.42.0] - 2026-11-30
 
 ### Changed

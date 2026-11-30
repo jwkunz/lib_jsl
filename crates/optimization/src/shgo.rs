@@ -1,5 +1,5 @@
 //! Simplicial homology global optimisation (Endres, Sandrock and Focke, 2018; SciPy's `shgo`
-//! with `sampling_method='sobol'`).
+//! with `sampling_method='simplicial'` (the default) or `'sobol'`).
 //!
 //! See the book entry [Global and combinatorial optimisation](https://jwkunz.github.io/lib_jsl/book/optimization/shgo-qap.html).
 
@@ -8,13 +8,26 @@ use lib_jsl_core::ErrorsJSL;
 use lib_jsl_geometry::algorithms::hull_nd::DelaunayNd;
 use lib_jsl_random::quasi_random::SobolSequence;
 
-/// Options for [`shgo`], with SciPy's defaults for Sobol sampling.
+/// How [`shgo`] samples the box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ShgoSampling {
+    /// SciPy's default: the `2^d` corners and the centre of the box, triangulated, and refined at each further
+    /// iteration by adding the midpoints of all edges. Practical up to about six variables.
+    Simplicial,
+    /// The first `n · iters` points of the (unscrambled) Sobol sequence, triangulated once.
+    Sobol,
+}
+
+/// Options for [`shgo`], with SciPy's defaults (simplicial sampling, one iteration).
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct ShgoOptions {
-    /// Sampling points per iteration.
+    pub sampling: ShgoSampling,
+    /// Sampling points per iteration (Sobol sampling only).
     pub n: usize,
-    /// Iterations: each adds `n` points of the sequence and re-triangulates.
+    /// Iterations: with simplicial sampling each refines the complex; with Sobol sampling each adds `n`
+    /// points of the sequence.
     pub iters: usize,
     /// Tolerances of the local SQP solves.
     pub local: ConstrainedOptions,
@@ -22,13 +35,19 @@ pub struct ShgoOptions {
 
 impl Default for ShgoOptions {
     fn default() -> Self {
-        ShgoOptions { n: 100, iters: 1, local: ConstrainedOptions { tolerance: 1e-10, max_iterations: 200 } }
+        ShgoOptions { sampling: ShgoSampling::Simplicial, n: 100, iters: 1, local: ConstrainedOptions { tolerance: 1e-10, max_iterations: 200 } }
     }
 }
 
 impl ShgoOptions {
+    /// Sobol sampling with `n` points per iteration.
     pub fn with_samples(n: usize, iters: usize) -> Self {
-        ShgoOptions { n, iters, ..Default::default() }
+        ShgoOptions { sampling: ShgoSampling::Sobol, n, iters, ..Default::default() }
+    }
+
+    /// Simplicial sampling with `iters` refinements.
+    pub fn simplicial(iters: usize) -> Self {
+        ShgoOptions { iters, ..Default::default() }
     }
 }
 
@@ -83,43 +102,9 @@ impl<P: ConstrainedProblem> ConstrainedProblem for Boxed<'_, P> {
     }
 }
 
-// ANCHOR: shgo
-/// Finds the global minimum of `problem` in the box `[lower, upper]` (with its inequality and
-/// equality constraints) by simplicial homology global optimisation with Sobol sampling.
-///
-/// The box is sampled with the first `n · iters` points of the (unscrambled) Sobol sequence,
-/// samples violating an inequality are dropped, and the rest are Delaunay-triangulated. A
-/// sample whose value is lower than at all its neighbours in the triangulation is a
-/// *minimiser*: it approximates a local minimum, and the number of them estimates the number of
-/// basins (the rank of the complex's homology, in the language of the paper). A local SQP solve
-/// is started from each minimiser in order of value, and the distinct results are returned with
-/// the best of them.
-pub fn shgo<P: ConstrainedProblem>(problem: &P, lower: &[f64], upper: &[f64], options: ShgoOptions) -> Result<ShgoResult, ErrorsJSL> {
-    let d = lower.len();
-    if d == 0 || upper.len() != d || lower.iter().zip(upper).any(|(l, u)| l.is_nan() || u.is_nan() || l >= u) {
-        return Err(ErrorsJSL::InvalidInputRange("need finite bounds with lower < upper"));
-    }
-    let mut sobol = SobolSequence::new(d)?;
-    let total = options.n * options.iters.max(1);
-    let mut pts = Vec::new();
-    let mut vals = Vec::new();
-    let mut nfev = 0;
-    for _ in 0..total {
-        let u = sobol.next_point();
-        let x: Vec<f64> = u.iter().zip(lower.iter().zip(upper)).map(|(t, (l, h))| l + t * (h - l)).collect();
-        if problem.inequalities(&x).iter().any(|g| *g > 0.0) {
-            continue;
-        }
-        nfev += 1;
-        vals.push(problem.objective(&x));
-        pts.push(x);
-    }
-    if pts.len() < d + 2 {
-        return Err(ErrorsJSL::InvalidInputRange("too few feasible sampling points; increase n"));
-    }
-    // Neighbours in the triangulation (in 1-D, adjacent samples).
-    let mut nbrs: Vec<Vec<usize>> = vec![Vec::new(); pts.len()];
-    if d == 1 {
+/// Fills `nbrs` with the edges of the Delaunay triangulation of `pts` (in one dimension, of adjacent points).
+fn fill_neighbours(nbrs: &mut [Vec<usize>], pts: &[Vec<f64>]) -> Result<(), ErrorsJSL> {
+    if pts[0].len() == 1 {
         let mut order: Vec<usize> = (0..pts.len()).collect();
         order.sort_by(|&a, &b| pts[a][0].total_cmp(&pts[b][0]));
         for w in order.windows(2) {
@@ -127,7 +112,7 @@ pub fn shgo<P: ConstrainedProblem>(problem: &P, lower: &[f64], upper: &[f64], op
             nbrs[w[1]].push(w[0]);
         }
     } else {
-        let tri = DelaunayNd::new(&pts)?;
+        let tri = DelaunayNd::new(pts)?;
         for s in &tri.simplices {
             for &a in s {
                 for &b in s {
@@ -138,7 +123,102 @@ pub fn shgo<P: ConstrainedProblem>(problem: &P, lower: &[f64], upper: &[f64], op
             }
         }
     }
-    let mut minimizers: Vec<usize> = (0..pts.len()).filter(|&i| !nbrs[i].is_empty() && nbrs[i].iter().all(|&j| vals[i] < vals[j])).collect();
+    Ok(())
+}
+
+// ANCHOR: shgo
+/// Finds the global minimum of `problem` in the box `[lower, upper]` (with its inequality and
+/// equality constraints) by simplicial homology global optimisation.
+///
+/// The box is sampled either by a simplicial complex (the corners and centre of the box, refined `iters − 1`
+/// times by the midpoints of all edges; vertices violating an inequality get the value +∞) or by the first
+/// `n · iters` points of the (unscrambled) Sobol sequence (infeasible ones dropped); the vertices are
+/// Delaunay-triangulated. A
+/// sample whose value is lower than at all its neighbours in the triangulation is a
+/// *minimiser*: it approximates a local minimum, and the number of them estimates the number of
+/// basins (the rank of the complex's homology, in the language of the paper). A local SQP solve
+/// is started from each minimiser in order of value, and the distinct results are returned with
+/// the best of them.
+pub fn shgo<P: ConstrainedProblem>(problem: &P, lower: &[f64], upper: &[f64], options: ShgoOptions) -> Result<ShgoResult, ErrorsJSL> {
+    let d = lower.len();
+    if d == 0 || upper.len() != d || lower.iter().zip(upper).any(|(l, u)| l.is_nan() || u.is_nan() || l >= u) {
+        return Err(ErrorsJSL::InvalidInputRange("need finite bounds with lower < upper"));
+    }
+    let feasible = |x: &[f64]| !problem.inequalities(x).iter().any(|g| *g > 0.0);
+    let mut pts: Vec<Vec<f64>> = Vec::new();
+    let mut vals: Vec<f64> = Vec::new();
+    let mut nfev = 0;
+    let mut nbrs: Vec<Vec<usize>>;
+    match options.sampling {
+        ShgoSampling::Sobol => {
+            let mut sobol = SobolSequence::new(d)?;
+            let total = options.n * options.iters.max(1);
+            for _ in 0..total {
+                let u = sobol.next_point();
+                let x: Vec<f64> = u.iter().zip(lower.iter().zip(upper)).map(|(t, (l, h))| l + t * (h - l)).collect();
+                if !feasible(&x) {
+                    continue;
+                }
+                nfev += 1;
+                vals.push(problem.objective(&x));
+                pts.push(x);
+            }
+            if pts.len() < d + 2 {
+                return Err(ErrorsJSL::InvalidInputRange("too few feasible sampling points; increase n"));
+            }
+            nbrs = vec![Vec::new(); pts.len()];
+            fill_neighbours(&mut nbrs, &pts)?;
+        }
+        ShgoSampling::Simplicial => {
+            if d > 8 {
+                return Err(ErrorsJSL::InvalidInputRange("simplicial sampling is limited to 8 variables; use Sobol sampling"));
+            }
+            // The corners and the centre; infeasible vertices stay in the complex (with value +∞) so that
+            // the triangulation covers the whole box, and are never minimisers.
+            let mut all: Vec<Vec<f64>> = (0..1usize << d).map(|c| (0..d).map(|k| if c >> k & 1 == 1 { upper[k] } else { lower[k] }).collect()).collect();
+            all.push(lower.iter().zip(upper).map(|(l, h)| 0.5 * (l + h)).collect());
+            let scale = lower.iter().zip(upper).map(|(l, h)| h - l).fold(0.0f64, f64::max);
+            let mut done = 0;
+            let mut level = 1;
+            loop {
+                vals.extend((done..all.len()).map(|i| {
+                    if feasible(&all[i]) {
+                        nfev += 1;
+                        problem.objective(&all[i])
+                    } else {
+                        f64::INFINITY
+                    }
+                }));
+                done = all.len();
+                nbrs = vec![Vec::new(); all.len()];
+                fill_neighbours(&mut nbrs, &all)?;
+                if level >= options.iters.max(1) {
+                    break;
+                }
+                level += 1;
+                // Refinement: the midpoint of every edge.
+                let mut added: Vec<Vec<f64>> = Vec::new();
+                for i in 0..all.len() {
+                    for &j in nbrs[i].iter().filter(|&&j| j > i) {
+                        let m: Vec<f64> = all[i].iter().zip(&all[j]).map(|(a, b)| 0.5 * (a + b)).collect();
+                        if !all.iter().chain(&added).any(|q| q.iter().zip(&m).all(|(a, b)| (a - b).abs() <= 1e-9 * scale)) {
+                            added.push(m);
+                        }
+                    }
+                }
+                if added.is_empty() {
+                    break;
+                }
+                all.extend(added);
+            }
+            let finite: Vec<usize> = (0..all.len()).filter(|&i| vals[i].is_finite()).collect();
+            if finite.is_empty() {
+                return Err(ErrorsJSL::InvalidInputRange("no feasible vertex in the box"));
+            }
+            pts = all;
+        }
+    }
+    let mut minimizers: Vec<usize> = (0..pts.len()).filter(|&i| vals[i].is_finite() && !nbrs[i].is_empty() && nbrs[i].iter().all(|&j| vals[i] < vals[j])).collect();
     minimizers.sort_by(|&a, &b| vals[a].total_cmp(&vals[b]));
     let boxed = Boxed { p: problem, lo: lower, hi: upper };
     let mut xl: Vec<Vec<f64>> = Vec::new();
@@ -164,7 +244,7 @@ pub fn shgo<P: ConstrainedProblem>(problem: &P, lower: &[f64], upper: &[f64], op
     let (x, fun) = match xl.first() {
         Some(x) => (x.clone(), funl[0]),
         None => {
-            let b = (0..pts.len()).min_by(|&a, &b| vals[a].total_cmp(&vals[b])).unwrap();
+            let b = (0..pts.len()).filter(|&i| vals[i].is_finite()).min_by(|&a, &b| vals[a].total_cmp(&vals[b])).unwrap();
             (pts[b].clone(), vals[b])
         }
     };
@@ -190,5 +270,30 @@ mod tests {
         // All four global minima, each with f = 0.
         let four = r.funl.iter().filter(|f| f.abs() < 1e-8).count();
         assert_eq!(four, 4, "{:?} {:?}", r.xl, r.funl);
+    }
+
+    #[test]
+    fn simplicial_sampling_refines_towards_the_four_minima() {
+        let one = shgo(&Himmelblau, &[-5.0, -5.0], &[5.0, 5.0], ShgoOptions::simplicial(1)).unwrap();
+        // The first complex (corners and centre: 5 points) resolves no more than one basin.
+        assert_eq!(one.nfev, 5);
+        assert!(!one.xl.is_empty() && one.xl.len() <= 1);
+        let r = shgo(&Himmelblau, &[-5.0, -5.0], &[5.0, 5.0], ShgoOptions::simplicial(4)).unwrap();
+        assert!(r.fun.abs() < 1e-10);
+        let more = shgo(&Himmelblau, &[-5.0, -5.0], &[5.0, 5.0], ShgoOptions::simplicial(4)).unwrap();
+        let four = more.funl.iter().filter(|f| f.abs() < 1e-8).count();
+        assert_eq!(four, 4, "{:?}", more.xl);
+        // With a constraint that removes two basins.
+        struct Half;
+        impl ConstrainedProblem for Half {
+            fn objective(&self, x: &[f64]) -> f64 {
+                Himmelblau.objective(x)
+            }
+            fn inequalities(&self, x: &[f64]) -> Vec<f64> {
+                vec![-x[0]]
+            }
+        }
+        let r = shgo(&Half, &[-5.0, -5.0], &[5.0, 5.0], ShgoOptions::simplicial(4)).unwrap();
+        assert!(r.xl.iter().all(|x| x[0] >= -1e-6) && r.xl.len() >= 2, "{:?}", r.xl);
     }
 }

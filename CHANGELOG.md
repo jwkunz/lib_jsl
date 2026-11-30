@@ -19,6 +19,16 @@ All crates in the workspace share one version. The format follows
 - Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
   arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
 
+## [2.45.0] - 2026-11-30
+
+### Added
+
+- `optimization::cobyqa::cobyqa`: COBYQA, SciPy's newer derivative-free method for bounds and nonlinear equality and inequality constraints. Quadratic models of the objective and every constraint interpolate `2n + 1` points (up to `(n + 1)(n + 2)/2` with `npt`), updated by minimum-Frobenius-norm steps; each iteration takes a Byrd–Omojokun step (normal step for the linearised constraints, tangential step for the Lagrangian model, second-order correction), judged on an ℓ₂ merit function with an adaptive penalty and multiplier estimates, with geometry steps that keep the interpolation set well posed. Options `CobyqaOptions` (`rhobeg`, `rhoend`, `max_evaluations`, `max_iterations`, `npt`, `feasibility_tol`, `target`) and a `CobyqaResult` with the exit status. Variables with equal bounds are removed. Compared with SciPy 1.17 on the tutorial, Rosenbrock-in-a-disc and HS071 problems (same optimum to 1e-8; 37/100/58 evaluations against SciPy's 37/110/53), on unconstrained Rosenbrock (150 against 144) and on a bounded sphere (29 against 29).
+
+### Changed
+
+- The book's constrained-optimisation table compares COBYQA with SciPy's.
+
 ## [2.44.0] - 2026-11-30
 
 ### Changed

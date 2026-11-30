@@ -9,7 +9,7 @@
 | **Accuracy** | To the tolerance on the constraint violation and the optimality conditions; SQP converges superlinearly, the augmented Lagrangian method linearly in its outer iterations |
 | **Cost** | SQP: per iteration, gradients of $f$ and all constraints, a dense quadratic program and an $O(n^3)$ factorisation. Augmented Lagrangian: an unconstrained minimisation (L-BFGS) per outer iteration |
 | **Read first** | [Background: what a minimum looks like](index.md#background-what-a-minimum-looks-like), [Newton and quasi-Newton methods: Newton, BFGS and L-BFGS](newton-quasi-newton.md) |
-| **API** | [`sqp`](../../api/lib_jsl_optimization/constrained/fn.sqp.html), [`augmented_lagrangian`](../../api/lib_jsl_optimization/constrained/fn.augmented_lagrangian.html), [`ConstrainedProblem`](../../api/lib_jsl_optimization/constrained/trait.ConstrainedProblem.html), [`ConstrainedResult`](../../api/lib_jsl_optimization/constrained/struct.ConstrainedResult.html); [`cobyla`](../../api/lib_jsl_optimization/cobyla/fn.cobyla.html), [`trust_constr`](../../api/lib_jsl_optimization/trust_constr/fn.trust_constr.html), [`minimize_trust_krylov`](../../api/lib_jsl_optimization/trust_region/fn.minimize_trust_krylov.html), [`least_squares_lsmr`](../../api/lib_jsl_optimization/bounded/fn.least_squares_lsmr.html), [`lsmr`](../../api/lib_jsl_linalg/sparse/fn.lsmr.html) |
+| **API** | [`sqp`](../../api/lib_jsl_optimization/constrained/fn.sqp.html), [`augmented_lagrangian`](../../api/lib_jsl_optimization/constrained/fn.augmented_lagrangian.html), [`ConstrainedProblem`](../../api/lib_jsl_optimization/constrained/trait.ConstrainedProblem.html), [`ConstrainedResult`](../../api/lib_jsl_optimization/constrained/struct.ConstrainedResult.html); [`cobyla`](../../api/lib_jsl_optimization/cobyla/fn.cobyla.html), [`cobyqa`](../../api/lib_jsl_optimization/cobyqa/fn.cobyqa.html), [`CobyqaOptions`](../../api/lib_jsl_optimization/cobyqa/struct.CobyqaOptions.html), [`trust_constr`](../../api/lib_jsl_optimization/trust_constr/fn.trust_constr.html), [`minimize_trust_krylov`](../../api/lib_jsl_optimization/trust_region/fn.minimize_trust_krylov.html), [`least_squares_lsmr`](../../api/lib_jsl_optimization/bounded/fn.least_squares_lsmr.html), [`lsmr`](../../api/lib_jsl_linalg/sparse/fn.lsmr.html) |
 
 </div>
 
@@ -309,7 +309,7 @@ The library solves the linear ball-constrained subproblem as the limit of the st
 
 The references are from SciPy 1.17.1, written by `book/generator/data/make_opt216_refs.py`. The optima come from SLSQP at tolerance $10^{-14}$; for the first problem the minimum is known exactly:
 
-<p class="caption" id="tab-5-8"><strong>Table 5.8.</strong> COBYLA and trust-constr against SciPy.</p>
+<p class="caption" id="tab-5-8"><strong>Table 5.8.</strong> COBYLA, COBYQA and trust-constr against SciPy.</p>
 
 {{#include ../generated/optimization/opt216_constrained.md}}
 
@@ -320,6 +320,22 @@ The references are from SciPy 1.17.1, written by `book/generator/data/make_opt21
 ![Points at which COBYLA and trust-constr evaluate the Rosenbrock function](../generated/optimization/constrained_paths.svg)
 
 <p class="caption" id="fig-5-9"><strong>Figure 5.9.</strong> Where COBYLA and trust-constr evaluate the objective on the Rosenbrock problem in a disc. Both creep along the curved valley toward the boundary, where the minimum lies.</p>
+
+### COBYQA
+
+**COBYQA** (Ragonneau, 2022; SciPy's `minimize(method='COBYQA')`) is Powell's successor to COBYLA with quadratic instead of linear models, for problems with bounds and nonlinear equality and inequality constraints, and no derivatives.
+- The objective and every constraint get a quadratic model that interpolates their values at $2n + 1$ points (up to $(n+1)(n+2)/2$ with `npt`). Among the models that do, the one is taken whose Hessian differs least in the Frobenius norm from the previous model. That is the solution of one symmetric linear system of order $\text{npt} + n + 1$ for each function, with the same matrix, which the code factors by its eigendecomposition and reuses. A new point replaces the one that keeps the system best conditioned (the largest weighted Lagrange-polynomial determinant), and the base point of the models is moved to the best point when the two drift apart.
+- A step is Byrd and Omojokun's, as in trust-constr but with the models: a *normal* step of at most $0.8\Delta$ reduces the violation of the linearised constraints within the bounds (by a truncated conjugate-gradient method on the slack form, with an improving search along the boundary), and a *tangential* step in the null space of the active linearisations reduces the model of the Lagrangian within what is left of the radius. A second-order correction follows a normal step that raised the merit function.
+- Points are compared by the merit $f + \sigma \|c_+\|_2$ with the penalty $\sigma$ raised to twice a multiplier-based threshold when it is below $1.5$ times that threshold, and lowered when the resolution $\rho$ falls. The multipliers come from a bound-constrained least-squares fit to the model gradient.
+- When a step is short or fails, geometry steps replace the point farthest from the best by one that maximises its Lagrange polynomial (a Cauchy-type step and a search along the lines to the other points), so that the models stay valid. $\rho$ falls from `rhobeg` to `rhoend`, first by factors of ten and then, near the end, by square roots.
+
+`cobyqa` takes the variables' bounds as slices (or `None`) and the constraints from the problem's `inequalities` ($g \le 0$) and `equalities`; variables with equal bounds are removed. It differs from SciPy's in using no linear-constraint shortcut: linear constraints are modelled like nonlinear ones, which is exact. SciPy's option for scaling the variables to the unit box is not implemented.
+
+```rust,ignore
+{{#include ../../../crates/optimization/src/cobyqa.rs:cobyqa}}
+```
+
+Against SciPy 1.17's COBYQA (the rows of Table 5.8 that start with COBYQA, run to $\rho_{\text{end}} = 10^{-8}$), the library reaches the same optimum to $10^{-8}$ with 37, 100 and 58 evaluations, SciPy with 37, 110 and 53. On the unconstrained Rosenbrock function from $(-1.2, 1)$ the library needs 150 against SciPy's 144, and on a bounded weighted sphere both need 29. The counts are close, not equal: the eigendecomposition and the pivoted QR of the active constraints are computed by different routines, and where two choices tie (a point to drop, an active constraint to release) rounding picks differently. On Hock and Schittkowski's no. 71 at SciPy's default tolerance, SciPy stops with a constraint violation of $4\times10^{-4}$ (`success = False`), the library at $2\times10^{-10}$.
 
 ### Large problems: trust-krylov and LSMR
 

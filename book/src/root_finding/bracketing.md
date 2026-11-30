@@ -130,6 +130,18 @@ $$
 x_4 = x_3 + (x_3 - x_1)\,\frac{\operatorname{sign}(f_1 - f_2)\,f_3}{\sqrt{f_3^2 - f_1 f_2}} .
 $$
 
+**Where the formula comes from.** Let $h = x_3 - x_1 = x_2 - x_3$ and $t = e^{Qh}$, so that
+$g_1 = f_1e^{Qx_3}/t$, $g_3 = f_3e^{Qx_3}$ and $g_2 = f_2e^{Qx_3}t$. Three equally spaced values lie on a
+line when the middle one is the average of the outer two, $g_3 = \tfrac12(g_1 + g_2)$. Dividing by
+$e^{Qx_3}$, this is $2f_3 = f_1/t + f_2t$, that is $f_2t^2 - 2f_3t + f_1 = 0$, with roots
+$t = (f_3 + \sigma\sqrt D)/f_2$, where $D = f_3^2 - f_1f_2$ and $\sigma = \pm1$. On a bracket $f_1f_2 < 0$, so
+$\sqrt D > |f_3|$ and exactly one root is positive: the one with $\sigma = \operatorname{sign}f_2$. The
+line through the three points has slope $(g_2 - g_1)/(2h)$ and passes through $(x_3, g_3)$, so it
+crosses zero at $x_4 = x_3 - 2hg_3/(g_2 - g_1)$. In terms of $f$, $g_2 - g_1 = e^{Qx_3}(f_2t - f_1/t)$,
+and $f_1/t = f_3 - \sigma\sqrt D$ (use $f_1f_2 = f_3^2 - D$), so $f_2t - f_1/t = 2\sigma\sqrt D$. Hence
+$x_4 = x_3 - \sigma h f_3/\sqrt D$. Since $f_1$ and $f_2$ have opposite signs,
+$-\operatorname{sign}f_2 = \operatorname{sign}(f_1 - f_2)$, which is the formula above.
+
 4. Evaluate $f(x_4)$ and form the new bracket from $x_4$ and whichever neighbouring point has the
    opposite sign.
 

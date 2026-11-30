@@ -87,8 +87,17 @@ and put that node back in the queue. When one node remains, it is the root. In t
 above, C and D (1/8 each) are joined first into a node of weight 1/4; that node and B (1/4) are
 joined into one of weight 1/2; and that is joined with A. The result is the code in the table.
 
-Why is the greedy choice right? An exchange argument shows that the two least likely symbols can always be
-siblings at the deepest level of an optimal tree, so the greedy merge is optimal. Ties are broken by the smallest symbol in each subtree, so encoder and decoder build the same tree from the stored frequencies.
+Why is the greedy choice right? Two facts. First, the two least likely symbols can always be siblings at the
+deepest level of an optimal tree. Suppose a less likely symbol $x$ sits shallower, at depth $d_x$, than a more
+likely symbol $y$ at depth $d_y > d_x$. Swapping them changes the average length from
+$p_xd_x + p_yd_y$ to $p_xd_y + p_yd_x$, a change of $(p_x - p_y)(d_y - d_x) \le 0$, so the swap never hurts.
+Repeating it puts the least likely symbols at the greatest depth, and in an optimal tree every leaf has a
+sibling leaf (otherwise its parent could be replaced by the leaf, shortening the code), so the two deepest
+leaves can be taken to be siblings. Second, merging those two into one symbol of probability $p_a + p_b$
+leaves a code for one fewer symbol whose average length is smaller by exactly $p_a + p_b$ (the pair is
+now one step shorter), whatever the rest of the tree is. So an optimal tree for the original problem is an
+optimal tree for the merged one with the pair split again, and induction on the number of symbols proves
+that the greedy merge is optimal. Ties are broken by the smallest symbol in each subtree, so encoder and decoder build the same tree from the stored frequencies.
 
 ### Arithmetic coding
 

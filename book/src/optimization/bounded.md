@@ -81,7 +81,7 @@ v_i = \begin{cases} u_i - x_i, & g_i < 0, \\ x_i - l_i, & g_i > 0, \\ 1, & \text
 $$
 
 In the scaled variables the trust region is an ellipsoid that flattens against an approaching bound, so steps slow down instead of
-crossing it. A diagonal term $\operatorname{diag}(\mathbf g \circ \mathbf v')$ keeps the model consistent with the scaling. The scaled problem is solved exactly through an SVD of the
+crossing it. A diagonal term $\operatorname{diag}(\mathbf g \circ \mathbf v')$ (where $\circ$ is the entrywise product, and $v'_i$ is the derivative of $v_i$ with respect to $x_i$, equal to $-1$, $1$ or $0$ in the three cases above) keeps the model consistent with the scaling. The scaled problem is solved exactly through an SVD of the
 augmented Jacobian, by Moré's Levenberg-Marquardt iteration. If the step still leaves the box, three candidates are compared by
 their model value: the step truncated at the bound, its **reflection** off the bound (which keeps moving in the free directions), and a scaled
 gradient step. The method converges when the scaled gradient $\|\mathbf v \circ \mathbf g\|_\infty$ is small. That measure is zero at a KKT point, because each active variable has $v_i = 0$.

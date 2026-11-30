@@ -64,8 +64,10 @@ $$
 w_1 + w_2 = 2, \quad w_1 x_1 + w_2 x_2 = 0, \quad w_1 x_1^2 + w_2 x_2^2 = \tfrac{2}{3}, \quad w_1 x_1^3 + w_2 x_2^3 = 0.
 $$
 
-By symmetry $x_2 = -x_1$ and $w_1 = w_2 = 1$, and then $2x_1^2 = 2/3$ gives
-$x_{1,2} = \mp 1/\sqrt{3}$. Two well-placed points integrate every cubic exactly, which Simpson's
+Try the symmetric choice $x_2 = -x_1$, $w_1 = w_2$. The second and fourth equations then hold
+automatically (odd powers cancel), the first gives $w_1 = w_2 = 1$, and the third, $2x_1^2 = 2/3$,
+gives $x_{1,2} = \mp 1/\sqrt{3}$. This is the only solution up to swapping the two points, as the
+orthogonality argument below shows. Two well-placed points integrate every cubic exactly, which Simpson's
 rule needs three points to do. Solving these nonlinear moment equations directly becomes hopeless
 for larger $n$. The structure behind the solution is orthogonality.
 

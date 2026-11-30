@@ -63,8 +63,10 @@ main diagonal and the two diagonals beside it. [Householder reflections](qr.md#h
 achieve it. In the QR factorisation a reflection applied from the left zeroes a column below the
 diagonal. Here each reflection must be applied from both sides, $H A H$, to keep the
 transformation a similarity, and so it is designed to zero the column below the *sub*diagonal;
-applying it from the right then leaves those zeros intact and, by symmetry, zeroes the matching
-part of the row. After $n - 2$ reflections $Q^{\mathsf H}AQ = T$ is tridiagonal, at a cost of
+applying it from the right then leaves those zeros intact (it mixes only columns $2, \ldots, n$,
+so the first column is not touched). The result $HAH$ is again Hermitian, so zeros in the part of
+the column below the subdiagonal are mirrored by zeros in the matching part of the row to the
+right of the superdiagonal. After $n - 2$ reflections $Q^{\mathsf H}AQ = T$ is tridiagonal, at a cost of
 $\tfrac43n^3$ flops. For a complex Hermitian matrix, a diagonal unitary scaling then makes the
 off-diagonal of $T$ real and non-negative, so the rest of the work is in real arithmetic.
 

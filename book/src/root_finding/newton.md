@@ -176,6 +176,14 @@ $$
 e_{k+1} \approx C\,e_k\,e_{k-1}, \qquad C = \frac{f''(r)}{2f'(r)} .
 $$
 
+To see where this comes from, note that the secant line is the linear interpolant $p$ of $f$ at $x_{k-1}$ and $x_k$,
+and $x_{k+1}$ is its root. The interpolation error formula (see
+[polynomial interpolation](../interpolation/polynomial.md)) at the point $r$ says
+$f(r) - p(r) = \tfrac12 f''(\xi)(r - x_k)(r - x_{k-1})$, and $f(r) = 0$, so
+$p(r) = -\tfrac12 f''(\xi)\,e_ke_{k-1}$. Near the root $p$ is close to a line of slope $f'(r)$, and $p(x_{k+1}) = 0$, so
+$p(r) \approx f'(r)(r - x_{k+1}) = -f'(r)\,e_{k+1}$. Equating the two expressions for $p(r)$ gives
+$e_{k+1} \approx \frac{f''(r)}{2f'(r)}\,e_ke_{k-1}$.
+
 The new error is the product of the *two* previous errors, not the square of the last. To find the
 order, suppose $e_{k+1} \approx K e_k^{\,p}$ for some power $p$. The same relation one step earlier,
 $e_k \approx K e_{k-1}^{\,p}$, gives $e_{k-1} \propto e_k^{1/p}$. Substituting this into the right side,

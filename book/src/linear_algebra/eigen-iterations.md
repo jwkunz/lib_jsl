@@ -167,9 +167,15 @@ preserved too.
 vectors at once, re-orthonormalising them after each multiplication so that they do not all
 collapse onto the dominant eigenvector. This is **subspace iteration**: the first vector
 converges to the dominant eigenvector, the first two span the dominant two-dimensional
-invariant subspace, and so on. It can be shown that the accumulated product $Q_1Q_2\cdots Q_k$ of the QR
+invariant subspace, and so on. The accumulated product $Q_1Q_2\cdots Q_k$ of the QR
 algorithm is exactly the orthonormal basis that subspace iteration produces from the identity
-matrix. Consequently $A_k$ converges to a diagonal matrix (for symmetric $A$) or an upper triangular one
+matrix. To see this, write one step as $A_k = Q_kR_k$, $A_{k+1} = R_kQ_k = Q_k^{\mathsf H}A_kQ_k$. By induction,
+$A_{k+1} = (Q_1\cdots Q_k)^{\mathsf H}A\,(Q_1\cdots Q_k)$, and
+$A^k = (Q_1\cdots Q_k)(R_k\cdots R_1)$: this is $A = Q_1R_1$ for $k = 1$, and if it holds for $k - 1$ then
+$A^k = A\,(Q_1\cdots Q_{k-1})(R_{k-1}\cdots R_1)$, where the first formula (with $k - 1$ steps) gives
+$A\,(Q_1\cdots Q_{k-1}) = (Q_1\cdots Q_{k-1})A_k = (Q_1\cdots Q_{k-1})\,Q_kR_k$.
+So $Q_1\cdots Q_k$ is the orthonormal factor of the QR factorisation of $A^k$, which is what
+orthonormalising the columns of $A^kI$ (subspace iteration) gives. Consequently $A_k$ converges to a diagonal matrix (for symmetric $A$) or an upper triangular one
 (in general), with the eigenvalues on the diagonal in order of decreasing magnitude. The entry in
 position $(i, j)$ below the diagonal decays like $|\lambda_i/\lambda_j|^k$.
 
@@ -178,8 +184,10 @@ eigenvalues are close in magnitude, and not at all for eigenvalues of equal magn
 
 **Shifts make it fast.** The remedy is the same as before. The **shifted** QR algorithm factors
 $A_k - \mu_kI = Q_kR_k$ and sets $A_{k+1} = R_kQ_k + \mu_kI$, which is still a similarity
-transformation. It turns out that the last row of the iteration behaves like inverse iteration
-with shift $\mu_k$. With a shift close to an eigenvalue, the off-diagonal entries of the last row
+transformation. The last row of the iteration behaves like inverse iteration
+with shift $\mu_k$. To see why, note that $A_k - \mu_kI = Q_kR_k$ gives $Q_k^{\mathsf H} = R_k(A_k - \mu_kI)^{-1}$, and the
+last row of the upper triangular $R_k$ is $r_{nn}\mathbf e_n^{\mathsf T}$, so the last row of $Q_k^{\mathsf H}$ is
+$r_{nn}\mathbf e_n^{\mathsf T}(A_k - \mu_kI)^{-1}$: one step of inverse iteration with shift $\mu_k$, started from $\mathbf e_n$. With a shift close to an eigenvalue, the off-diagonal entries of the last row
 fall to zero in a few steps, leaving that eigenvalue isolated in the bottom corner. It is then
 **deflated**: set aside as converged, while the iteration continues on the leading
 $(n - 1) \times (n - 1)$ block.
@@ -293,7 +301,7 @@ The shifted QR algorithm with deflation:
 <details>
 <summary>Hints and answers</summary>
 
-1. Write $\mathbf x = \mathbf v_1 + \delta\mathbf w$ with $\mathbf w \perp \mathbf v_1$. Then $\rho(\mathbf x) = (\lambda_1 + \delta^2\mathbf w^{\mathsf T}A\mathbf w)/(1 + \delta^2\mathbf w^{\mathsf T}\mathbf w) = \lambda_1 + O(\delta^2)$, because the cross terms vanish by symmetry.
+1. Write $\mathbf x = \mathbf v_1 + \delta\mathbf w$ with $\mathbf w \perp \mathbf v_1$. Then $\rho(\mathbf x) = (\lambda_1 + \delta^2\mathbf w^{\mathsf T}A\mathbf w)/(1 + \delta^2\mathbf w^{\mathsf T}\mathbf w) = \lambda_1 + O(\delta^2)$, because the cross term $2\delta\,\mathbf v_1^{\mathsf T}A\mathbf w = 2\delta\,(A\mathbf v_1)^{\mathsf T}\mathbf w = 2\delta\lambda_1\mathbf v_1^{\mathsf T}\mathbf w$ vanishes, since $A$ is symmetric and $\mathbf w \perp \mathbf v_1$.
 2. A rotation changes only rows and columns $p, q$ and preserves the Frobenius norm. It sets $a_{pq}$ to 0 and leaves $a_{pp}^2 + a_{qq}^2 + 2a_{pq}^2$ unchanged, so the off-diagonal sum of squares drops by exactly $2a_{pq}^2$ (counting both $a_{pq}$ and $a_{qp}$).
 3. $A_{k+1} = R_kQ_k = Q_k^{\mathsf T}(Q_kR_k)Q_k = Q_k^{\mathsf T}A_kQ_k$. For the product, induct: $Q_1\cdots Q_kR_k\cdots R_1 = Q_1\cdots Q_{k-1}A_kR_{k-1}\cdots R_1$ and $A_k = Q_{k-1}^{\mathsf T}\cdots Q_1^{\mathsf T}AQ_1\cdots Q_{k-1}$.
 4. For $A = \begin{pmatrix}0&1\\1&0\end{pmatrix}$, $Q = A$ and $R = I$, so $RQ = A$: a fixed point that is not diagonal. Convergence needs eigenvalues of different moduli; a shift $\mu$ makes $|1 - \mu| \ne |-1 - \mu|$.

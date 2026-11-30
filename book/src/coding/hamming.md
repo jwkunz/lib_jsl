@@ -30,7 +30,7 @@ The vocabulary of the subject is introduced here and used throughout the chapter
   that was sent than to any other, so that many errors can be *corrected* by choosing the nearest
   codeword.
 - A code is **linear** if the bitwise sum (XOR) of any two codewords is again a codeword.
-  Arithmetic on bits is modulo 2 throughout: $1 + 1 = 0$. A linear code can be described by a
+  Arithmetic on bits is modulo 2 throughout: $1 + 1 = 0$. (This arithmetic, on the two elements $0$ and $1$, is called $\mathrm{GF}(2)$, the Galois field of two elements; the later entries use that name.) A linear code can be described by a
   **parity-check matrix** $H$: a word $c$ is a codeword exactly when $Hc = 0$, that is, when it
   passes every parity check (each row of $H$ lists a set of positions whose bits must sum to 0).
 - If the received word is $r = c + e$, where $e$ has a 1 wherever an error occurred, its

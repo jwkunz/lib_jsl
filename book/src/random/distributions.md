@@ -94,8 +94,10 @@ The reason is easiest to see backwards. Take two independent standard normals an
 as the coordinates of a point in the plane. Their joint density is proportional to
 $e^{-(z_1^2 + z_2^2)/2} = e^{-r^2/2}$, which depends only on the distance $r$ from the origin. So
 the direction of the point is uniform over the circle, and independent of its distance. As for
-the distance, changing to polar coordinates shows that $R^2$ has an exponential distribution
-with mean 2. Both ingredients are easy to sample: the angle is $2\pi U_2$, and by inversion the
+the distance, integrate the density over the disc of radius $r$ in polar coordinates, where the area element is
+$r\,dr\,d\theta$: the probability that the point lies within distance $r$ is
+$\frac1{2\pi}\int_0^{2\pi}\!\int_0^r e^{-s^2/2}s\,ds\,d\theta = 1 - e^{-r^2/2}$, so $P(R^2 > t) = e^{-t/2}$: $R^2$ has an
+exponential distribution with mean 2. Both ingredients are easy to sample: the angle is $2\pi U_2$, and by inversion the
 squared radius is $-2\ln U_1$. Converting the polar coordinates back to Cartesian ones gives the
 formulas above.
 

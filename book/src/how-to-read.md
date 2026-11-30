@@ -64,10 +64,41 @@ frequency responses and transfer functions.
 - Vectors are bold lower-case ($\mathbf x$), matrices upper-case ($A$); $A^{\mathsf T}$ is the
   transpose and $A^{\mathsf H}$ the conjugate transpose. $\lVert\mathbf x\rVert$ is the Euclidean
   length unless a subscript says otherwise.
+- $A^*$ is also used for the conjugate transpose $A^{\mathsf H}$ in the control and filtering chapters; for real matrices both are the plain transpose.
 - $O(n^2)$ applied to a cost means "at most a constant times $n^2$ operations for large $n$". A
   **flop** is one floating-point arithmetic operation.
 - The imaginary unit is $i$, except in the signal-processing and electromagnetics chapters,
   which follow engineering practice and write $j$.
+
+### Symbols used without comment
+
+The following are used throughout, and are not explained again where they occur. Where a symbol has a
+second meaning in some chapter, the entry says so at the place where it first appears.
+
+| Symbol | Meaning |
+|---|---|
+| $\mathbb R$, $\mathbb C$, $\mathbb Z$ | the real numbers, the complex numbers, the integers |
+| $\sum$, $\prod$ | sum and product over the range written below and above the sign |
+| $\partial f/\partial x$ | the partial derivative of $f$ with respect to $x$, the other variables held fixed |
+| $\nabla f$ | the **gradient** of $f$: the vector of its partial derivatives, pointing uphill. In optimisation $\nabla^2 f$ is the **Hessian** (the matrix of second partial derivatives); in the chapters on differential equations it is the **Laplacian** $\sum_i \partial^2 f/\partial x_i^2$ |
+| $\Delta$ | a change, as in $\Delta t$; in optimisation the radius of a trust region |
+| $\dot x$ | the derivative of $x$ with respect to time |
+| $\hat x$, $\bar x$, $\tilde x$ | an estimate or approximation of $x$; the average (or centroid) of the $x$ values; a transformed or perturbed $x$. $\hat{\mathbf u}$ can also mean a unit vector |
+| $x \sim N(\mu, \sigma^2)$ | $x$ is *distributed as* a normal variable with mean $\mu$ and variance $\sigma^2$. In asymptotics, $a_n \sim b_n$ means that $a_n/b_n \to 1$ |
+| $a \propto b$ | $a$ is proportional to $b$ |
+| $\mathbb E[X]$, $\operatorname{Var}X$, $\operatorname{Cov}(X, Y)$ | expected value, variance and covariance of random variables |
+| $\lceil x\rceil$, $\lfloor x\rfloor$ | $x$ rounded up, rounded down |
+| $a \equiv b \pmod m$, $a \bmod m$ | $a - b$ is a multiple of $m$; the remainder of $a$ divided by $m$ |
+| $\binom nk$ | the number of ways to choose $k$ items from $n$: $n!/(k!(n-k)!)$ |
+| $\delta_{ij}$ | the Kronecker delta: 1 if $i = j$ and 0 otherwise |
+| $\operatorname{tr}A$, $\operatorname{diag}(\mathbf d)$ | the trace of $A$ (the sum of its diagonal entries); the diagonal matrix with $\mathbf d$ on its diagonal |
+| $\operatorname{sign}x$, $\operatorname{span}\{\mathbf v_i\}$ | $-1$, $0$ or $+1$ by the sign of $x$; all linear combinations of the vectors $\mathbf v_i$ |
+| $\lVert\mathbf x\rVert_1$, $\lVert\mathbf x\rVert_2$, $\lVert\mathbf x\rVert_\infty$, $\lVert A\rVert_F$ | the sum of absolute values, the Euclidean length, the largest absolute value; the Frobenius norm of a matrix (the square root of the sum of the squares of its entries) |
+| $\mathbf a\odot\mathbf b$ | the entry-by-entry product of two vectors or matrices; $\mathbf g\circ\mathbf v$ in the optimisation chapters is the same thing. In morphology $f \circ B$ is the opening of an image by a shape (the symbol is explained there) |
+| $A\otimes B$ | the Kronecker product: the block matrix whose $(i, j)$ block is $a_{ij}B$ |
+| $\kappa(A)$ | the condition number of $A$ (the ratio of its largest to its smallest singular value). In the statistics chapter $\kappa$ is also the concentration of the von Mises distribution |
+| $f(n) = \Theta(g(n))$ | $f$ grows at the same rate as $g$: both $O(g)$ and at least a constant times $g$ |
+| $a \gg b$, $a \ll b$ | $a$ is much larger, much smaller than $b$ |
 
 ### Symbols that change meaning
 

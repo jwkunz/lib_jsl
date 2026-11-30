@@ -150,8 +150,8 @@ The knots are SciPy's, and so are the values to $10^{-13}$.
 <p class="caption" id="fig-3-17"><strong>Figure 3.17.</strong> The periodic smoothing spline of noisy samples of a periodic function, drawn over two periods: it joins itself smoothly at $2\pi$.</p>
 
 **Smoothing surfaces.** `bisplrep` fits scattered data $(x_i, y_i, z_i)$ with a tensor-product spline. Of the surfaces with $\sum (w_i(z_i - s(x_i, y_i)))^2 \le s$, it returns the one whose $k_x$-th $x$-derivatives and $k_y$-th $y$-derivatives jump least across the knots.
-- Knots are added at the middle of the panel with the largest residual sum, in the direction with fewer knots so far. This keeps FITPACK's `surfit` strategy but not its exact rules.
-- The penalty weight is found by the same rational iteration as for curves.
+- Knots are added one at a time, by FITPACK's rule as SciPy applies it. After each least-squares fit on the current knots, the squared residuals are summed over every $x$-interval and every $y$-interval (a point on a knot belongs to the interval on its right). The direction whose largest interval sum is the larger gets the knot ($x$ on a tie; the other direction once one has reached `nxest`, which is $\max(k_x + \sqrt{m/2},\, 2k_x + 3)$), and the knot goes to the residual-weighted mean coordinate $\sum r_i^2 x_i / \sum r_i^2$ of the points in that interval. It is not a data point, nor a midpoint.
+- The penalty weight is found by the same rational iteration as for curves, starting from FITPACK's first weight: the number of coefficients over the sum of the diagonal of the triangular factor of the least-squares problem.
 
 `bisplrep_lsq` is the least-squares surface on given knots: SciPy's `bisplrep(task=-1)` and `LSQBivariateSpline`. As in FITPACK, the boundary knots are moved to the data's range and points outside it are clamped.
 
@@ -163,7 +163,7 @@ The knots are SciPy's, and so are the values to $10^{-13}$.
 
 {{#include ../generated/interpolation/spl219_surface.md}}
 
-The least-squares surface is SciPy's to rounding. The smoothing surface meets the same target $s$ with a different set of knots. It differs from SciPy's by up to $0.08$ (the noise is $\sigma = 0.05$) and is slightly closer to the true function on this example.
+The least-squares surface is SciPy's to rounding. The smoothing surface has SciPy's knots (checked in the tests to $10^{-12}$, in 1 to 5 interior knots per direction, and on this 400-point example: $11 \times 11$ knots in both), the same $f_p$ to the printed digits, and a surface that differs from SciPy's by $9\times10^{-7}$, which is the tolerance $0.001\,s$ of the iteration for the penalty weight. Before 2.44 the knots were placed at the middle of the worst panel and the surfaces differed by $0.08$.
 
 **Strengths**
 
@@ -176,7 +176,7 @@ The least-squares surface is SciPy's to rounding. The smoothing surface meets th
 
 - Knots are restricted to data points, and the greedy placement is not optimal. Free-knot splines can do better with fewer knots at much greater cost.
 - A small $s$ with even degree can make the search for $p$ fail; `converged` then reports it.
-- Smoothing surfaces place knots by the library's own rule, not FITPACK's `surfit`, so their knots differ from SciPy's.
+- Knots of smoothing surfaces are placed by the greedy rule above; like the curve's, it is a heuristic that does not search for the best knots.
 
 ## Exercises
 

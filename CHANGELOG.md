@@ -19,6 +19,17 @@ All crates in the workspace share one version. The format follows
 - Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
   arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
 
+## [2.44.0] - 2026-11-30
+
+### Changed
+
+- `bisplrep` places knots by FITPACK's `fpsurf` rule, as SciPy does: one knot at a time, in the direction whose largest interval sum of squared residuals is the larger (x on a tie), at the residual-weighted mean coordinate of the points in that interval; and the penalty weight starts from FITPACK's first value (the number of coefficients over the sum of the diagonal of R). The knots now equal SciPy's to 1e-12, and the smoothed surface on the book's 400-point example differs from SciPy's by 9e-7 (was 8e-2, with 11 × 10 knots against 11 × 11).
+- The default `nxest`, `nyest` is `max(k + √(m/2), 2k + 3)` as in SciPy (the library added 1).
+
+### Added
+
+- A test against SciPy for the knots, the residual sum and the surface, including a target that the knot limit cannot reach (SciPy's `ier = 1`).
+
 ## [2.43.0] - 2026-11-30
 
 ### Added

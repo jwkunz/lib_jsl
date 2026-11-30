@@ -57,7 +57,7 @@ impl SmoothBivariateSpline {
 
 /// Dense Householder least squares (the problem sizes are a few hundred unknowns).
 #[allow(clippy::needless_range_loop)]
-fn dense_lsq(mut a: Vec<Vec<f64>>, mut b: Vec<f64>, nc: usize) -> Vec<f64> {
+fn dense_lsq(mut a: Vec<Vec<f64>>, mut b: Vec<f64>, nc: usize) -> (Vec<f64>, f64) {
     let m = a.len();
     for j in 0..nc.min(m) {
         let norm: f64 = (j..m).map(|i| a[i][j] * a[i][j]).sum::<f64>().sqrt();
@@ -95,7 +95,9 @@ fn dense_lsq(mut a: Vec<Vec<f64>>, mut b: Vec<f64>, nc: usize) -> Vec<f64> {
         let s: f64 = (i + 1..nc).map(|j| a[i][j] * c[j]).sum();
         c[i] = (b[i] - s) / a[i][i];
     }
-    c
+    // The sum of the diagonal of R: FITPACK's scale for the first smoothing weight.
+    let diag = (0..nc.min(m)).map(|i| a[i][i].abs()).sum();
+    (c, diag)
 }
 
 struct Scattered<'a> {
@@ -108,7 +110,7 @@ struct Scattered<'a> {
 }
 
 /// The fit on knots `tx`, `ty` with the jump penalty weighted by `1/p` (`None`: least squares).
-fn fit(d: &Scattered, tx: &[f64], ty: &[f64], p: Option<f64>) -> (SmoothBivariateSpline, Vec<f64>) {
+fn fit(d: &Scattered, tx: &[f64], ty: &[f64], p: Option<f64>) -> (SmoothBivariateSpline, Vec<f64>, f64) {
     let (kx, ky) = (d.kx, d.ky);
     let (ncx, ncy) = (tx.len() - kx - 1, ty.len() - ky - 1);
     let nc = ncx * ncy;
@@ -155,12 +157,12 @@ fn fit(d: &Scattered, tx: &[f64], ty: &[f64], p: Option<f64>) -> (SmoothBivariat
             }
         }
     }
-    let flat = dense_lsq(rows, rhs, nc);
+    let (flat, diag) = dense_lsq(rows, rhs, nc);
     let c: Vec<Vec<f64>> = flat.chunks(ncy).map(|r| r.to_vec()).collect();
     let mut spl = SmoothBivariateSpline { tx: tx.to_vec(), ty: ty.to_vec(), kx, ky, c, fp: 0.0 };
     let res: Vec<f64> = (0..d.x.len()).map(|i| (d.w[i] * (d.z[i] - spl.evaluate(d.x[i], d.y[i]))).powi(2)).collect();
     spl.fp = res.iter().sum();
-    (spl, res)
+    (spl, res, diag)
 }
 
 fn validate<'a>(x: &'a [f64], y: &'a [f64], z: &'a [f64], w: Option<&[f64]>, kx: usize, ky: usize) -> Result<Scattered<'a>, ErrorsJSL> {
@@ -204,8 +206,9 @@ pub fn bisplrep_lsq(x: &[f64], y: &[f64], z: &[f64], w: Option<&[f64]>, tx: &[f6
 /// `Σ (wᵢ (zᵢ − s(xᵢ, yᵢ)))² ≤ smoothing`, the one whose `kx`-th x- and `ky`-th y-derivatives
 /// jump least across the knots. `smoothing = None` gives SciPy's default `m − √(2m)`.
 ///
-/// Starting from a single polynomial patch, knots are added at the middle of the panel with the
-/// largest residual sum, in the direction with fewer interior knots so far, until the
+/// Starting from a single polynomial patch, one knot at a time is added in the direction (x or y)
+/// whose largest interval residual sum is the larger, at the residual-weighted mean coordinate of the
+/// points in that interval (FITPACK's rule, which SciPy follows to the digit), until the
 /// least-squares surface reaches the smoothing target or `nxest`, `nyest` knots (SciPy's
 /// defaults); then the penalty weight `p` is found by FITPACK's rational iteration so that the
 /// residual sum equals the target.
@@ -217,58 +220,43 @@ pub fn bisplrep(x: &[f64], y: &[f64], z: &[f64], w: Option<&[f64]>, kx: usize, k
     let acc = 0.001 * s;
     let (xb, xe) = (x.iter().copied().fold(f64::INFINITY, f64::min), x.iter().copied().fold(f64::NEG_INFINITY, f64::max));
     let (yb, ye) = (y.iter().copied().fold(f64::INFINITY, f64::min), y.iter().copied().fold(f64::NEG_INFINITY, f64::max));
-    let nxest = ((kx as f64 + 1.0 + (m / 2.0).sqrt()) as usize).max(2 * kx + 3);
-    let nyest = ((ky as f64 + 1.0 + (m / 2.0).sqrt()) as usize).max(2 * ky + 3);
+    let nxest = ((kx as f64 + (m / 2.0).sqrt()) as usize).max(2 * kx + 3);
+    let nyest = ((ky as f64 + (m / 2.0).sqrt()) as usize).max(2 * ky + 3);
     let ends = |b: f64, e: f64, k: usize| -> Vec<f64> { std::iter::repeat_n(b, k + 1).chain(std::iter::repeat_n(e, k + 1)).collect() };
     let (mut tx, mut ty) = (ends(xb, xe, kx), ends(yb, ye, ky));
-    let (mut spl, mut res) = fit(&d, &tx, &ty, None);
+    let (mut spl, mut res, mut rdiag) = fit(&d, &tx, &ty, None);
     let poly_fp = spl.fp;
     while spl.fp > s + acc && (tx.len() < nxest || ty.len() < nyest) {
-        // The panel with the largest residual sum.
+        // FITPACK's `fpsurf`: the sum of squared residuals in every x-interval and every y-interval
+        // (a point on a knot belongs to the interval to its right); the direction whose largest
+        // interval sum is the larger gets the next knot (x on a tie, and whichever has room), and the
+        // knot goes to the residual-weighted mean coordinate of the points in that interval.
         let (px, py) = (tx.len() - 2 * kx - 1, ty.len() - 2 * ky - 1);
-        let mut sums = vec![vec![0.0; py]; px];
-        let mut counts = vec![vec![Vec::new(); py]; px];
+        let (mut sx, mut sy) = (vec![0.0; px], vec![0.0; py]);
+        let (mut mx, mut my) = (vec![0.0; px], vec![0.0; py]);
         for i in 0..x.len() {
             let (lx, ly) = (interval(&tx, kx, x[i]) - kx, interval(&ty, ky, y[i]) - ky);
-            sums[lx][ly] += res[i];
-            counts[lx][ly].push(i);
+            sx[lx] += res[i];
+            sy[ly] += res[i];
+            mx[lx] += res[i] * x[i];
+            my[ly] += res[i] * y[i];
         }
-        let mut order: Vec<(usize, usize)> = (0..px).flat_map(|a| (0..py).map(move |b| (a, b))).collect();
-        order.sort_by(|a, b| sums[b.0][b.1].total_cmp(&sums[a.0][a.1]));
-        let mut added = false;
-        for (a, b) in order {
-            let pts = &counts[a][b];
-            let distinct = |v: &dyn Fn(usize) -> f64| {
-                let mut c: Vec<f64> = pts.iter().map(|&i| v(i)).collect();
-                c.sort_by(f64::total_cmp);
-                c.dedup();
-                c.len()
-            };
-            let (nxd, nyd) = (distinct(&|i| x[i]), distinct(&|i| y[i]));
-            let can_x = tx.len() < nxest && nxd > 1;
-            let can_y = ty.len() < nyest && nyd > 1;
-            // Keep the two directions balanced, as FITPACK does: split in the direction with
-            // fewer interior knots (x on a tie).
-            let in_x = match (can_x, can_y) {
-                (true, true) => tx.len() - 2 * kx <= ty.len() - 2 * ky,
-                (true, false) => true,
-                (false, true) => false,
-                _ => continue,
-            };
-            if in_x {
-                let knot = 0.5 * (tx[a + kx] + tx[a + kx + 1]);
-                tx.insert(a + kx + 1, knot);
-            } else {
-                let knot = 0.5 * (ty[b + ky] + ty[b + ky + 1]);
-                ty.insert(b + ky + 1, knot);
-            }
-            added = true;
+        let argmax = |v: &[f64]| (0..v.len()).fold(0, |b, i| if v[i] > v[b] { i } else { b });
+        let (jx, jy) = (argmax(&sx), argmax(&sy));
+        let (can_x, can_y) = (tx.len() < nxest, ty.len() < nyest);
+        let in_x = match (can_x, can_y) {
+            (true, true) => sx[jx] >= sy[jy],
+            (true, false) => true,
+            _ => false,
+        };
+        let (t, k, j, sums, moments) = if in_x { (&mut tx, kx, jx, &sx, &mx) } else { (&mut ty, ky, jy, &sy, &my) };
+        let (lo, hi) = (t[j + k], t[j + k + 1]);
+        let knot = if sums[j] > 0.0 { moments[j] / sums[j] } else { 0.5 * (lo + hi) };
+        if !(knot > lo && knot < hi) {
             break;
         }
-        if !added {
-            break;
-        }
-        (spl, res) = fit(&d, &tx, &ty, None);
+        t.insert(j + k + 1, knot);
+        (spl, res, rdiag) = fit(&d, &tx, &ty, None);
     }
     // A single polynomial patch, a fit already at the target, or a least-squares surface that
     // cannot reach it: nothing to smooth.
@@ -279,12 +267,13 @@ pub fn bisplrep(x: &[f64], y: &[f64], z: &[f64], w: Option<&[f64]>, kx: usize, k
     // least-squares surface (p = ∞).
     let (mut p1, mut f1) = (0.0, poly_fp - s);
     let (mut p3, mut f3) = (f64::INFINITY, spl.fp - s);
-    let mut p = 1.0;
+    // FITPACK's first weight: the number of coefficients over the sum of the diagonal of R.
+    let mut p = ((tx.len() - kx - 1) * (ty.len() - ky - 1)) as f64 / rdiag;
     let (con1, con4, con9) = (0.1, 0.04, 0.9);
     let (mut ich1, mut ich3) = (false, false);
     let mut best = spl;
     for _ in 0..40 {
-        let (cand, _) = fit(&d, &tx, &ty, Some(p));
+        let (cand, _, _) = fit(&d, &tx, &ty, Some(p));
         let (p2, f2) = (p, cand.fp - s);
         best = cand;
         if f2.abs() < acc {
@@ -354,5 +343,44 @@ mod tests {
         let spl = bisplrep(&x, &y, &zn, None, 3, 3, Some(target)).unwrap();
         assert!((spl.fp - target).abs() <= 0.002 * target + 1e-12, "{} {}", spl.fp, target);
         assert!(((spl.evaluate(0.5, 0.5) - (3.0f64).sin() * (2.0f64).cos()).abs()) < 0.05);
+    }
+
+    /// Data from a generator that SciPy's reference was computed on (an LCG: 200 points of
+    /// sin 5x cos 3y plus noise of width 0.05).
+    fn lcg_surface() -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+        let mut s = 7u64;
+        let mut next = || {
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (s >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let n = 200;
+        let x: Vec<f64> = (0..n).map(|_| next()).collect();
+        let y: Vec<f64> = (0..n).map(|_| next()).collect();
+        let z: Vec<f64> = x.iter().zip(&y).map(|(&a, &b)| (5.0 * a).sin() * (3.0 * b).cos() + 0.05 * (next() - 0.5)).collect();
+        (x, y, z)
+    }
+
+    #[test]
+    fn knots_and_surface_follow_fitpack_as_scipy_does() {
+        let (x, y, z) = lcg_surface();
+        // s = 0.02 is below what the 9 × 9 knot limit reaches: SciPy stops there (ier = 1).
+        let spl = bisplrep(&x, &y, &z, None, 3, 3, Some(0.02)).unwrap();
+        let (tx, ty) = (&spl.tx[4..spl.tx.len() - 4], &spl.ty[4..spl.ty.len() - 4]);
+        let want_x = [0.19917084743330554, 0.3417052585308804, 0.5173093370615343, 0.6641207370914128, 0.8385316530076271];
+        let want_y = [0.29303659466163023, 0.3918309983390825, 0.5102358397728622, 0.6515560362828349, 0.754806417992293];
+        assert_eq!((tx.len(), ty.len()), (5, 5));
+        for (a, b) in tx.iter().zip(want_x).chain(ty.iter().zip(want_y)) {
+            assert!((a - b).abs() < 1e-12, "{a} {b}");
+        }
+        assert!((spl.fp - 0.02283291320245356).abs() < 1e-10, "{}", spl.fp);
+        assert!((spl.evaluate(0.3, 0.6) + 0.22400545921059226).abs() < 1e-9 && (spl.evaluate(0.8, 0.2) + 0.6072041685894835).abs() < 1e-9);
+        // Smoothing targets above the 1 × 0 knot fit's: one x knot, and the penalty weight solved for.
+        for (target, v1, v2) in [(0.04, -0.22275695099777734, -0.6213830675469628), (0.06, -0.22350270349140217, -0.611438006040347)] {
+            let spl = bisplrep(&x, &y, &z, None, 3, 3, Some(target)).unwrap();
+            assert_eq!((spl.tx.len(), spl.ty.len()), (9, 8), "{target}");
+            assert!((spl.tx[4] - 0.3417052585308804).abs() < 1e-12);
+            assert!((spl.fp - target).abs() <= 0.001 * target + 1e-9, "{} {}", spl.fp, target);
+            assert!((spl.evaluate(0.3, 0.6) - v1).abs() < 1e-4 && (spl.evaluate(0.8, 0.2) - v2).abs() < 1e-4, "{target}");
+        }
     }
 }

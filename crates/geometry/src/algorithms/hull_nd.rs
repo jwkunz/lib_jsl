@@ -197,22 +197,48 @@ fn expand(points: &[Vec<f64>], hull: &mut Hull, eps: f64) {
     while let Some(start) = facets.iter().position(|f| f.alive && !f.outside.is_empty()) {
         let fs = &facets[start];
         let apex = *fs.outside.iter().max_by(|&&a, &&b| (dot(&fs.normal, &points[a]) + fs.offset).total_cmp(&(dot(&fs.normal, &points[b]) + fs.offset))).unwrap();
-        // Visible facets by a search over neighbours.
-        let mut visible = vec![start];
-        let mut seen: HashMap<usize, bool> = HashMap::from([(start, true)]);
-        let mut k = 0;
-        while k < visible.len() {
-            let f = visible[k];
-            k += 1;
-            for &g in &facets[f].neighbors.clone() {
-                if seen.contains_key(&g) {
-                    continue;
+        // Visible facets by a search over neighbours. A facet within `eps` of the apex's plane is not
+        // visible, but facets that are nearly coplanar can leave a horizon that does not close up (a
+        // sub-face of the horizon shared by one ridge or three). When that happens the facets a little
+        // below the threshold are taken as visible too, in growing steps, until the horizon is closed.
+        let mut visible = Vec::new();
+        let mut seen: HashMap<usize, bool> = HashMap::new();
+        for band in [0.0, 1.0, 10.0, 100.0, 1e3, 1e4, 1e5] {
+            let threshold = eps * (1.0 - band);
+            visible = vec![start];
+            seen = HashMap::from([(start, true)]);
+            let mut k = 0;
+            while k < visible.len() {
+                let f = visible[k];
+                k += 1;
+                for &g in &facets[f].neighbors.clone() {
+                    if g == usize::MAX || seen.contains_key(&g) {
+                        continue;
+                    }
+                    let vis = dot(&facets[g].normal, &points[apex]) + facets[g].offset > threshold;
+                    seen.insert(g, vis);
+                    if vis {
+                        visible.push(g);
+                    }
                 }
-                let vis = dot(&facets[g].normal, &points[apex]) + facets[g].offset > eps;
-                seen.insert(g, vis);
-                if vis {
-                    visible.push(g);
+            }
+            // The horizon closes up if every (d − 3)-face of it lies on exactly two horizon ridges.
+            let mut count: HashMap<Vec<usize>, usize> = HashMap::new();
+            for &f in &visible {
+                for i in 0..d {
+                    if seen.get(&facets[f].neighbors[i]).copied().unwrap_or(false) {
+                        continue;
+                    }
+                    let verts: Vec<usize> = facets[f].vertices.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, &v)| v).collect();
+                    for skip in 0..verts.len() {
+                        let mut key: Vec<usize> = verts.iter().enumerate().filter(|(j, _)| *j != skip).map(|(_, &v)| v).collect();
+                        key.sort_unstable();
+                        *count.entry(key).or_insert(0) += 1;
+                    }
                 }
+            }
+            if count.values().all(|&c| c == 2) {
+                break;
             }
         }
         // Horizon ridges: (visible facet, index of the opposite vertex) with an invisible neighbour.
@@ -420,6 +446,10 @@ pub struct ConvexHullNd {
     pub neighbors: Vec<Vec<usize>>,
     /// The hull's vertices, sorted (SciPy's `vertices` is in counter-clockwise order in 2-D).
     pub vertices: Vec<usize>,
+    /// The hull's facets as Qhull sees them after merging: for each facet of the polytope (all the
+    /// coplanar pieces of a cube's face, say), the indices into `simplices` of the simplices that
+    /// triangulate it. A facet that is already a simplex has one entry.
+    pub facet_groups: Vec<Vec<usize>>,
     /// The `d`-volume enclosed and the `(d − 1)`-volume of the boundary.
     pub volume: f64,
     pub area: f64,
@@ -452,18 +482,101 @@ impl ConvexHullNd {
         let d = hull.interior.len();
         let alive: Vec<usize> = (0..hull.facets.len()).filter(|&i| hull.facets[i].alive).collect();
         let index: HashMap<usize, usize> = alive.iter().enumerate().map(|(k, &i)| (i, k)).collect();
-        let simplices: Vec<Vec<usize>> = alive.iter().map(|&i| hull.facets[i].vertices.clone()).collect();
-        // Everything is computed from the points the hull was built on (the joggled ones, with `QJ`,
-        // as Qhull does); `points` keeps the input.
-        let equations: Vec<Vec<f64>> = alive
-            .iter()
-            .map(|&i| {
-                let mut e = hull.facets[i].normal.clone();
-                e.push(hull.facets[i].offset);
-                e
-            })
-            .collect();
-        let neighbors = alive.iter().map(|&i| hull.facets[i].neighbors.iter().map(|g| index[g]).collect()).collect();
+        // Facets that lie in one hyperplane (the pieces of a cube's face, a lattice's cell) are one facet of the
+        // polytope: group them, and triangulate each group by a rule that depends only on its vertices.
+        let mut parent: Vec<usize> = (0..alive.len()).collect();
+        fn find(parent: &mut [usize], mut i: usize) -> usize {
+            while parent[i] != i {
+                parent[i] = parent[parent[i]];
+                i = parent[i];
+            }
+            i
+        }
+        for (k, &i) in alive.iter().enumerate() {
+            for &g in &hull.facets[i].neighbors {
+                let kg = index[&g];
+                if kg > k {
+                    let mut union: Vec<usize> = hull.facets[i].vertices.iter().chain(&hull.facets[g].vertices).copied().collect();
+                    union.sort_unstable();
+                    union.dedup();
+                    if affine_rank(&work, &union, eps) < d {
+                        let (a, b) = (find(&mut parent, k), find(&mut parent, kg));
+                        parent[a] = b;
+                    }
+                }
+            }
+        }
+        let mut members: HashMap<usize, Vec<usize>> = HashMap::new();
+        for k in 0..alive.len() {
+            let r = find(&mut parent, k);
+            members.entry(r).or_default().push(k);
+        }
+        let mut roots: Vec<usize> = members.keys().copied().collect();
+        roots.sort_unstable();
+        let mut simplices: Vec<Vec<usize>> = Vec::new();
+        let mut equations: Vec<Vec<f64>> = Vec::new();
+        let mut facet_groups: Vec<Vec<usize>> = Vec::new();
+        let equation = |i: usize| -> Vec<f64> {
+            let mut e = hull.facets[i].normal.clone();
+            e.push(hull.facets[i].offset);
+            e
+        };
+        for r in roots {
+            let group = &members[&r];
+            let first = group[0];
+            if group.len() == 1 {
+                facet_groups.push(vec![simplices.len()]);
+                simplices.push(hull.facets[alive[first]].vertices.clone());
+                equations.push(equation(alive[first]));
+                continue;
+            }
+            // The boundary of the merged facet: the ridges that belong to one piece only.
+            let mut count: HashMap<Vec<usize>, (usize, Vec<usize>)> = HashMap::new();
+            for &k in group {
+                let v = &hull.facets[alive[k]].vertices;
+                for skip in 0..d {
+                    let ridge: Vec<usize> = v.iter().enumerate().filter(|(j, _)| *j != skip).map(|(_, &x)| x).collect();
+                    let mut key = ridge.clone();
+                    key.sort_unstable();
+                    count.entry(key).or_insert((0, ridge)).0 += 1;
+                }
+            }
+            let mut rim: Vec<Vec<usize>> = count.into_values().filter(|(c, _)| *c == 1).map(|(_, f)| f).collect();
+            rim.sort_unstable();
+            let mut tri = pulling_triangulation(&work, rim, eps);
+            if tri.is_empty() || tri.iter().any(|t| t.len() != d) {
+                // Numerical trouble: keep the pieces as the hull built them.
+                tri = group.iter().map(|&k| hull.facets[alive[k]].vertices.clone()).collect();
+            }
+            for t in tri.iter_mut() {
+                t.sort_unstable();
+            }
+            tri.sort_unstable();
+            let eq = equation(alive[first]);
+            let mut ids = Vec::new();
+            for t in tri {
+                ids.push(simplices.len());
+                simplices.push(t);
+                equations.push(eq.clone());
+            }
+            facet_groups.push(ids);
+        }
+        // Neighbours across ridges, from the simplices themselves.
+        let mut by_ridge: HashMap<Vec<usize>, Vec<(usize, usize)>> = HashMap::new();
+        for (si, sv) in simplices.iter().enumerate() {
+            for skip in 0..d {
+                let mut key: Vec<usize> = sv.iter().enumerate().filter(|(j, _)| *j != skip).map(|(_, &x)| x).collect();
+                key.sort_unstable();
+                by_ridge.entry(key).or_default().push((si, skip));
+            }
+        }
+        let mut neighbors: Vec<Vec<usize>> = vec![vec![usize::MAX; d]; simplices.len()];
+        for sharing in by_ridge.values() {
+            if let [(a, ja), (b, jb)] = sharing[..] {
+                neighbors[a][ja] = b;
+                neighbors[b][jb] = a;
+            }
+        }
         let mut vertices: Vec<usize> = simplices.iter().flatten().copied().collect();
         vertices.sort_unstable();
         vertices.dedup();
@@ -476,7 +589,7 @@ impl ConvexHullNd {
             area += a;
             volume += a * (-(dot(&e[..d], &c) + e[d])) / d as f64;
         }
-        ConvexHullNd { points, simplices, equations, neighbors, vertices, volume, area, hull, eps, work, options }
+        ConvexHullNd { points, simplices, equations, neighbors, vertices, facet_groups, volume, area, hull, eps, work, options }
     }
 
     /// Adds points (SciPy's `add_points`): the new points get the next indices. The hull is grown
@@ -719,6 +832,12 @@ fn canonical_ties(points: &[Vec<f64>], lo: &[f64], scale: f64, vertices: Vec<Vec
             (normal, offset)
         })
         .collect();
+    let volume = |vs: &[usize]| -> f64 { det((1..=d).map(|k| sub(&points[vs[k]], &points[vs[0]])).collect()).abs() / factorial(d) };
+    // A facet of the joggled hull can be flat in the plane of the points (its vertices dependent); its lifted
+    // hyperplane is then arbitrary, so it is joined to its neighbours by the plane of the other one.
+    let vols: Vec<f64> = vertices.iter().map(|vs| volume(vs)).collect();
+    let vmax = vols.iter().cloned().fold(0.0f64, f64::max);
+    let flat: Vec<bool> = vols.iter().map(|&v| v <= 1e-12 * vmax).collect();
     // Union-find over neighbouring facets whose opposite vertices lie on the plane.
     let mut parent: Vec<usize> = (0..n).collect();
     fn find(parent: &mut [usize], mut i: usize) -> usize {
@@ -734,8 +853,16 @@ fn canonical_ties(points: &[Vec<f64>], lo: &[f64], scale: f64, vertices: Vec<Vec
             // The vertex of g that is not on the ridge shared with f (the ridge omits f's vertex i).
             let opposite = vertices[g].iter().find(|v| !vertices[f].iter().enumerate().any(|(j, w)| j != i && w == *v)).copied();
             let Some(o) = opposite else { continue };
-            let p = lift(o);
-            if (dot(&planes[f].0, &p) + planes[f].1).abs() < 1e-9 {
+            let on_plane = if !flat[f] {
+                (dot(&planes[f].0, &lift(o)) + planes[f].1).abs() < 1e-9
+            } else if !flat[g] {
+                (dot(&planes[g].0, &lift(vertices[f][i])) + planes[g].1).abs() < 1e-9
+            } else {
+                // Two flat facets: they share a cell if the plane of either one's other neighbours is
+                // unknowable here; join them (a flat pair never separates two cells).
+                true
+            };
+            if on_plane {
                 let (a, b) = (find(&mut parent, f), find(&mut parent, g));
                 parent[a] = b;
             }
@@ -746,14 +873,17 @@ fn canonical_ties(points: &[Vec<f64>], lo: &[f64], scale: f64, vertices: Vec<Vec
         let r = find(&mut parent, f);
         groups.entry(r).or_default().push(f);
     }
-    let volume = |vs: &[usize]| -> f64 { det((1..=d).map(|k| sub(&points[vs[k]], &points[vs[0]])).collect()).abs() / factorial(d) };
     let mut out: Vec<Vec<usize>> = Vec::with_capacity(n);
     let mut roots: Vec<usize> = groups.keys().copied().collect();
     roots.sort_unstable();
     for r in roots {
         let members = &groups[&r];
         if members.len() == 1 {
-            out.push(vertices[members[0]].clone());
+            // A flat facet with no neighbour at all is an artefact of the joggle: it covers no volume and nothing
+            // can be reached through it.
+            if !(flat[members[0]] && neighbors[members[0]].iter().all(|g| g.is_none())) {
+                out.push(vertices[members[0]].clone());
+            }
             continue;
         }
         let in_group: std::collections::HashSet<usize> = members.iter().copied().collect();
@@ -772,6 +902,13 @@ fn canonical_ties(points: &[Vec<f64>], lo: &[f64], scale: f64, vertices: Vec<Vec
             }
         }
         let _ = apex;
+        // The joggled triangulation of the cell's boundary can contain flat simplices (four corners of a
+        // square as a "tetrahedron"), which the pulling rule cannot place: a cell of cospherical points is
+        // the convex hull of its vertices, so take its boundary from the hull, which merges and
+        // triangulates the coplanar pieces itself.
+        if let Ok(hull) = ConvexHullNd::new(&cell.iter().map(|&v| points[v].clone()).collect::<Vec<_>>()) {
+            boundary = hull.simplices.iter().map(|s| s.iter().map(|&i| cell[i]).collect()).collect();
+        }
         let fan = pulling_triangulation(points, boundary, tol);
         let want: f64 = members.iter().map(|&f| volume(&vertices[f])).sum();
         let got: f64 = fan.iter().map(|s| volume(s)).sum();

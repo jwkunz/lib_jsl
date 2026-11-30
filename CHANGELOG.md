@@ -19,6 +19,21 @@ All crates in the workspace share one version. The format follows
 - Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
   arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
 
+## [2.49.0] - 2026-11-30
+
+### Added
+
+- `ConvexHullNd::facet_groups`: the facets of the polytope, each as the indices of the simplices that triangulate it. Coplanar pieces (a cube's face, a lattice's cell) are merged, and each group is triangulated by pulling from the facet's boundary, so the simplices depend only on the points (not on their order, nor on `add_points`), none is flat, and the neighbours across every ridge are consistent. The number of facets equals SciPy's number of distinct hyperplanes on lattices, cube surfaces, edges and cubes in 3 to 6 dimensions, and the number of simplices equals SciPy's in 3-D and for general position.
+
+### Fixed
+
+- `DelaunayNd` of cospherical cells in four or more dimensions had flat (zero-volume) simplices: the 4-cube had 34 simplices of which 13 were flat, the 5-cube 207 and 108. The cell's boundary is now taken from the hull of its vertices instead of from the joggled lifted facets, and joggle artefacts that are flat and isolated are dropped: the d-cubes give d! simplices of equal volume (6, 24, 120).
+- Quickhull in six or more dimensions could panic (an unmatched neighbour) on nearly coplanar facets, for instance in the Delaunay triangulation of the 5-cube with its points in reverse order: when the horizon of the visible facets does not close up, facets a little below the visibility threshold are now taken as visible, in growing steps, until it does.
+
+### Not done
+
+- Matching Qhull's `Qt` triangulation of merged facets and its tie resolution in the Delaunay triangulation. Qhull's output contains zero-volume simplices (the 4-cube's cubic cells come out as 9, 9, 8, 8, 6, 6, 6, 6 tetrahedra with 3, 3, 2, 2, 0, 0, 0, 0 flat ones) and depends on the order in which it numbers its vertices (the diagonals of a grid alternate with a pattern that changes with the grid's size), which is not reproducible without its source. The book records the evidence.
+
 ## [2.48.0] - 2026-11-30
 
 ### Added

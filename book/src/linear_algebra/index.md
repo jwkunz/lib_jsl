@@ -50,8 +50,7 @@ for LAPACK, for real (`f64`) and complex (`Complex<f64>`) matrices. Its traits f
 with SciPy's names (`expm`, `solve_sylvester`, `solve_discrete_are`, ...). The
 factorisations are organised, as in LAPACK, so that most of their arithmetic is done by a fast
 matrix-multiply kernel (from the `matrixmultiply` crate). Against OpenBLAS on one core, most
-operations take between 0.4 and 1.7 times as long (the README's benchmark tables); the exception is the general eigenproblem at the largest size, about 1.9 times at $n = 1024$. The open issues
-[#9](https://github.com/jwkunz/lib_jsl/issues/9) and [#10](https://github.com/jwkunz/lib_jsl/issues/10) track the remaining gaps.
+operations take between 0.4 and 1.7 times as long (the README's benchmark tables); the exception is the general eigenproblem at the largest size, about 1.9 times at $n = 1024$.
 
 ### The reference crate
 

@@ -142,8 +142,7 @@ meaningful than the eigenvalues themselves.
 
 The reduction to tridiagonal form makes the production symmetric solver roughly two orders of magnitude faster than the
 reference QR algorithm on the full matrix at $n = 128$. Against OpenBLAS's LAPACK, the symmetric solver is about as fast. The general
-solver is as fast for small matrices and slower for large ones, where LAPACK's blocked multishift QR pays off
-([issue #9](https://github.com/jwkunz/lib_jsl/issues/9)).
+solver is as fast for small matrices and slower for large ones, where LAPACK's blocked multishift QR pays off.
 
 ### Aggressive early deflation
 

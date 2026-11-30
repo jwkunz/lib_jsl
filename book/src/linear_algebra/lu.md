@@ -221,8 +221,7 @@ systems in blocks the same way:
 <p class="caption" id="fig-7-2"><strong>Figure 7.2.</strong> Factorisation speed.</p>
 
 On this laptop the reference Doolittle LU stays near 2 GFLOP/s, limited by memory; the recursive LU
-reaches about 20 GFLOP/s at $n = 1024$, and LAPACK with OpenBLAS is 1.1 to 1.6 times faster still
-([issue #10](https://github.com/jwkunz/lib_jsl/issues/10)).
+reaches about 20 GFLOP/s at $n = 1024$, and LAPACK with OpenBLAS is 1.1 to 1.6 times faster still.
 
 ## Algorithm
 

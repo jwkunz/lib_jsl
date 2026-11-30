@@ -192,16 +192,21 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
   All crates are versioned together; internal dependencies are declared once in the workspace
   manifest with both a path and a version, so the crates can be published.
 
-## Roadmap
+## Scope and limits
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.49 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
-with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
+2.1 to 2.49 closed the rest that could be closed. No further work is planned. What differs from SciPy, and why, is
+recorded in the book and the [changelog](CHANGELOG.md); in short:
 
-- **No releases are scheduled.** Not scheduled: the sparse ordering gap against SuperLU's MMD (an attempt at better separators changed nothing, [#50](https://github.com/jwkunz/lib_jsl/issues/50)), the general eigensolver's gap against LAPACK (about 1.9× at n = 1024), and the HDF5 and other file-format limits, which are documented in the book.
-- **Known limitations** of recent features are listed in [#38](https://github.com/jwkunz/lib_jsl/issues/38).
+- The general eigensolver is about 1.9 times slower than LAPACK at n = 1024; most other dense operations take between
+  0.4 and 1.7 times as long as OpenBLAS.
+- Sparse orderings do not match SuperLU's multiple minimum degree.
+- The HDF5 reader does not read virtual datasets, datasets in external files, the shared message heap, or the SZIP, N-bit
+  and scale-offset filters, and there is no HDF5 writer.
+- `cobyla` and the triangulations of merged hull facets and of cospherical Delaunay cells are valid but not identical to
+  SciPy's, whose choices depend on the internals of PRIMA and Qhull.
 - The SciPy gap issues ([#13](https://github.com/jwkunz/lib_jsl/issues/13) to
-  [#18](https://github.com/jwkunz/lib_jsl/issues/18)) record, item by item, what has been implemented.
+  [#18](https://github.com/jwkunz/lib_jsl/issues/18)) record, item by item, what was implemented.
 
 ## License
 

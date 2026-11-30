@@ -210,8 +210,7 @@ Pivoted Householder QR (production), for real and complex matrices:
 - For complex matrices the reflection maps $\mathbf x$ onto $-e^{i\theta}\|\mathbf x\|\mathbf e_1$, where $e^{i\theta}$ is the phase of $x_1$.
 - When an explicit orthogonal factor is needed (in the SVD and both eigensolvers), the library accumulates blocks of
   reflections in the **compact WY form** $I - VTV^{\mathsf H}$ and applies each block with three matrix multiplications.
-- The production QR is not exposed directly; least squares and the SVD use it. Its unpivoted, blocked
-  form for least squares is tracked in [issue #11](https://github.com/jwkunz/lib_jsl/issues/11).
+- The production QR is not exposed directly; least squares and the SVD use it.
 
 ## In practice
 

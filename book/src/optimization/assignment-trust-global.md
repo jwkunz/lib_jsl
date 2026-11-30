@@ -157,7 +157,6 @@ the domain densely.
   factorisation it moves to the new $\lambda$ but keeps using the previous Cholesky factor in the next iteration. Without the quirk the iterates would differ from SciPy's.
 - The function-evaluation counts match SciPy's. SciPy evaluates gradients lazily, so its gradient counts are lower than the library's, which evaluates $f$, $\nabla f$ and $H$ together.
 - Basin hopping and dual annealing use L-BFGS-B with SciPy's two-point finite differences as the local minimiser. SciPy's basin hopping uses BFGS. Neither can reproduce NumPy's random streams, so they are compared by their outcomes.
-- `trust-krylov` (SciPy's interface to the GLTR library) is not provided; `trust-exact` solves the same subproblem more accurately for moderate dimensions.
 
 ## In practice
 

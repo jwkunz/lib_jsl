@@ -103,8 +103,7 @@ matrix-multiply kernel, on the lower triangle only. The update holds almost all 
 
 The library's block size is 16. In the [speed figure](lu.md#blocked-and-recursive-factorisation) the
 blocked Cholesky reaches about 7 GFLOP/s, a third of the rate of the recursive LU. It is still faster in
-time, since it does half the work, but it trails OpenBLAS by up to 1.8 times for small matrices, a gap
-tracked in [issue #10](https://github.com/jwkunz/lib_jsl/issues/10).
+time, since it does half the work, but it trails OpenBLAS by up to 1.8 times for small matrices.
 
 ## Algorithm
 

@@ -114,7 +114,6 @@ SciPy's TNC stops when successive function values agree, which on Rosenbrock's n
 
 - `milp` has no presolve, cutting planes or primal heuristics, and its simplex is dense, so it is far slower than HiGHS on larger problems.
 - Truncated Newton uses more evaluations than SciPy's preconditioned TNC.
-- No `lsmr` trust-region solver for large sparse least squares, and no COBYLA, `trust-constr` or `shgo`.
 
 ## Exercises
 

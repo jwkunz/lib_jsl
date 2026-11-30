@@ -198,7 +198,12 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 2.1 to 2.45 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
-- **No releases are scheduled.** Not scheduled: the sparse ordering gap against SuperLU's MMD (an attempt at better separators changed nothing, [#50](https://github.com/jwkunz/lib_jsl/issues/50)), the general eigensolver's gap against LAPACK (about 1.9× at n = 1024), and the HDF5 and other file-format limits, which are documented in the book.
+- **Scheduled releases**, from the smallest to the largest piece of work:
+  2.49, `cobyla` and `cobyqa` leftovers ([#58](https://github.com/jwkunz/lib_jsl/issues/58));
+  2.46, SLSQP ([#55](https://github.com/jwkunz/lib_jsl/issues/55));
+  2.48, HDF5 extensible-array chunk indexes and layout v5 ([#57](https://github.com/jwkunz/lib_jsl/issues/57));
+  2.47, Qhull-style triangulation of merged facets and tie resolution ([#56](https://github.com/jwkunz/lib_jsl/issues/56)).
+  Not scheduled: the sparse ordering gap against SuperLU's MMD (an attempt at better separators changed nothing, [#50](https://github.com/jwkunz/lib_jsl/issues/50)), the general eigensolver's gap against LAPACK (about 1.9× at n = 1024), and the HDF5 and other file-format limits, which are documented in the book.
 - **Known limitations** of recent features are listed in [#38](https://github.com/jwkunz/lib_jsl/issues/38).
 - The SciPy gap issues ([#13](https://github.com/jwkunz/lib_jsl/issues/13) to
   [#18](https://github.com/jwkunz/lib_jsl/issues/18)) record, item by item, what has been implemented.

@@ -90,7 +90,7 @@ produce a spike (**derivative kick**), and it low-pass filters the measurement f
 
 ![PID step responses](../generated/comms/pid_steps.svg)
 
-<p class="caption" id="fig-16-14"><strong>Figure 16.14.</strong> PID step responses.</p>
+<p class="caption" id="fig-16-13"><strong>Figure 16.13.</strong> PID step responses.</p>
 
 ### Integrator windup
 
@@ -99,7 +99,7 @@ an overshoot. **Anti-windup** by conditional integration stops the integral whil
 
 ![PID windup](../generated/comms/pid_windup.svg)
 
-<p class="caption" id="fig-16-15"><strong>Figure 16.15.</strong> PID windup.</p>
+<p class="caption" id="fig-16-14"><strong>Figure 16.14.</strong> PID windup.</p>
 
 ### The Kalman filter
 
@@ -135,7 +135,7 @@ Estimating a constant ($F = H = 1$, $Q = 0$) gives the running average, as the e
 
 ![Kalman tracking](../generated/comms/kalman_track.svg)
 
-<p class="caption" id="fig-16-16"><strong>Figure 16.16.</strong> Kalman tracking.</p>
+<p class="caption" id="fig-16-15"><strong>Figure 16.15.</strong> Kalman tracking.</p>
 
 {{#include ../generated/comms/kalman_facts.md}} The **normalised estimation error squared** $e^*P^{-1}e$ checks the filter's honesty: if the model is right, it averages the state dimension. Here the
 simulation's discretised acceleration noise differs slightly from the filter's $Q$, hence the small excess.

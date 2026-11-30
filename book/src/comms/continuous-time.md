@@ -81,7 +81,7 @@ step response holds a constant input. The impulse response $C e^{At}B$ starts fr
 
 ![Step responses](../generated/comms/lti_step.svg)
 
-<p class="caption" id="fig-16-17"><strong>Figure 16.17.</strong> Step responses.</p>
+<p class="caption" id="fig-16-16"><strong>Figure 16.16.</strong> Step responses.</p>
 
 ### Frequency response
 
@@ -91,11 +91,11 @@ straight-line asymptote, and the resonance of a lightly damped pair stands out a
 
 ![Bode magnitude](../generated/comms/lti_bode_magnitude.svg)
 
-<p class="caption" id="fig-16-18"><strong>Figure 16.18.</strong> Bode magnitude.</p>
+<p class="caption" id="fig-16-17"><strong>Figure 16.17.</strong> Bode magnitude.</p>
 
 ![Bode phase](../generated/comms/lti_bode_phase.svg)
 
-<p class="caption" id="fig-16-19"><strong>Figure 16.19.</strong> Bode phase.</p>
+<p class="caption" id="fig-16-18"><strong>Figure 16.18.</strong> Bode phase.</p>
 
 The phase is unwrapped, so that it falls continuously from 0 to $-180°$ instead of jumping by $360°$.
 
@@ -141,7 +141,7 @@ An inverted pendulum on a cart is unstable (a pole at $+4.6$). Placing the poles
 
 ![Inverted pendulum](../generated/comms/lti_pendulum.svg)
 
-<p class="caption" id="fig-16-20"><strong>Figure 16.20.</strong> Inverted pendulum.</p>
+<p class="caption" id="fig-16-19"><strong>Figure 16.19.</strong> Inverted pendulum.</p>
 
 {{#include ../generated/comms/lti_pendulum_gain.md}} The cart first moves under the pendulum to catch it, then returns to the origin.
 
@@ -198,7 +198,7 @@ third-order transfer function and a system with 3 states, 2 inputs and 2 outputs
 $$H(x) = k\,\frac{\prod_i (x - z_i)}{\prod_j (x - p_j)},$$
 with $x = s$ in continuous time or $x = z$ in discrete time with a sample time `dt`. It is SciPy's `ZerosPolesGain` (`lti(z, p, k)` and `dlti(z, p, k, dt=...)`).
 
-Filter design produces this form, and it is the accurate one to evaluate. `freqresp` and `bode` multiply the factors $(i\omega - z_i)$ and divide by $(i\omega - p_j)$ one at a time, so each factor contributes a relative error of order $\varepsilon$. Expanding the factors into polynomial coefficients first gives coefficients of very different sizes, and evaluating the polynomials near the passband edge cancels them. Figure 16.21 shows the cost for Butterworth filters: the expanded form loses one digit for every few orders.
+Filter design produces this form, and it is the accurate one to evaluate. `freqresp` and `bode` multiply the factors $(i\omega - z_i)$ and divide by $(i\omega - p_j)$ one at a time, so each factor contributes a relative error of order $\varepsilon$. Expanding the factors into polynomial coefficients first gives coefficients of very different sizes, and evaluating the polynomials near the passband edge cancels them. Figure 16.20 shows the cost for Butterworth filters: the expanded form loses one digit for every few orders.
 
 Time responses and discretisation go through the state-space form, as in SciPy:
 - `lsim`, `step` and `impulse` for continuous-time systems;
@@ -217,7 +217,7 @@ Responses agree to $10^{-10}$ or better. The zeros of the discretised systems di
 
 ![Relative error of the Butterworth magnitude from factored and expanded forms](../generated/comms/zpk_vs_tf.svg)
 
-<p class="caption" id="fig-16-21"><strong>Figure 16.21.</strong> The largest relative error of $|H(i\omega)|$ for Butterworth filters of order $N$, against the exact $1/\sqrt{1 + \omega^{2N}}$. Factor by factor the error stays near $10^{-14}$; from expanded coefficients it grows to about $5\times10^{-6}$ at order 40.</p>
+<p class="caption" id="fig-16-20"><strong>Figure 16.20.</strong> The largest relative error of $|H(i\omega)|$ for Butterworth filters of order $N$, against the exact $1/\sqrt{1 + \omega^{2N}}$. Factor by factor the error stays near $10^{-14}$; from expanded coefficients it grows to about $5\times10^{-6}$ at order 40.</p>
 
 **Strengths**
 

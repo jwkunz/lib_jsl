@@ -79,7 +79,16 @@ A^{\mathsf H}A = V\Sigma U^{\mathsf H}U\Sigma V^{\mathsf H} = V\Sigma^2V^{\maths
 $$
 
 So the $\mathbf v_i$ are the eigenvectors of the Hermitian matrix $A^{\mathsf H}A$ and the $\sigma_i^2$ are
-its eigenvalues. This suggests computing the SVD with a symmetric eigensolver. The reference
+its eigenvalues.
+
+**Why every matrix has an SVD.** Run the argument in the other direction. The matrix $A^{\mathsf H}A$ is Hermitian, so it has
+orthonormal eigenvectors $\mathbf v_1, \ldots, \mathbf v_n$, and its eigenvalues are non-negative, because
+$\mathbf v_i^{\mathsf H}A^{\mathsf H}A\mathbf v_i = \|A\mathbf v_i\|^2 \ge 0$. Write them as $\sigma_i^2$ with $\sigma_i \ge 0$ in
+decreasing order. For each $\sigma_i > 0$ define $\mathbf u_i = A\mathbf v_i/\sigma_i$. These are orthonormal:
+$\mathbf u_i^{\mathsf H}\mathbf u_j = \mathbf v_i^{\mathsf H}A^{\mathsf H}A\mathbf v_j/(\sigma_i\sigma_j)
+= \sigma_j^2\,\mathbf v_i^{\mathsf H}\mathbf v_j/(\sigma_i\sigma_j) = \delta_{ij}$. If some $\sigma_i = 0$ then $A\mathbf v_i = \mathbf 0$
+(since $\|A\mathbf v_i\|^2 = \sigma_i^2 = 0$), and the corresponding $\mathbf u_i$ can be any vectors that complete the orthonormal set.
+Then $A\mathbf v_i = \sigma_i\mathbf u_i$ for every $i$, which in matrix form is $AV = U\Sigma$, that is, $A = U\Sigma V^{\mathsf H}$. This suggests computing the SVD with a symmetric eigensolver. The reference
 crate does, and shows the flaw. An eigensolver determines eigenvalues to an absolute accuracy of
 about $\varepsilon$ times the largest, here $\varepsilon\sigma_1^2$. A singular value with
 $\sigma_i^2 < \varepsilon\sigma_1^2$, that is $\sigma_i < \sqrt\varepsilon\,\sigma_1 \approx 10^{-8}\sigma_1$, has its square
@@ -94,6 +103,13 @@ decreasing order of importance. Keeping only the first $k$ terms gives the **tru
 $A_k = \sum_{i\le k}\sigma_i\mathbf u_i\mathbf v_i^{\mathsf H}$. The **Eckart-Young theorem** says that no matrix of
 rank $k$ is closer to $A$, in either the 2-norm or the Frobenius norm, and that the error is the
 first singular value left out: $\|A - A_k\|_2 = \sigma_{k+1}$.
+
+*Why no rank-$k$ matrix $B$ does better (2-norm).* The null space of $B$ has dimension at least $n - k$, and the span of
+$\mathbf v_1, \ldots, \mathbf v_{k+1}$ has dimension $k + 1$, so together they exceed $n$ and the two subspaces share a
+nonzero vector $\mathbf x = \sum_{i \le k+1} c_i\mathbf v_i$. For it $B\mathbf x = \mathbf 0$, and
+$\|A\mathbf x\|^2 = \sum_{i \le k+1}\sigma_i^2|c_i|^2 \ge \sigma_{k+1}^2\|\mathbf x\|^2$. Hence
+$\|A - B\|_2\|\mathbf x\| \ge \|(A - B)\mathbf x\| = \|A\mathbf x\| \ge \sigma_{k+1}\|\mathbf x\|$, so
+$\|A - B\|_2 \ge \sigma_{k+1}$, and $A_k$ attains it.
 
 This is the basis of data compression and of
 [principal component analysis](../unsupervised/pca.md). If the singular values decay quickly, a

@@ -79,7 +79,7 @@ changes better, but it also follows more of the noise:
 
 ![PLL acquisition](../generated/comms/pll_lock.svg)
 
-<p class="caption" id="fig-16-7"><strong>Figure 16.7.</strong> PLL acquisition.</p>
+<p class="caption" id="fig-16-6"><strong>Figure 16.6.</strong> PLL acquisition.</p>
 
 The PLL's detector is $\arg(xe^{-i\hat\phi})$: multiplying the input $x$ by $e^{-i\hat\phi}$ removes
 the estimated phase, and the angle of what remains is the error. It is exact for any phase
@@ -104,7 +104,7 @@ information in the *changes* of phase, or by a known preamble:
 
 ![Costas loop on QPSK](../generated/comms/costas.svg)
 
-<p class="caption" id="fig-16-8"><strong>Figure 16.8.</strong> Costas loop on QPSK.</p>
+<p class="caption" id="fig-16-7"><strong>Figure 16.7.</strong> Costas loop on QPSK.</p>
 
 {{#include ../generated/comms/costas_facts.md}} The estimate fluctuates with the noise in proportion to the loop bandwidth.
 
@@ -132,7 +132,7 @@ samples, so an interpolator evaluates the signal there:
 
 ![Timing recovery](../generated/comms/timing_recovery.svg)
 
-<p class="caption" id="fig-16-9"><strong>Figure 16.9.</strong> Timing recovery.</p>
+<p class="caption" id="fig-16-8"><strong>Figure 16.8.</strong> Timing recovery.</p>
 
 {{#include ../generated/comms/timing_facts.md}}
 

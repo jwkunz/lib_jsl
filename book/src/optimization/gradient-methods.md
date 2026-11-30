@@ -171,33 +171,6 @@ gradients, about $(\sqrt\kappa - 1)/(\sqrt\kappa + 1)$ per iteration. The number
 fixed reduction is proportional to $\sqrt\kappa$ instead of $\kappa$: for $\kappa = 10^4$, of the order
 of a hundred iterations instead of ten thousand.
 
-### Nonlinear conjugate gradients
-
-Conjugate gradients build each search direction from the new gradient and the previous direction,
-
-$$
-\mathbf d_{k+1} = -\nabla f(\mathbf x_{k+1}) + \beta_k\,\mathbf d_k, \qquad \mathbf x_{k+1} = \mathbf x_k + \alpha_k\mathbf d_k,
-$$
-
-with $\alpha_k$ from a line search and $\beta_k$ chosen so that, for a quadratic with exact line
-searches, the directions are **conjugate**: $\mathbf d_i^{\mathsf T}A\,\mathbf d_j = 0$ for $i \ne j$. Then the minimisation
-along each direction never needs repeating, and the minimum of an $n$-dimensional quadratic is
-reached in at most $n$ steps: two steps in the figure. With $\mathbf g_k = \nabla f(\mathbf x_k)$ and $\mathbf y_k = \mathbf g_{k+1} - \mathbf g_k$,
-the classic choices of $\beta_k$, all equal on a quadratic with exact line searches, are
-
-| name | $\beta_k$ | property |
-|---|---|---|
-| Fletcher-Reeves | $\|\mathbf g_{k+1}\|^2 / \|\mathbf g_k\|^2$ | global convergence theory, but can stall with tiny steps |
-| Polak-Ribière (PR+) | $\max(0,\ \mathbf g_{k+1}^{\mathsf T}\mathbf y_k / \|\mathbf g_k\|^2)$ | restarts itself when progress stalls; the usual default |
-| Hestenes-Stiefel | $\mathbf g_{k+1}^{\mathsf T}\mathbf y_k / \mathbf d_k^{\mathsf T}\mathbf y_k$ | the original linear formula |
-| Dai-Yuan | $\|\mathbf g_{k+1}\|^2 / \mathbf d_k^{\mathsf T}\mathbf y_k$ | descent with any Wolfe line search |
-
-On a non-quadratic function conjugacy holds only approximately, so the method is restarted with
-steepest descent every $n$ iterations, or whenever $\mathbf d$ fails to be a descent direction. Near a
-minimum $f$ is nearly quadratic, and the convergence rate approaches that of linear conjugate
-gradients, about $(\sqrt\kappa - 1)/(\sqrt\kappa + 1)$ per iteration: $\sqrt\kappa$ iterations per factor $e$, rather
-than $\kappa$.
-
 ## Algorithm
 
 **Gradient descent.** Input: $f$, its gradient, a starting point $\mathbf x$ and a learning rate

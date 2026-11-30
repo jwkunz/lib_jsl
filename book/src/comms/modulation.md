@@ -151,34 +151,6 @@ symbol (`estimate_channel` and `demodulate_with_channel`):
 Four pilots cannot follow a channel whose response changes several times across the band. That is why Wi-Fi uses training symbols for the channel estimate,
 and pilots only to track phase.
 
-### Soft demapping
-
-A decoder needs, for each bit, the **log-likelihood ratio** $\log P(b = 0 \mid y)/P(b = 1 \mid y)$. The library uses the max-log approximation, comparing the nearest points with the bit 0 and with the bit 1:
-
-$$
-L(b) \approx \frac{1}{\sigma^2}\Big(\min_{s: b = 1}|y - s|^2 - \min_{s: b = 0}|y - s|^2\Big).
-$$
-
-Its sign is the hard decision, and its magnitude the confidence. Soft decisions gain about 2 dB in coded systems.
-
-### OFDM
-
-OFDM places $N_d$ data symbols, plus known **pilots**, on subcarriers $k$ of an $N$-point inverse FFT. The **cyclic prefix**, a copy of the last $N_{cp}$ samples placed in front, makes
-linear convolution with any channel shorter than the prefix look circular. Each subcarrier then sees a single complex gain $H_k$, removed by one division (one-tap equalisation). `OfdmParams::wifi_like()`
-uses 64 subcarriers, a 16-sample prefix, 48 data and 4 pilot subcarriers, as IEEE 802.11a does. {{#include ../generated/comms/ofdm_facts.md}}
-
-The receiver must estimate $H_k$. The library offers linear interpolation between the pilots of each symbol (`demodulate`), and a full estimate from a known training
-symbol (`estimate_channel` and `demodulate_with_channel`):
-
-![OFDM constellation](../generated/comms/ofdm_constellation.svg)
-
-<p class="caption" id="fig-16-5"><strong>Figure 16.5.</strong> OFDM constellation.</p>
-
-{{#include ../generated/comms/ofdm_table.md}}
-
-Four pilots cannot follow a channel whose response changes several times across the band. That is why Wi-Fi uses training symbols for the channel estimate,
-and pilots only to track phase.
-
 ### Frequency modulation
 
 FM makes the instantaneous frequency $f_c + k_fm(t)$: in complex baseband, $s[n] = e^{i\phi[n]}$ with $\phi[n] = \phi[n-1] + 2\pi k_fm[n]/f_s$. The **discriminator** recovers the message from the phase difference between consecutive samples,
@@ -186,7 +158,7 @@ $m[n] = \arg(s[n]\overline{s[n-1]})\,f_s/(2\pi k_f)$, optionally followed by de-
 
 ![FM spectrum](../generated/comms/fm_spectrum.svg)
 
-<p class="caption" id="fig-16-6"><strong>Figure 16.6.</strong> FM spectrum.</p>
+<p class="caption" id="fig-16-5"><strong>Figure 16.5.</strong> FM spectrum.</p>
 
 {{#include ../generated/comms/fm_facts.md}}
 

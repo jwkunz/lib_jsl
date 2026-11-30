@@ -19,6 +19,17 @@ All crates in the workspace share one version. The format follows
 - Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
   arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
 
+## [2.46.0] - 2026-11-30
+
+### Added
+
+- `cobyqa_with`: COBYQA with linear constraints (`LinearConstraints`, kept exact instead of modelled: they enter the linearisations, the merit function, the multiplier estimates and the penalty bound) and a callback that sees the best point after every evaluation and stops the run (`CobyqaStatus::CallbackStop`). Against SciPy: x + y ≤ 1 on Rosenbrock 89 evaluations against 88, x + y = 1 33 against 33 (the same point), the callback stopping at the 20th evaluation in the same point and value.
+- `CobyqaOptions`: `scale` (SciPy's mapping of the variables to the unit box, with the linear constraints transformed), `filter_size`, `store_history` and `history_size` (the objective and violation at every evaluation, in `CobyqaResult::fun_history` and `maxcv_history`), builder methods, and `constants: CobyqaConstants` with SciPy's 19 constants and the `improve_tcg` flag, validated as SciPy validates them.
+
+### Changed
+
+- Tried and not kept in `cobyla`: PRIMA's schedule for lowering ρ (a factor of ten, then geometric means). It cut evaluations (85 to 47 on the first example) but stopped short of the optimum at ρend = 10⁻⁴ on the Rosenbrock problem. The count against SciPy's and the stopping point on the first problem therefore stay as they were; both depend on PRIMA's subproblem solver, which is not available as source here.
+
 ## [2.45.0] - 2026-11-30
 
 ### Added

@@ -20,9 +20,9 @@ work as well as use them.
 
 | | |
 |---|---|
-| Version | 2.45.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
+| Version | 2.46.0 (all crates share the workspace version); see the [changelog](CHANGELOG.md) |
 | Algorithms | 690 algorithms and components across 23 library crates |
-| Tests | 1,590 unit tests, doctests and example builds; `cargo clippy` clean |
+| Tests | 1,592 unit tests, doctests and example builds; `cargo clippy` clean |
 | Dependencies | Pure Rust; no system libraries. Runtime dependencies: `ndarray`, `num-complex`, `num-traits` (and `matrixmultiply`, which ndarray already uses) |
 | Documentation | API reference for every crate; a book of 188 entries covering every subject of the catalogue, each with its idea, algorithm, measured results and exercises |
 | Stability | From 2.0.0 the API follows semantic versioning strictly: one error type, `#[non_exhaustive]` results and errors; see [API conventions](https://jwkunz.github.io/lib_jsl/book/foundations/api-conventions.html) |
@@ -195,11 +195,10 @@ features is at the end of [#12](https://github.com/jwkunz/lib_jsl/issues/12).
 ## Roadmap
 
 2.0.0 stabilised the API after twenty minor releases that closed most of the gaps against SciPy, and releases
-2.1 to 2.45 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
+2.1 to 2.46 closed most of the rest. Planned work is tracked in [GitHub issues](https://github.com/jwkunz/lib_jsl/issues),
 with the plan in [#12](https://github.com/jwkunz/lib_jsl/issues/12):
 
 - **Scheduled releases**, from the smallest to the largest piece of work:
-  2.46, `cobyla` and `cobyqa` leftovers ([#58](https://github.com/jwkunz/lib_jsl/issues/58));
   2.47, HDF5 extensible-array chunk indexes and layout v5 ([#57](https://github.com/jwkunz/lib_jsl/issues/57));
   2.48, SLSQP ([#55](https://github.com/jwkunz/lib_jsl/issues/55));
   2.49, Qhull-style triangulation of merged facets and tie resolution ([#56](https://github.com/jwkunz/lib_jsl/issues/56)).

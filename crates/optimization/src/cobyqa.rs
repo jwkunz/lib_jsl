@@ -52,11 +52,116 @@ pub struct CobyqaOptions {
     pub feasibility_tol: f64,
     /// The run stops successfully at a feasible point with an objective at most this (default `−∞`).
     pub target: f64,
+    /// Map the variables to the unit box `[−1, 1]ⁿ` first (SciPy's `scale`); needs finite bounds on every
+    /// variable and is ignored otherwise.
+    pub scale: bool,
+    /// The most non-dominated points kept in the filter that the result is chosen from (default: all).
+    pub filter_size: Option<usize>,
+    /// Keep the objective and violation at every evaluation (the last `history_size` of them) in the result.
+    pub store_history: bool,
+    pub history_size: Option<usize>,
+    /// The constants of the method (SciPy's keyword arguments); the defaults are SciPy's.
+    pub constants: CobyqaConstants,
+}
+
+/// The constants of the method, with SciPy's defaults; [`CobyqaConstants::validate`] checks the ranges and
+/// relations that SciPy enforces.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct CobyqaConstants {
+    pub decrease_radius_factor: f64,
+    pub increase_radius_factor: f64,
+    pub increase_radius_threshold: f64,
+    pub decrease_radius_threshold: f64,
+    pub decrease_resolution_factor: f64,
+    pub large_resolution_threshold: f64,
+    pub moderate_resolution_threshold: f64,
+    pub low_ratio: f64,
+    pub high_ratio: f64,
+    pub very_low_ratio: f64,
+    pub penalty_increase_threshold: f64,
+    pub penalty_increase_factor: f64,
+    pub short_step_threshold: f64,
+    pub low_radius_factor: f64,
+    pub byrd_omojokun_factor: f64,
+    pub threshold_ratio_constraints: f64,
+    pub large_shift_factor: f64,
+    pub large_gradient_factor: f64,
+    pub resolution_factor: f64,
+    pub improve_tcg: bool,
+}
+
+impl Default for CobyqaConstants {
+    fn default() -> Self {
+        CobyqaConstants {
+            decrease_radius_factor: 0.5,
+            increase_radius_factor: std::f64::consts::SQRT_2,
+            increase_radius_threshold: 2.0,
+            decrease_radius_threshold: 1.4,
+            decrease_resolution_factor: 0.1,
+            large_resolution_threshold: 250.0,
+            moderate_resolution_threshold: 16.0,
+            low_ratio: 0.1,
+            high_ratio: 0.7,
+            very_low_ratio: 0.01,
+            penalty_increase_threshold: 1.5,
+            penalty_increase_factor: 2.0,
+            short_step_threshold: 0.5,
+            low_radius_factor: 0.1,
+            byrd_omojokun_factor: 0.8,
+            threshold_ratio_constraints: 2.0,
+            large_shift_factor: 10.0,
+            large_gradient_factor: 10.0,
+            resolution_factor: 2.0,
+            improve_tcg: true,
+        }
+    }
+}
+
+impl CobyqaConstants {
+    /// The checks of SciPy's `_set_default_constants`.
+    pub fn validate(&self) -> Result<(), ErrorsJSL> {
+        let open01 = |v: f64| v > 0.0 && v < 1.0;
+        let ok = open01(self.decrease_radius_factor)
+            && self.increase_radius_threshold > 1.0
+            && self.increase_radius_factor > 1.0
+            && self.decrease_radius_threshold > 1.0
+            && self.decrease_radius_threshold < self.increase_radius_factor
+            && open01(self.decrease_resolution_factor)
+            && self.large_resolution_threshold > 1.0
+            && self.moderate_resolution_threshold > 1.0
+            && self.moderate_resolution_threshold <= self.large_resolution_threshold
+            && open01(self.low_ratio)
+            && open01(self.high_ratio)
+            && self.low_ratio <= self.high_ratio
+            && open01(self.very_low_ratio)
+            && self.penalty_increase_threshold >= 1.0
+            && self.penalty_increase_factor > 1.0
+            && self.penalty_increase_factor >= self.penalty_increase_threshold
+            && open01(self.short_step_threshold)
+            && open01(self.low_radius_factor)
+            && open01(self.byrd_omojokun_factor)
+            && self.threshold_ratio_constraints > 1.0
+            && self.large_shift_factor >= 0.0
+            && self.large_gradient_factor > 1.0
+            && self.resolution_factor > 1.0;
+        if ok { Ok(()) } else { Err(ErrorsJSL::InvalidInputRange("the constants of COBYQA are out of range (see CobyqaConstants::validate)")) }
+    }
+}
+
+/// Linear constraints `a_ub x ≤ b_ub` and `a_eq x = b_eq` (rows of `a_ub`, `a_eq`), kept exact by
+/// [`cobyqa_with`] instead of being modelled.
+#[derive(Clone, Debug, Default)]
+pub struct LinearConstraints {
+    pub a_ub: Vec<Vec<f64>>,
+    pub b_ub: Vec<f64>,
+    pub a_eq: Vec<Vec<f64>>,
+    pub b_eq: Vec<f64>,
 }
 
 impl Default for CobyqaOptions {
     fn default() -> Self {
-        CobyqaOptions { rhobeg: 1.0, rhoend: 1e-6, max_evaluations: None, max_iterations: None, npt: None, feasibility_tol: EPS.sqrt(), target: f64::NEG_INFINITY }
+        CobyqaOptions { rhobeg: 1.0, rhoend: 1e-6, max_evaluations: None, max_iterations: None, npt: None, feasibility_tol: EPS.sqrt(), target: f64::NEG_INFINITY, scale: false, filter_size: None, store_history: false, history_size: None, constants: CobyqaConstants::default() }
     }
 }
 
@@ -64,6 +169,50 @@ impl CobyqaOptions {
     /// The defaults with the given initial and final radii.
     pub fn with_radii(rhobeg: f64, rhoend: f64) -> Self {
         CobyqaOptions { rhobeg, rhoend, ..Default::default() }
+    }
+
+    /// Limits on the evaluations and iterations.
+    pub fn with_limits(mut self, max_evaluations: usize, max_iterations: usize) -> Self {
+        self.max_evaluations = Some(max_evaluations);
+        self.max_iterations = Some(max_iterations);
+        self
+    }
+
+    /// The number of interpolation points.
+    pub fn with_npt(mut self, npt: usize) -> Self {
+        self.npt = Some(npt);
+        self
+    }
+
+    /// Stop at a feasible point with an objective at most `target`.
+    pub fn with_target(mut self, target: f64) -> Self {
+        self.target = target;
+        self
+    }
+
+    /// Scale the variables to the unit box (needs finite bounds).
+    pub fn with_scale(mut self, scale: bool) -> Self {
+        self.scale = scale;
+        self
+    }
+
+    /// Limit the filter that the result is chosen from.
+    pub fn with_filter_size(mut self, size: usize) -> Self {
+        self.filter_size = Some(size);
+        self
+    }
+
+    /// Keep the objective and violation of the last `size` evaluations in the result.
+    pub fn with_history(mut self, size: usize) -> Self {
+        self.store_history = true;
+        self.history_size = Some(size);
+        self
+    }
+
+    /// The constants of the method.
+    pub fn with_constants(mut self, constants: CobyqaConstants) -> Self {
+        self.constants = constants;
+        self
     }
 }
 
@@ -74,6 +223,8 @@ pub enum CobyqaStatus {
     RadiusReached,
     /// The target objective value was reached at a feasible point.
     TargetReached,
+    /// The callback asked to stop.
+    CallbackStop,
     /// Every variable is fixed by the bounds.
     AllFixed,
     /// The evaluation limit was reached.
@@ -99,10 +250,14 @@ pub struct CobyqaResult {
     pub nit: usize,
     pub success: bool,
     pub status: CobyqaStatus,
+    /// The objective and violation at every evaluation (empty unless `store_history`).
+    pub fun_history: Vec<f64>,
+    pub maxcv_history: Vec<f64>,
 }
 
 enum Stop {
     Target,
+    Callback,
     MaxEval,
     LinAlg,
 }
@@ -471,11 +626,9 @@ fn spider_geometry(cst: f64, grad: &[f64], curv: &dyn Fn(&[f64]) -> f64, xpt: &[
 // Trust-region subsolvers
 // ---------------------------------------------------------------------------------------------
 
-const IMPROVE_TCG: bool = true;
-
 /// The tangential step with bounds only (truncated conjugate gradient, then an improving search on
 /// the boundary of the trust region).
-fn tangential_bound(grad0: &[f64], hess_prod: &dyn Fn(&[f64]) -> V, xl: &[f64], xu: &[f64], delta: f64) -> V {
+fn tangential_bound(grad0: &[f64], hess_prod: &dyn Fn(&[f64]) -> V, xl: &[f64], xu: &[f64], delta: f64, improve_tcg: bool) -> V {
     let n = grad0.len();
     let xl: V = xl.iter().map(|v| v.min(0.0)).collect();
     let xu: V = xu.iter().map(|v| v.max(0.0)).collect();
@@ -569,7 +722,7 @@ fn tangential_bound(grad0: &[f64], hess_prod: &dyn Fn(&[f64]) -> V, xl: &[f64], 
             break;
         }
     }
-    if IMPROVE_TCG && boundary_reached {
+    if improve_tcg && boundary_reached {
         let step_base = step.clone();
         let comparator = dot(&grad_orig, &step_base) + 0.5 * dot(&step_base, &hess_prod(&step_base));
         while free_bd.iter().any(|&b| b) {
@@ -664,7 +817,7 @@ fn tangential_bound(grad0: &[f64], hess_prod: &dyn Fn(&[f64]) -> V, xl: &[f64], 
 /// The tangential step with linearised constraints too (the inequalities in `aub s ≤ bub`, the
 /// equalities `aeq s = 0`).
 #[allow(clippy::too_many_arguments)]
-fn tangential_constrained(grad0: &[f64], hess_prod: &dyn Fn(&[f64]) -> V, xl: &[f64], xu: &[f64], aub: &[V], bub: &[f64], aeq: &[V], delta: f64) -> V {
+fn tangential_constrained(grad0: &[f64], hess_prod: &dyn Fn(&[f64]) -> V, xl: &[f64], xu: &[f64], aub: &[V], bub: &[f64], aeq: &[V], delta: f64, improve_tcg: bool) -> V {
     let n = grad0.len();
     let xl: V = xl.iter().map(|v| v.min(0.0)).collect();
     let xu: V = xu.iter().map(|v| v.max(0.0)).collect();
@@ -771,7 +924,7 @@ fn tangential_constrained(grad0: &[f64], hess_prod: &dyn Fn(&[f64]) -> V, xl: &[
             break;
         }
     }
-    if IMPROVE_TCG && boundary_reached && n_act < n {
+    if improve_tcg && boundary_reached && n_act < n {
         let step_base = step.clone();
         while n_act < n {
             let step_proj = project_free(&q, n_act, &step);
@@ -891,7 +1044,8 @@ fn tangential_constrained(grad0: &[f64], hess_prod: &dyn Fn(&[f64]) -> V, xl: &[
 
 /// The normal step: reduces the violation of the linearised constraints `aub s ≤ bub`, `aeq s = beq`
 /// within the bounds and a trust region of radius `delta`.
-fn normal_step(aub: &[V], bub: &[f64], aeq: &[V], beq: &[f64], xl: &[f64], xu: &[f64], delta: f64) -> V {
+#[allow(clippy::too_many_arguments)]
+fn normal_step(aub: &[V], bub: &[f64], aeq: &[V], beq: &[f64], xl: &[f64], xu: &[f64], delta: f64, improve_tcg: bool) -> V {
     let n = xl.len();
     let m = aub.len();
     let xl: V = xl.iter().map(|v| v.min(0.0)).collect();
@@ -1010,7 +1164,7 @@ fn normal_step(aub: &[V], bub: &[f64], aeq: &[V], beq: &[f64], xl: &[f64], xu: &
             break;
         }
     }
-    if IMPROVE_TCG && boundary_reached {
+    if improve_tcg && boundary_reached {
         let step_base = step.clone();
         let mut free_bd: Vec<bool> = (0..n).map(|i| free_xl[i] && free_xu[i]).collect();
         let resid_grad = |s: &[f64]| -> V {
@@ -1416,8 +1570,14 @@ impl Models {
 // The problem as the framework sees it
 // ---------------------------------------------------------------------------------------------
 
+type Callback<'a> = Box<dyn FnMut(&[f64]) -> bool + 'a>;
+
+/// A callback for [`cobyqa_with`]: it receives the best point and returns `true` to stop.
+pub type StopCallback<'a> = &'a mut dyn FnMut(&[f64]) -> bool;
+
 struct Pb<'a, P: ConstrainedProblem> {
     p: &'a P,
+    lin: &'a Lin,
     x0: V,
     n_eval: usize,
     feasibility_tol: f64,
@@ -1425,23 +1585,51 @@ struct Pb<'a, P: ConstrainedProblem> {
     fun_filter: V,
     maxcv_filter: V,
     x_filter: Vec<V>,
+    filter_size: usize,
+    store_history: bool,
+    history_size: usize,
+    fun_history: V,
+    maxcv_history: V,
+    callback: Option<Callback<'a>>,
 }
 
-fn violation_vec(cub: &[f64], ceq: &[f64]) -> V {
-    cub.iter().map(|v| v.max(0.0)).chain(ceq.iter().map(|v| v.abs())).collect()
+/// The linear constraints of the reduced problem.
+#[derive(Clone, Debug, Default)]
+struct Lin {
+    a_ub: Vec<V>,
+    b_ub: V,
+    a_eq: Vec<V>,
+    b_eq: V,
 }
 
-fn maxcv_of(cub: &[f64], ceq: &[f64]) -> f64 {
-    violation_vec(cub, ceq).into_iter().fold(0.0, f64::max)
+/// The violations of every constraint (linear and nonlinear) at `x`.
+fn violation_vec(lin: &Lin, x: &[f64], cub: &[f64], ceq: &[f64]) -> V {
+    let mut v: V = lin.a_ub.iter().zip(&lin.b_ub).map(|(r, b)| (dot(r, x) - b).max(0.0)).collect();
+    v.extend(lin.a_eq.iter().zip(&lin.b_eq).map(|(r, b)| (dot(r, x) - b).abs()));
+    v.extend(cub.iter().map(|c| c.max(0.0)));
+    v.extend(ceq.iter().map(|c| c.abs()));
+    v
+}
+
+fn maxcv_of(lin: &Lin, x: &[f64], cub: &[f64], ceq: &[f64]) -> f64 {
+    violation_vec(lin, x, cub, ceq).into_iter().fold(0.0, f64::max)
 }
 
 impl<P: ConstrainedProblem> Pb<'_, P> {
-    fn eval(&mut self, x: &[f64]) -> (f64, V, V) {
+    fn eval(&mut self, x: &[f64], penalty: f64) -> Result<(f64, V, V), Stop> {
         let f = self.p.objective(x);
         let cub = self.p.inequalities(x);
         let ceq = self.p.equalities(x);
         self.n_eval += 1;
-        let maxcv = maxcv_of(&cub, &ceq);
+        let maxcv = maxcv_of(self.lin, x, &cub, &ceq);
+        if self.store_history {
+            self.fun_history.push(f);
+            self.maxcv_history.push(maxcv);
+            if self.fun_history.len() > self.history_size {
+                self.fun_history.remove(0);
+                self.maxcv_history.remove(0);
+            }
+        }
         let include = if f.is_nan() && maxcv.is_nan() {
             self.fun_filter.is_empty()
         } else if f.is_nan() {
@@ -1470,15 +1658,26 @@ impl<P: ConstrainedProblem> Pb<'_, P> {
                     self.x_filter.remove(k);
                 }
             }
+            if self.fun_filter.len() > self.filter_size {
+                self.fun_filter.remove(0);
+                self.maxcv_filter.remove(0);
+                self.x_filter.remove(0);
+            }
+        }
+        if self.callback.is_some() {
+            let (xb, _, _) = self.best_eval(penalty);
+            if self.callback.as_mut().is_some_and(|cb| cb(&xb)) {
+                return Err(Stop::Callback);
+            }
         }
         let clipf = |v: f64| if v.is_nan() { BARRIER } else { v.clamp(-BARRIER, BARRIER) };
-        (clipf(f), cub.iter().map(|&v| clipf(v)).collect(), ceq.iter().map(|&v| clipf(v)).collect())
+        Ok((clipf(f), cub.iter().map(|&v| clipf(v)).collect(), ceq.iter().map(|&v| clipf(v)).collect()))
     }
 
     fn best_eval(&mut self, penalty: f64) -> (V, f64, f64) {
         if self.fun_filter.is_empty() {
             let x0 = self.x0.clone();
-            self.eval(&x0);
+            let _ = self.eval(&x0, 0.0);
         }
         let ff = &self.fun_filter;
         let mf = &self.maxcv_filter;
@@ -1534,37 +1733,21 @@ impl<P: ConstrainedProblem> Pb<'_, P> {
 // The trust-region framework
 // ---------------------------------------------------------------------------------------------
 
-// The constants of SciPy's implementation.
-const DECREASE_RADIUS_FACTOR: f64 = 0.5;
-const INCREASE_RADIUS_FACTOR: f64 = std::f64::consts::SQRT_2;
-const INCREASE_RADIUS_THRESHOLD: f64 = 2.0;
-const DECREASE_RADIUS_THRESHOLD: f64 = 1.4;
-const DECREASE_RESOLUTION_FACTOR: f64 = 0.1;
-const LARGE_RESOLUTION_THRESHOLD: f64 = 250.0;
-const MODERATE_RESOLUTION_THRESHOLD: f64 = 16.0;
-const LOW_RATIO: f64 = 0.1;
-const HIGH_RATIO: f64 = 0.7;
-const VERY_LOW_RATIO: f64 = 0.01;
-const PENALTY_INCREASE_THRESHOLD: f64 = 1.5;
-const PENALTY_INCREASE_FACTOR: f64 = 2.0;
-const SHORT_STEP_THRESHOLD: f64 = 0.5;
-const LOW_RADIUS_FACTOR: f64 = 0.1;
-const BYRD_OMOJOKUN_FACTOR: f64 = 0.8;
-const THRESHOLD_RATIO_CONSTRAINTS: f64 = 2.0;
-const LARGE_SHIFT_FACTOR: f64 = 10.0;
-const LARGE_GRADIENT_FACTOR: f64 = 10.0;
-const RESOLUTION_FACTOR: f64 = 2.0;
-
 struct Tr {
     n: usize,
     xl: V,
     xu: V,
     constrained: bool,
+    nonlinear: bool,
+    c: CobyqaConstants,
+    lin: Lin,
     models: Models,
     penalty: f64,
     best_index: usize,
     lm_ub: V,
     lm_eq: V,
+    lm_lin_ub: V,
+    lm_lin_eq: V,
     resolution: f64,
     radius: f64,
 }
@@ -1588,7 +1771,7 @@ impl Tr {
 
     fn set_radius(&mut self, r: f64) {
         self.radius = r;
-        if self.radius <= DECREASE_RADIUS_THRESHOLD * self.resolution {
+        if self.radius <= self.c.decrease_radius_threshold * self.resolution {
             self.radius = self.resolution;
         }
     }
@@ -1623,10 +1806,10 @@ impl Tr {
         self.models.ceq.iter().map(|q| q.value(&xb, ip) + dot(&q.grad(&xb, ip), step)).collect()
     }
 
-    fn merit_vals(&self, fun_val: f64, cub: &[f64], ceq: &[f64]) -> f64 {
+    fn merit_vals(&self, x: &[f64], fun_val: f64, cub: &[f64], ceq: &[f64]) -> f64 {
         let mut m = fun_val;
         if self.penalty > 0.0 {
-            let c = violation_vec(cub, ceq);
+            let c = violation_vec(&self.lin, x, cub, ceq);
             if c.iter().any(|&v| v != 0.0) {
                 m += self.penalty * norm(&c);
             }
@@ -1638,10 +1821,14 @@ impl Tr {
     fn linearizations(&self) -> (Vec<V>, V, Vec<V>, V) {
         let xb = self.x_best();
         let ip = &self.models.ip;
-        let aub: Vec<V> = self.models.cub.iter().map(|q| q.grad(&xb, ip)).collect();
-        let bub: V = self.models.cub.iter().map(|q| -q.value(&xb, ip)).collect();
-        let aeq: Vec<V> = self.models.ceq.iter().map(|q| q.grad(&xb, ip)).collect();
-        let beq: V = self.models.ceq.iter().map(|q| -q.value(&xb, ip)).collect();
+        let mut aub: Vec<V> = self.lin.a_ub.clone();
+        let mut bub: V = self.lin.a_ub.iter().zip(&self.lin.b_ub).map(|(r, b)| b - dot(r, &xb)).collect();
+        aub.extend(self.models.cub.iter().map(|q| q.grad(&xb, ip)));
+        bub.extend(self.models.cub.iter().map(|q| -q.value(&xb, ip)));
+        let mut aeq: Vec<V> = self.lin.a_eq.clone();
+        let mut beq: V = self.lin.a_eq.iter().zip(&self.lin.b_eq).map(|(r, b)| b - dot(r, &xb)).collect();
+        aeq.extend(self.models.ceq.iter().map(|q| q.grad(&xb, ip)));
+        beq.extend(self.models.ceq.iter().map(|q| -q.value(&xb, ip)));
         (aub, bub, aeq, beq)
     }
 
@@ -1650,8 +1837,8 @@ impl Tr {
         let xb = self.x_best();
         let mut xl = sub(&self.xl, &xb);
         let mut xu = sub(&self.xu, &xb);
-        let radius = BYRD_OMOJOKUN_FACTOR * self.radius;
-        let ns = normal_step(&aub, &bub, &aeq, &beq, &xl, &xu, radius);
+        let radius = self.c.byrd_omojokun_factor * self.radius;
+        let ns = normal_step(&aub, &bub, &aeq, &beq, &xl, &xu, radius, self.c.improve_tcg);
         let radius = (self.radius * self.radius - dot(&ns, &ns)).max(0.0).sqrt();
         xl = sub(&xl, &ns);
         xu = sub(&xu, &ns);
@@ -1660,7 +1847,7 @@ impl Tr {
         }
         let g_best = add(&self.models.fun.grad(&xb, &self.models.ip), &self.lag_hess_prod(&ns));
         let hp = |v: &[f64]| self.lag_hess_prod(v);
-        let ts = if !self.constrained { tangential_bound(&g_best, &hp, &xl, &xu, radius) } else { tangential_constrained(&g_best, &hp, &xl, &xu, &aub, &bub, &aeq, radius) };
+        let ts = if !self.constrained { tangential_bound(&g_best, &hp, &xl, &xu, radius, self.c.improve_tcg) } else { tangential_constrained(&g_best, &hp, &xl, &xu, &aub, &bub, &aeq, radius, self.c.improve_tcg) };
         (ns, ts)
     }
 
@@ -1742,15 +1929,16 @@ impl Tr {
         let xb = self.x_best();
         let xl = sub(&self.xl, &xb);
         let xu = sub(&self.xu, &xb);
-        normal_step(&aub, &bub, &aeq, &beq, &xl, &xu, norm(step))
+        normal_step(&aub, &bub, &aeq, &beq, &xl, &xu, norm(step), self.c.improve_tcg)
     }
 
     fn reduction_ratio(&self, step: &[f64], fun_val: f64, cub: &[f64], ceq: &[f64]) -> f64 {
         let xb = self.x_best();
-        let merit_old = self.merit_vals(self.fun_best(), self.cub_best(), self.ceq_best());
-        let merit_new = self.merit_vals(fun_val, cub, ceq);
-        let merit_model_old = self.merit_vals(0.0, &self.models.cub_at(&xb), &self.models.ceq_at(&xb));
-        let merit_model_new = self.merit_vals(self.sqp_fun(step), &self.sqp_cub(step), &self.sqp_ceq(step));
+        let xn = add(&xb, step);
+        let merit_old = self.merit_vals(&xb, self.fun_best(), self.cub_best(), self.ceq_best());
+        let merit_new = self.merit_vals(&xn, fun_val, cub, ceq);
+        let merit_model_old = self.merit_vals(&xb, 0.0, &self.models.cub_at(&xb), &self.models.ceq_at(&xb));
+        let merit_model_new = self.merit_vals(&xn, self.sqp_fun(step), &self.sqp_cub(step), &self.sqp_ceq(step));
         if (merit_model_old - merit_model_new).abs() > TINY * (merit_old - merit_new).abs() { (merit_old - merit_new) / (merit_model_old - merit_model_new).abs() } else { -1.0 }
     }
 
@@ -1762,13 +1950,13 @@ impl Tr {
         let after: f64 = aub.iter().zip(&bub).map(|(r, b)| (dot(r, step) - b).max(0.0).powi(2)).sum::<f64>() + aeq.iter().zip(&beq).map(|(r, b)| (dot(r, step) - b).powi(2)).sum::<f64>();
         let viol_diff = (before.sqrt() - after.sqrt()).max(0.0);
         let sqp_val = self.sqp_fun(step);
-        let mut threshold = (self.lm_ub.iter().chain(&self.lm_eq).map(|v| v * v).sum::<f64>()).sqrt();
+        let mut threshold = (self.lm_lin_ub.iter().chain(&self.lm_lin_eq).chain(&self.lm_ub).chain(&self.lm_eq).map(|v| v * v).sum::<f64>()).sqrt();
         if viol_diff.abs() > TINY * sqp_val.abs() {
             threshold = threshold.max(sqp_val / viol_diff);
         }
         let best_save = self.best_index;
-        if self.penalty <= PENALTY_INCREASE_THRESHOLD * threshold {
-            self.penalty = (PENALTY_INCREASE_FACTOR * threshold).max(1.0);
+        if self.penalty <= self.c.penalty_increase_threshold * threshold {
+            self.penalty = (self.c.penalty_increase_factor * threshold).max(1.0);
             self.set_best_index();
         }
         best_save == self.best_index
@@ -1782,13 +1970,14 @@ impl Tr {
     fn set_best_index(&mut self) {
         let m = &self.models;
         let mut best = self.best_index;
-        let mut m_best = self.merit_vals(m.fun_val[best], &m.cub_val[best], &m.ceq_val[best]);
-        let mut r_best = maxcv_of(&m.cub_val[best], &m.ceq_val[best]);
+        let mut m_best = self.merit_vals(&m.ip.point(best), m.fun_val[best], &m.cub_val[best], &m.ceq_val[best]);
+        let mut r_best = maxcv_of(&self.lin, &m.ip.point(best), &m.cub_val[best], &m.ceq_val[best]);
         let tol = 10.0 * EPS * (m.ip.n.max(m.ip.npt()) as f64) * m_best.abs().max(1.0);
         for k in 0..m.ip.npt() {
             if k != self.best_index {
-                let m_val = self.merit_vals(m.fun_val[k], &m.cub_val[k], &m.ceq_val[k]);
-                let r_val = maxcv_of(&m.cub_val[k], &m.ceq_val[k]);
+                let xk = m.ip.point(k);
+                let m_val = self.merit_vals(&xk, m.fun_val[k], &m.cub_val[k], &m.ceq_val[k]);
+                let r_val = maxcv_of(&self.lin, &xk, &m.cub_val[k], &m.ceq_val[k]);
                 if m_val < m_best || (m_val < m_best + tol && r_val < r_best) {
                     best = k;
                     m_best = m_val;
@@ -1807,7 +1996,7 @@ impl Tr {
             None => (vec![1.0; npt], dist_sq.clone()),
             Some(x) => {
                 let sigma = self.models.determinants(x, None)?;
-                let scale = (LOW_RADIUS_FACTOR * self.radius).max(self.resolution);
+                let scale = (self.c.low_radius_factor * self.radius).max(self.resolution);
                 let mut w: V = dist_sq.iter().map(|d| (d / (scale * scale)).max(1.0).powi(3)).collect();
                 w[self.best_index] = -1.0;
                 (sigma, w)
@@ -1820,38 +2009,42 @@ impl Tr {
 
     fn update_radius(&mut self, step: &[f64], ratio: f64) {
         let s_norm = norm(step);
-        if ratio <= LOW_RATIO {
-            self.set_radius(DECREASE_RADIUS_FACTOR * self.radius);
-        } else if ratio <= HIGH_RATIO {
-            self.set_radius((DECREASE_RADIUS_FACTOR * self.radius).max(s_norm));
+        if ratio <= self.c.low_ratio {
+            self.set_radius(self.c.decrease_radius_factor * self.radius);
+        } else if ratio <= self.c.high_ratio {
+            self.set_radius((self.c.decrease_radius_factor * self.radius).max(s_norm));
         } else {
-            self.set_radius((INCREASE_RADIUS_FACTOR * self.radius).min((DECREASE_RADIUS_FACTOR * self.radius).max(INCREASE_RADIUS_THRESHOLD * s_norm)));
+            self.set_radius((self.c.increase_radius_factor * self.radius).min((self.c.decrease_radius_factor * self.radius).max(self.c.increase_radius_threshold * s_norm)));
         }
     }
 
     fn enhance_resolution(&mut self, rhoend: f64) {
-        if LARGE_RESOLUTION_THRESHOLD * rhoend < self.resolution {
-            self.resolution *= DECREASE_RESOLUTION_FACTOR;
-        } else if MODERATE_RESOLUTION_THRESHOLD * rhoend < self.resolution {
+        if self.c.large_resolution_threshold * rhoend < self.resolution {
+            self.resolution *= self.c.decrease_resolution_factor;
+        } else if self.c.moderate_resolution_threshold * rhoend < self.resolution {
             self.resolution = (self.resolution * rhoend).sqrt();
         } else {
             self.resolution = rhoend;
         }
-        self.radius = (DECREASE_RADIUS_FACTOR * self.radius).max(self.resolution);
+        self.radius = (self.c.decrease_radius_factor * self.radius).max(self.resolution);
     }
 
     fn set_multipliers(&mut self, x: &[f64]) {
         let ip = &self.models.ip;
         let n = self.n;
+        let incl_lin_ub: Vec<bool> = self.lin.a_ub.iter().zip(&self.lin.b_ub).map(|(r, b)| dot(r, x) >= *b).collect();
         let incl_ub: Vec<bool> = self.cub_best().iter().map(|&v| v >= 0.0).collect();
         let incl_xl: Vec<bool> = (0..n).map(|i| self.xl[i] >= x[i]).collect();
         let incl_xu: Vec<bool> = (0..n).map(|i| self.xu[i] <= x[i]).collect();
+        let m_lin_act = incl_lin_ub.iter().filter(|&&b| b).count();
         let m_ub_act = incl_ub.iter().filter(|&&b| b).count();
-        if m_ub_act + self.models.m_eq() == 0 {
+        let m_lin_eq = self.lin.a_eq.len();
+        if m_lin_act + m_ub_act + m_lin_eq + self.models.m_eq() == 0 {
             return;
         }
         // Rows: the equalities (free multipliers) first, then the active bounds and inequalities (≥ 0).
-        let mut rows: Vec<V> = self.models.ceq.iter().map(|q| q.grad(x, ip)).collect();
+        let mut rows: Vec<V> = self.lin.a_eq.clone();
+        rows.extend(self.models.ceq.iter().map(|q| q.grad(x, ip)));
         let n_free = rows.len();
         let unit = |i: usize, s: f64| {
             let mut e = vec![0.0; n];
@@ -1863,13 +2056,17 @@ impl Tr {
                 rows.push(unit(i, -1.0));
             }
         }
-        let n_xl = rows.len() - n_free;
         for i in 0..n {
             if incl_xu[i] {
                 rows.push(unit(i, 1.0));
             }
         }
-        let n_xu = rows.len() - n_free - n_xl;
+        let n_bd = rows.len() - n_free;
+        for (r, inc) in self.lin.a_ub.iter().zip(&incl_lin_ub) {
+            if *inc {
+                rows.push(r.clone());
+            }
+        }
         for (q, inc) in self.models.cub.iter().zip(&incl_ub) {
             if *inc {
                 rows.push(q.grad(x, ip));
@@ -1885,7 +2082,15 @@ impl Tr {
         }
         let qq: V = rows.iter().map(|r| 2.0 * dot(r, &g)).collect();
         let Some(y) = bound_constrained_qp(&mm, &qq, n_free) else { return };
-        let mut pos = n_free + n_xl + n_xu;
+        let mut pos = n_free + n_bd;
+        for (i, inc) in incl_lin_ub.iter().enumerate() {
+            if *inc {
+                self.lm_lin_ub[i] = y[pos];
+                pos += 1;
+            } else {
+                self.lm_lin_ub[i] = 0.0;
+            }
+        }
         for (i, inc) in incl_ub.iter().enumerate() {
             if *inc {
                 self.lm_ub[i] = y[pos];
@@ -1894,24 +2099,32 @@ impl Tr {
                 self.lm_ub[i] = 0.0;
             }
         }
-        self.lm_eq.copy_from_slice(&y[..n_free]);
+        self.lm_lin_eq.copy_from_slice(&y[..m_lin_eq]);
+        self.lm_eq.copy_from_slice(&y[m_lin_eq..n_free]);
     }
 
     fn low_penalty(&self) -> f64 {
         let m = &self.models;
         let npt = m.ip.npt();
         let (m_ub, m_eq) = (m.m_ub(), m.m_eq());
-        let ncol = m_ub + 2 * m_eq;
+        let (l_ub, l_eq) = (self.lin.a_ub.len(), self.lin.a_eq.len());
+        let ncol = l_ub + m_ub + 2 * l_eq + 2 * m_eq;
         if ncol == 0 {
             return 0.0;
         }
+        // The columns: linear inequality residuals, nonlinear inequality values, then ± the linear and
+        // nonlinear equality residuals.
+        let points: Vec<V> = (0..npt).map(|k| m.ip.point(k)).collect();
         let col = |k: usize, c: usize| -> f64 {
-            if c < m_ub {
-                m.cub_val[k][c]
-            } else if c < m_ub + m_eq {
-                m.ceq_val[k][c - m_ub]
+            if c < l_ub {
+                dot(&self.lin.a_ub[c], &points[k]) - self.lin.b_ub[c]
+            } else if c < l_ub + m_ub {
+                m.cub_val[k][c - l_ub]
             } else {
-                -m.ceq_val[k][c - m_ub - m_eq]
+                let e = c - l_ub - m_ub;
+                let (sign, e) = if e < l_eq + m_eq { (1.0, e) } else { (-1.0, e - l_eq - m_eq) };
+                let v = if e < l_eq { dot(&self.lin.a_eq[e], &points[k]) - self.lin.b_eq[e] } else { m.ceq_val[k][e - l_eq] };
+                sign * v
             }
         };
         let mut f_min = f64::INFINITY;
@@ -1925,7 +2138,7 @@ impl Tr {
         for c in 0..ncol {
             let c_min = (0..npt).map(|k| col(k, c)).fold(f64::INFINITY, f64::min);
             let c_max = (0..npt).map(|k| col(k, c)).fold(f64::NEG_INFINITY, f64::max);
-            if c_min < THRESHOLD_RATIO_CONSTRAINTS * c_max {
+            if c_min < self.c.threshold_ratio_constraints * c_max {
                 have = true;
                 c_diff = c_diff.min(c_max - c_min.min(0.0));
             }
@@ -1941,18 +2154,21 @@ impl Tr {
 // The driver
 // ---------------------------------------------------------------------------------------------
 
-/// A problem with some variables fixed (equal bounds), seen as a problem in the free ones.
+/// A problem with some variables fixed (equal bounds) and the rest scaled to the unit box when asked, seen as
+/// a problem in the free, scaled variables: `x_orig[free] = shift + factor ∘ x`.
 struct Reduced<'a, P: ConstrainedProblem> {
     p: &'a P,
     free: Vec<usize>,
     full: V,
+    shift: V,
+    factor: V,
 }
 
 impl<P: ConstrainedProblem> Reduced<'_, P> {
     fn expand(&self, x: &[f64]) -> V {
         let mut f = self.full.clone();
         for (k, &i) in self.free.iter().enumerate() {
-            f[i] = x[k];
+            f[i] = self.shift[k] + self.factor[k] * x[k];
         }
         f
     }
@@ -1976,15 +2192,31 @@ fn build_result<P: ConstrainedProblem>(pb: &mut Pb<P>, penalty: f64, success: bo
     if status != CobyqaStatus::TargetReached {
         ok = ok && maxcv <= feas_tol;
     }
-    CobyqaResult { x: full(&x), fun, maxcv, nfev: pb.n_eval, nit, success: ok, status }
+    CobyqaResult { x: full(&x), fun, maxcv, nfev: pb.n_eval, nit, success: ok, status, fun_history: pb.fun_history.clone(), maxcv_history: pb.maxcv_history.clone() }
 }
 
 // ANCHOR: cobyqa
 /// Minimises `problem.objective` subject to the bounds `lower ≤ x ≤ upper` (`None`: unbounded) and to the
 /// problem's `inequalities(x) ≤ 0` and `equalities(x) = 0`, without derivatives, by COBYQA (SciPy's
 /// `minimize(method='COBYQA')`). The gradient and Jacobian methods of [`ConstrainedProblem`] are never
-/// called.
+/// called. See [`cobyqa_with`] for linear constraints and a callback.
 pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[f64]>, upper: Option<&[f64]>, options: CobyqaOptions) -> Result<CobyqaResult, ErrorsJSL> {
+    cobyqa_with(problem, x0, lower, upper, None, options, None)
+}
+
+/// [`cobyqa`] with linear constraints, which are kept exact (their linearisations are the constraints
+/// themselves, and they count in the merit function and the multipliers) instead of being modelled, and a
+/// callback that receives the best point after every evaluation and stops the run by returning `true`
+/// (status [`CobyqaStatus::CallbackStop`], a success).
+pub fn cobyqa_with<P: ConstrainedProblem>(
+    problem: &P,
+    x0: Vec<f64>,
+    lower: Option<&[f64]>,
+    upper: Option<&[f64]>,
+    linear: Option<&LinearConstraints>,
+    options: CobyqaOptions,
+    callback: Option<StopCallback<'_>>,
+) -> Result<CobyqaResult, ErrorsJSL> {
     let n_orig = x0.len();
     if n_orig == 0 {
         return Err(ErrorsJSL::Misconfiguration("Initial parameters must be a non-empty vector."));
@@ -1992,6 +2224,7 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
     if x0.iter().any(|v| !v.is_finite()) {
         return Err(ErrorsJSL::InvalidInputRange("the initial point must be finite"));
     }
+    options.constants.validate()?;
     let xl_full: V = lower.map_or(vec![f64::NEG_INFINITY; n_orig], |l| l.iter().map(|v| if v.is_nan() { f64::NEG_INFINITY } else { *v }).collect());
     let xu_full: V = upper.map_or(vec![f64::INFINITY; n_orig], |u| u.iter().map(|v| if v.is_nan() { f64::INFINITY } else { *v }).collect());
     if xl_full.len() != n_orig || xu_full.len() != n_orig {
@@ -1999,6 +2232,10 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
     }
     if !(options.rhobeg > 0.0 && options.rhoend >= 0.0 && options.rhobeg >= options.rhoend) {
         return Err(ErrorsJSL::InvalidInputRange("need rhobeg > 0 and 0 ≤ rhoend ≤ rhobeg"));
+    }
+    let lin_in = linear.cloned().unwrap_or_default();
+    if lin_in.a_ub.len() != lin_in.b_ub.len() || lin_in.a_eq.len() != lin_in.b_eq.len() || lin_in.a_ub.iter().chain(&lin_in.a_eq).any(|r| r.len() != n_orig) {
+        return Err(ErrorsJSL::InvalidInputRange("linear constraints need rows of the problem's dimension and one bound per row"));
     }
     let bounds_feasible = (0..n_orig).all(|i| xl_full[i] <= xu_full[i] && xl_full[i] < f64::INFINITY && xu_full[i] > f64::NEG_INFINITY);
     // Fixed variables are removed.
@@ -2011,23 +2248,64 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
             full[i] = (0.5 * (xl_full[i] + xu_full[i])).clamp(xl_full[i], xu_full[i]);
         }
     }
-    let reduced = Reduced { p: problem, free: free.clone(), full: full.clone() };
-    let expand = |x: &[f64]| reduced.expand(x);
     let n = free.len();
-    let xl: V = free.iter().map(|&i| xl_full[i]).collect();
-    let xu: V = free.iter().map(|&i| xu_full[i]).collect();
+    let mut xl: V = free.iter().map(|&i| xl_full[i]).collect();
+    let mut xu: V = free.iter().map(|&i| xu_full[i]).collect();
     let mut x0r: V = free.iter().map(|&i| x0[i]).collect();
     if bounds_feasible {
         x0r = clip(&x0r, &xl, &xu);
     }
+    // The linear constraints in the free variables (the fixed ones move to the right-hand side), then scaled.
+    let reduce = |rows: &[V], rhs: &[f64]| -> (Vec<V>, V) {
+        let a: Vec<V> = rows.iter().map(|r| free.iter().map(|&i| r[i]).collect()).collect();
+        let b: V = rows.iter().zip(rhs).map(|(r, b)| b - (0..n_orig).filter(|&i| fixed[i]).map(|i| r[i] * full[i]).sum::<f64>()).collect();
+        (a, b)
+    };
+    let (mut a_ub, mut b_ub) = reduce(&lin_in.a_ub, &lin_in.b_ub);
+    let (mut a_eq, mut b_eq) = reduce(&lin_in.a_eq, &lin_in.b_eq);
+    let scale = options.scale && bounds_feasible && n > 0 && xl.iter().chain(&xu).all(|v| v.is_finite());
+    let (shift, factor): (V, V) = if scale { ((0..n).map(|i| 0.5 * (xu[i] + xl[i])).collect(), (0..n).map(|i| 0.5 * (xu[i] - xl[i])).collect()) } else { (vec![0.0; n], vec![1.0; n]) };
+    if scale {
+        for (rows, rhs) in [(&mut a_ub, &mut b_ub), (&mut a_eq, &mut b_eq)] {
+            for (r, b) in rows.iter_mut().zip(rhs.iter_mut()) {
+                *b -= dot(r, &shift);
+                for (v, f) in r.iter_mut().zip(&factor) {
+                    *v *= f;
+                }
+            }
+        }
+        x0r = (0..n).map(|i| (x0r[i] - shift[i]) / factor[i]).collect();
+        xl = vec![-1.0; n];
+        xu = vec![1.0; n];
+    }
+    let lin = Lin { a_ub, b_ub, a_eq, b_eq };
+    let reduced = Reduced { p: problem, free: free.clone(), full: full.clone(), shift, factor };
+    let expand = |x: &[f64]| reduced.expand(x);
     let probe_x0 = if n == 0 { vec![] } else { x0r.clone() };
     let (m_ub, m_eq) = (problem.inequalities(&expand(&probe_x0)).len(), problem.equalities(&expand(&probe_x0)).len());
-    let mut pb = Pb { p: &reduced, x0: x0r.clone(), n_eval: 0, feasibility_tol: options.feasibility_tol, fun_filter: Vec::new(), maxcv_filter: Vec::new(), x_filter: Vec::new() };
+    let reduced_ref = &reduced;
+    let cb = callback.map(|f| Box::new(move |xr: &[f64]| f(&reduced_ref.expand(xr))) as Callback<'_>);
+    let mut pb = Pb {
+        p: &reduced,
+        lin: &lin,
+        x0: x0r.clone(),
+        n_eval: 0,
+        feasibility_tol: options.feasibility_tol,
+        fun_filter: Vec::new(),
+        maxcv_filter: Vec::new(),
+        x_filter: Vec::new(),
+        filter_size: options.filter_size.unwrap_or(usize::MAX).max(1),
+        store_history: options.store_history,
+        history_size: options.history_size.unwrap_or(usize::MAX).max(1),
+        fun_history: Vec::new(),
+        maxcv_history: Vec::new(),
+        callback: cb,
+    };
     if !bounds_feasible {
         return Ok(build_result(&mut pb, 0.0, false, CobyqaStatus::InfeasibleBounds, 0, options.feasibility_tol, &expand));
     }
     if n == 0 {
-        pb.eval(&[]);
+        let _ = pb.eval(&[], 0.0);
         return Ok(build_result(&mut pb, 0.0, true, CobyqaStatus::AllFixed, 0, options.feasibility_tol, &expand));
     }
     let npt = options.npt.unwrap_or(2 * n + 1);
@@ -2093,16 +2371,20 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
     let mut cub_val: Vec<V> = vec![vec![]; npt];
     let mut ceq_val: Vec<V> = vec![vec![]; npt];
     let finish = |pb: &mut Pb<Reduced<P>>, success: bool, status: CobyqaStatus, nit: usize, penalty: f64| build_result(pb, penalty, success, status, nit, options.feasibility_tol, &expand);
+    let c = options.constants;
     for k in 0..npt {
         if pb.n_eval >= max_eval {
             return Ok(finish(&mut pb, false, CobyqaStatus::MaxIterations, 0, 0.0));
         }
         let x = ip.point(k);
-        let (f, cub, ceq) = pb.eval(&x);
+        let (f, cub, ceq) = match pb.eval(&x, 0.0) {
+            Ok(v) => v,
+            Err(_) => return Ok(finish(&mut pb, true, CobyqaStatus::CallbackStop, 0, 0.0)),
+        };
         fun_val[k] = f;
         cub_val[k] = cub;
         ceq_val[k] = ceq;
-        if f <= options.target && maxcv_of(&cub_val[k], &ceq_val[k]) <= options.feasibility_tol {
+        if f <= options.target && maxcv_of(&lin, &x, &cub_val[k], &ceq_val[k]) <= options.feasibility_tol {
             return Ok(finish(&mut pb, true, CobyqaStatus::TargetReached, 0, 0.0));
         }
     }
@@ -2116,8 +2398,10 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
         Ok(m) => m,
         Err(_) => return Ok(finish(&mut pb, false, CobyqaStatus::LinearAlgebra, 0, 0.0)),
     };
-    let constrained = m_ub + m_eq > 0;
-    let mut tr = Tr { n, xl: xl.clone(), xu: xu.clone(), constrained, models, penalty: 0.0, best_index: 0, lm_ub: vec![0.0; m_ub], lm_eq: vec![0.0; m_eq], resolution: rhobeg, radius: rhobeg };
+    let nonlinear = m_ub + m_eq > 0;
+    let constrained = nonlinear || !lin.a_ub.is_empty() || !lin.a_eq.is_empty();
+    let (l_ub, l_eq) = (lin.a_ub.len(), lin.a_eq.len());
+    let mut tr = Tr { n, xl: xl.clone(), xu: xu.clone(), constrained, nonlinear, c, lin: lin.clone(), models, penalty: 0.0, best_index: 0, lm_ub: vec![0.0; m_ub], lm_eq: vec![0.0; m_eq], lm_lin_ub: vec![0.0; l_ub], lm_lin_eq: vec![0.0; l_eq], resolution: rhobeg, radius: rhobeg };
     tr.set_best_index();
     let xb = tr.x_best();
     tr.set_multipliers(&xb);
@@ -2127,14 +2411,15 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
             return Err(Stop::MaxEval);
         }
         let x_eval = add(&tr.x_best(), step);
-        let (f, cub, ceq) = pb.eval(&x_eval);
-        if f <= options.target && maxcv_of(&cub, &ceq) <= options.feasibility_tol {
+        let (f, cub, ceq) = pb.eval(&x_eval, tr.penalty)?;
+        if f <= options.target && maxcv_of(&tr.lin, &x_eval, &cub, &ceq) <= options.feasibility_tol {
             return Err(Stop::Target);
         }
         Ok((f, cub, ceq))
     };
     let stop_status = |s: &Stop| match s {
         Stop::Target => (true, CobyqaStatus::TargetReached),
+        Stop::Callback => (true, CobyqaStatus::CallbackStop),
         Stop::MaxEval => (false, CobyqaStatus::MaxEvaluations),
         Stop::LinAlg => (false, CobyqaStatus::LinearAlgebra),
     };
@@ -2151,7 +2436,7 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
             break;
         }
         n_iter += 1;
-        if norm(&sub(&tr.x_best(), &tr.models.ip.x_base)) >= LARGE_SHIFT_FACTOR * tr.radius {
+        if norm(&sub(&tr.x_best(), &tr.models.ip.x_base)) >= tr.c.large_shift_factor * tr.radius {
             let xb = tr.x_best();
             tr.models.shift_x_base(&xb);
         }
@@ -2161,8 +2446,8 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
         let s_norm = norm(&step);
         let mut k_new = 0usize;
         let (enhance, improve);
-        if s_norm <= SHORT_STEP_THRESHOLD * tr.resolution {
-            let r = tr.radius * DECREASE_RESOLUTION_FACTOR;
+        if s_norm <= tr.c.short_step_threshold * tr.resolution {
+            let r = tr.radius * tr.c.decrease_resolution_factor;
             tr.set_radius(r);
             if radius_save > tr.resolution {
                 n_short = 0;
@@ -2183,7 +2468,7 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
                 match tr.index_to_remove(None) {
                     Ok((k, dist)) => {
                         k_new = k;
-                        improve = dist > tr.radius.max(RESOLUTION_FACTOR * tr.resolution);
+                        improve = dist > tr.radius.max(tr.c.resolution_factor * tr.resolution);
                     }
                     Err(s) => {
                         (success, status) = stop_status(&s);
@@ -2201,9 +2486,9 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
                         break 'main;
                     }
                 };
-                let merit_old = tr.merit_vals(tr.fun_best(), tr.cub_best(), tr.ceq_best());
-                let merit_new = tr.merit_vals(f, &cub, &ceq);
-                if tr.constrained && merit_new > merit_old && norm(&ns) > BYRD_OMOJOKUN_FACTOR * BYRD_OMOJOKUN_FACTOR * tr.radius {
+                let merit_old = tr.merit_vals(&tr.x_best(), tr.fun_best(), tr.cub_best(), tr.ceq_best());
+                let merit_new = tr.merit_vals(&add(&tr.x_best(), &step), f, &cub, &ceq);
+                if tr.nonlinear && merit_new > merit_old && norm(&ns) > tr.c.byrd_omojokun_factor * tr.c.byrd_omojokun_factor * tr.radius {
                     let soc = tr.second_order_correction(&step);
                     if norm(&soc) > 0.0 {
                         axpy(&mut step, 1.0, &soc);
@@ -2235,7 +2520,7 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
                 tr.set_best_index();
                 tr.update_radius(&step, ratio);
                 if tr.radius <= tr.resolution {
-                    if ratio >= VERY_LOW_RATIO {
+                    if ratio >= tr.c.very_low_ratio {
                         n_alt = 0;
                     } else {
                         n_alt += 1;
@@ -2248,7 +2533,7 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
                                 break 'main;
                             }
                         };
-                        if norm(&grad) < LARGE_GRADIENT_FACTOR * norm(&alt) {
+                        if norm(&grad) < tr.c.large_gradient_factor * norm(&alt) {
                             n_alt = 0;
                         }
                         if n_alt >= 3 {
@@ -2264,14 +2549,14 @@ pub fn cobyqa<P: ConstrainedProblem>(problem: &P, x0: Vec<f64>, lower: Option<&[
                 match tr.index_to_remove(None) {
                     Ok((k2, dist)) => {
                         k_new = k2;
-                        improve = ill || (ratio <= LOW_RATIO && dist > tr.radius.max(RESOLUTION_FACTOR * tr.resolution));
+                        improve = ill || (ratio <= tr.c.low_ratio && dist > tr.radius.max(tr.c.resolution_factor * tr.resolution));
                     }
                     Err(s) => {
                         (success, status) = stop_status(&s);
                         break 'main;
                     }
                 }
-                enhance = radius_save <= tr.resolution && ratio <= LOW_RATIO && !improve;
+                enhance = radius_save <= tr.resolution && ratio <= tr.c.low_ratio && !improve;
             } else {
                 enhance = false;
                 improve = false;
@@ -2423,5 +2708,66 @@ mod tests {
         assert!(r.success && (r.x[0] - 1.0).abs() < 1e-4, "{:?} {}", r.x, r.nfev);
         let o = CobyqaOptions { npt: Some(7), ..Default::default() };
         assert!(cobyqa(&Rosen, vec![-1.2, 1.0], None, None, o).is_err());
+    }
+
+    // SciPy 1.17's COBYQA on the same problems: (1.4, 1.7) after 30 evaluations; (0.618796, 0.381204)
+    // after 88; (−1.612771, 2.612771) after 33; and a callback that stops it at its 20th evaluation.
+    #[test]
+    fn linear_constraints_scaling_callback_and_history() {
+        struct Wiki;
+        impl ConstrainedProblem for Wiki {
+            fn objective(&self, x: &[f64]) -> f64 {
+                (x[0] - 1.0).powi(2) + (x[1] - 2.5).powi(2)
+            }
+        }
+        let l = LinearConstraints { a_ub: vec![vec![-1.0, 2.0], vec![1.0, 2.0], vec![1.0, -2.0]], b_ub: vec![2.0, 6.0, 2.0], ..Default::default() };
+        let r = cobyqa_with(&Wiki, vec![2.0, 0.0], Some(&[0.0, 0.0]), None, Some(&l), CobyqaOptions::default(), None).unwrap();
+        assert!(r.success && (r.x[0] - 1.4).abs() < 1e-5 && (r.x[1] - 1.7).abs() < 1e-5 && (r.fun - 0.8).abs() < 1e-8 && r.nfev < 40, "{r:?}");
+        let l = LinearConstraints { a_ub: vec![vec![1.0, 1.0]], b_ub: vec![1.0], ..Default::default() };
+        let r = cobyqa_with(&Rosen, vec![-1.2, 1.0], None, None, Some(&l), CobyqaOptions::default(), None).unwrap();
+        assert!(r.success && (r.x[0] - 0.618796).abs() < 1e-4 && (r.x[1] - 0.381204).abs() < 1e-4 && (r.fun - 0.14560702).abs() < 1e-6 && r.nfev < 130, "{r:?}");
+        let l = LinearConstraints { a_eq: vec![vec![1.0, 1.0]], b_eq: vec![1.0], ..Default::default() };
+        let r = cobyqa_with(&Rosen, vec![-1.2, 1.0], None, None, Some(&l), CobyqaOptions::default(), None).unwrap();
+        assert!(r.success && (r.x[0] + 1.612771).abs() < 1e-4 && (r.x[1] - 2.612771).abs() < 1e-4 && r.maxcv < 1e-10, "{r:?}");
+        // Linear constraints with a fixed variable: x₁ = 0.5 is substituted.
+        let l = LinearConstraints { a_ub: vec![vec![1.0, 1.0, 1.0]], b_ub: vec![1.0], ..Default::default() };
+        let r = cobyqa_with(&Weighted, vec![0.0, 0.5, 0.0], Some(&[-3.0, 0.5, -3.0]), Some(&[3.0, 0.5, 3.0]), Some(&l), CobyqaOptions::default(), None).unwrap();
+        assert!(r.success && r.x[1] == 0.5 && r.x[0] + r.x[2] <= 0.5 + 1e-6 && r.maxcv < 1e-8, "{r:?}");
+        assert!(cobyqa_with(&Wiki, vec![2.0, 0.0], None, None, Some(&LinearConstraints { a_ub: vec![vec![1.0]], b_ub: vec![1.0], ..Default::default() }), CobyqaOptions::default(), None).is_err());
+
+        // Scaling to the unit box changes the path, not the answer (it is in the original variables).
+        let o = CobyqaOptions::default().with_scale(true);
+        let r = cobyqa(&Rosen, vec![-1.2, 1.0], Some(&[-2.0, -2.0]), Some(&[2.0, 2.0]), o).unwrap();
+        assert!(r.success && (r.x[0] - 1.0).abs() < 1e-4 && (r.x[1] - 1.0).abs() < 1e-4 && r.nfev < 180, "{r:?}");
+        let r = cobyqa(&Weighted, vec![0.0; 5], Some(&[-2.0; 5]), Some(&[0.5; 5]), o).unwrap();
+        assert!(r.success && r.x.iter().all(|v| (v - 0.5).abs() < 1e-6) && r.nfev < 50, "{r:?}");
+
+        // The callback sees the best point after each evaluation; stopping at the 20th is SciPy's run.
+        let mut calls = 0;
+        let mut cb = |_x: &[f64]| {
+            calls += 1;
+            calls >= 20
+        };
+        let r = cobyqa_with(&Rosen, vec![-1.2, 1.0], None, None, None, CobyqaOptions::default(), Some(&mut cb)).unwrap();
+        assert!(r.status == CobyqaStatus::CallbackStop && r.success && r.nfev == 20 && (r.fun - 2.89673748).abs() < 1e-6, "{r:?}");
+
+        // History and filter size.
+        let r = cobyqa(&Rosen, vec![-1.2, 1.0], None, None, CobyqaOptions::default().with_history(5).with_filter_size(1)).unwrap();
+        assert_eq!(r.fun_history.len(), 5);
+        assert_eq!(r.maxcv_history.len(), 5);
+        assert!(r.fun_history.iter().all(|&v| v < 1e-6) && r.success, "{r:?}");
+        assert!(cobyqa(&Rosen, vec![-1.2, 1.0], None, None, CobyqaOptions::default()).unwrap().fun_history.is_empty());
+    }
+
+    #[test]
+    fn constants_are_validated_and_can_be_changed() {
+        let bad = CobyqaConstants { decrease_radius_factor: 1.5, ..Default::default() };
+        assert!(cobyqa(&Rosen, vec![-1.2, 1.0], None, None, CobyqaOptions::default().with_constants(bad)).is_err());
+        let bad = CobyqaConstants { decrease_radius_threshold: 2.0, ..Default::default() }; // not below the increase factor
+        assert!(bad.validate().is_err());
+        assert!(CobyqaConstants::default().validate().is_ok());
+        let c = CobyqaConstants { improve_tcg: false, byrd_omojokun_factor: 0.7, ..Default::default() };
+        let r = cobyqa(&Disc, vec![-1.0, 0.0], None, None, CobyqaOptions::default().with_constants(c)).unwrap();
+        assert!(r.success && (r.x[0] - 0.907234).abs() < 1e-4 && (r.x[1] - 0.822755).abs() < 1e-4, "{r:?}");
     }
 }

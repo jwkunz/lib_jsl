@@ -102,12 +102,10 @@ fn netcdf4_file() {
 }
 
 #[test]
-fn newest_format_features_are_reported() {
-    // latest.h5 has layout version 4 chunk indexes, which are not read.
-    let p = format!("{}/tests/data/hdf5/latest.h5", env!("CARGO_MANIFEST_DIR"));
-    let r = hdf5_decode(&std::fs::read(p).unwrap());
-    println!("{:?}", r.as_ref().err());
-    assert!(r.is_err());
+fn newest_format_file_is_read() {
+    // latest.h5 is written with libver='latest': layout version 4 chunk indexes among others.
+    let f = load("latest.h5");
+    assert!(!f.root.members.is_empty());
 }
 
 #[test]
@@ -158,10 +156,8 @@ fn layout_version_4_chunk_indexes() {
     // Fixed arrays with more than 2^10 chunks are paged.
     assert_eq!(ds(&f, "paged").to_f64().unwrap(), seq(5000));
     assert_eq!(ds(&f, "paged_gz").to_f64().unwrap(), seq(6000));
-    // Extensible arrays (resizable datasets of the newest format) are refused, by name.
-    let p = format!("{}/tests/data/hdf5/layout4_ext.h5", env!("CARGO_MANIFEST_DIR"));
-    let e = hdf5_decode(&std::fs::read(p).unwrap()).unwrap_err();
-    assert!(format!("{e:?}").contains("extensible"), "{e:?}");
+    // Extensible arrays (resizable datasets of the newest format).
+    assert_eq!(ds(&load("layout4_ext.h5"), "ext").to_f64().unwrap(), seq(12));
 }
 
 fn load_ok(name: &str) -> lib_jsl_file_io::Hdf5File {
@@ -238,5 +234,82 @@ fn matlab_written_v73_files() {
             assert_eq!(names, ["double variable", "single variable", "int32 variable", "structure variable", "cell array", "int8 variable"]);
         }
         v => panic!("{v:?}"),
+    }
+}
+
+#[test]
+fn extensible_array_chunk_indexes_and_fill_values() {
+    let f = load("extensible.h5");
+    let mut grow = (0..60).map(|v| v as f64).collect::<Vec<_>>();
+    grow.extend((0..120).map(|v| v as f64 + 1000.0));
+    assert_eq!(ds(&f, "grow").shape, vec![30, 6]);
+    assert_eq!(ds(&f, "grow").to_f64().unwrap(), grow);
+    // The unlimited dimension is the last: the chunk index runs over the others fastest.
+    assert_eq!(ds(&f, "grow_cols").shape, vec![40, 30]);
+    assert_eq!(ds(&f, "grow_cols").to_f64().unwrap(), (0..1200).map(|v| v as f64).collect::<Vec<_>>());
+    assert_eq!(ds(&f, "grow_z").to_f64().unwrap(), (0..2000).map(|v| v as f64 * 5.0).collect::<Vec<_>>());
+    // Chunks that were never written read as the fill value.
+    let sparse: Vec<f64> = (0..500).map(|v| if v % 37 == 0 { v as f64 } else { -1.0 }).collect();
+    assert_eq!(ds(&f, "sparse").to_f64().unwrap(), sparse);
+    let mut fixed = vec![2.5; 40];
+    fixed[7] = 1.0;
+    fixed[8] = 2.0;
+    assert_eq!(ds(&f, "fixed_sparse").to_f64().unwrap(), fixed);
+    assert_eq!(ds(&f, "unwritten").to_f64().unwrap(), vec![7.0; 5]);
+    match f.root.path("grow").unwrap() {
+        H5Object::Dataset(d) => assert_eq!(d.max_shape, vec![None, Some(6)]),
+        _ => panic!("not a dataset"),
+    }
+}
+
+#[test]
+fn extensible_array_with_paged_data_blocks() {
+    // 131 500 one-element chunks: the data blocks of the later super blocks hold 2048 elements and are paged.
+    let z = std::fs::read(format!("{}/tests/data/hdf5/ea_paged.h5.z", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let f = hdf5_decode(&lib_jsl_file_io::deflate::zlib_decompress(&z).unwrap()).unwrap();
+    let n = 131_500usize;
+    assert_eq!(ds(&f, "paged").to_f64().unwrap(), (0..n).map(|i| ((i % 251) as u8) as i8 as f64).collect::<Vec<_>>());
+    assert_eq!(ds(&f, "paged_gz").to_f64().unwrap(), (0..n).map(|i| (i % 127) as f64).collect::<Vec<_>>());
+}
+
+#[test]
+fn layout_version_5_is_read_and_huge_datasets_are_refused_cleanly() {
+    // HDF5 2.0 writes layout version 5 for chunks over 4 GiB. The datasets of this file are 8 and 16 GiB.
+    let p = format!("{}/tests/data/hdf5/layout5_huge.h5", env!("CARGO_MANIFEST_DIR"));
+    let err = hdf5_decode(&std::fs::read(p).unwrap()).unwrap_err();
+    assert!(format!("{err:?}").contains("too large to read into memory"), "{err:?}");
+}
+
+#[test]
+fn lzf_array_and_committed_datatypes() {
+    let f = load("variants.h5");
+    assert_eq!(ds(&f, "lzf").to_f64().unwrap(), (0..5000).map(|v| v as f64).collect::<Vec<_>>());
+    // Runs of repeated values exercise the back-references of LZF.
+    assert_eq!(ds(&f, "lzf_runs").to_f64().unwrap(), (0..5600).map(|i| (i % 7) as f64).collect::<Vec<_>>());
+    // A datatype committed to the file (shared by reference to its object header).
+    assert_eq!(ds(&f, "shared_type").to_f64().unwrap(), vec![0.0, 1.0, 2.0, 3.0]);
+    // A compound with array members.
+    let rec = ds(&f, "records");
+    let floats = |v: &H5Value| match v {
+        H5Value::Sequence(s) => s.iter().map(|x| if let H5Value::Float(f) = x { *f } else if let H5Value::Int(i) = x { *i as f64 } else { f64::NAN }).collect::<Vec<_>>(),
+        other => panic!("{other:?}"),
+    };
+    match &rec.values[1] {
+        H5Value::Compound(m) => {
+            assert_eq!(m[0].0, "v");
+            assert_eq!(floats(&m[0].1), vec![4.0, 5.0, 6.0, 7.0]);
+            assert_eq!(m[1].1, H5Value::Int(20));
+            assert_eq!(floats(&m[2].1), vec![6.0, 7.0, 8.0, 9.0, 10.0, 11.0]);
+        }
+        v => panic!("{v:?}"),
+    }
+}
+
+#[test]
+fn unsupported_storage_and_filters_are_named() {
+    for (file, what) in [("unsupported_scaleoffset.h5", "scale-offset"), ("unsupported_external.h5", "external"), ("unsupported_virtual.h5", "virtual")] {
+        let p = format!("{}/tests/data/hdf5/{file}", env!("CARGO_MANIFEST_DIR"));
+        let e = hdf5_decode(&std::fs::read(p).unwrap()).unwrap_err();
+        assert!(format!("{e:?}").contains(what), "{file}: {e:?}");
     }
 }

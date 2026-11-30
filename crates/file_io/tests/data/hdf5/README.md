@@ -7,3 +7,5 @@
   Platform GLNXA64), from the `share/` directory of the matio project
   (<https://github.com/tbeu/matio>, BSD-2-Clause, Copyright 2015-2026 The matio contributors,
   2005-2014 Christopher C. Hulbert).
+
+- `extensible.h5`, `ea_paged.h5.z` (zlib-compressed), `layout5_huge.h5`, `variants.h5` and the `unsupported_*.h5` files: written by `make_extensible.py` (h5py with HDF5 2.0): extensible arrays, layout version 5, LZF, array and committed datatypes, fill values, and storage the reader names in an error.

@@ -3,14 +3,14 @@
 //!
 //! Supported: superblock versions 0 to 3 (and a user block, as MATLAB writes); object headers of
 //! version 1 and 2 with continuation blocks; groups by symbol table (version 1 B-tree and local
-//! heap) or by link messages; datasets with compact, contiguous or chunked storage (version 1
-//! B-tree chunk index) and the deflate and shuffle filters; fixed-point, floating-point, string,
-//! bitfield, enumeration, compound, reference and variable-length string datatypes; attributes in
-//! the object header, and dense link and attribute storage (a fractal heap indexed by a version 2
-//! B-tree, which groups of the newest format switch to beyond eight links or attributes). Not
-//! supported (reported as errors): the chunk indexes of the newest
-//! format (fixed and extensible arrays, version 2 B-trees), external and virtual storage, other
-//! filters, and writing.
+//! heap) or by link messages; datasets with compact, contiguous or chunked storage (the version 1
+//! B-tree chunk index and the single-chunk, implicit, fixed-array, extensible-array and version 2
+//! B-tree indexes of layout versions 4 and 5) and the deflate, shuffle, Fletcher-32 and LZF filters;
+//! fixed-point, floating-point, string, bitfield, enumeration, compound, array, reference and
+//! variable-length datatypes (also those committed to the file); fill values; attributes in the object
+//! header, and dense link and attribute storage (a fractal heap indexed by a version 2 B-tree, which
+//! groups of the newest format switch to beyond eight links or attributes). Not supported (reported as
+//! errors): external and virtual storage, the shared message heap, the other filters, and writing.
 //!
 //! See the book entry [Scientific data files](https://jwkunz.github.io/lib_jsl/book/foundations/scientific-files.html#hdf5-files).
 
@@ -58,6 +58,8 @@ pub enum H5Type {
     VarSequence(Box<H5Type>),
     /// A bitfield of `size` bytes.
     Bitfield { size: usize },
+    /// A fixed-size array (row-major) of the base type, as a compound member or a dataset's element.
+    Array { dims: Vec<usize>, base: Box<H5Type> },
     /// Opaque bytes.
     Opaque { size: usize },
 }
@@ -70,6 +72,7 @@ impl H5Type {
             H5Type::VarString | H5Type::VarSequence(_) => 16,
             H5Type::Reference => 8,
             H5Type::Enum { base, .. } => base.size(),
+            H5Type::Array { dims, base } => dims.iter().product::<usize>() * base.size(),
         }
     }
 }
@@ -242,6 +245,27 @@ struct Message {
     data: Vec<u8>,
 }
 
+/// The body of a shared message (flag bit 1): committed datatypes and the like are stored in another
+/// object's header, whose message of the same kind is the body. Messages in the shared message heap
+/// (files with a shared object header message table) are not read.
+fn resolve_shared(r: &Reader, kind: u16, body: &[u8]) -> Result<Vec<u8>, ErrorsJSL> {
+    let mut c = Cur { b: body, p: 0 };
+    let version = c.u(1)?;
+    let ty = c.u(1)?;
+    let addr = match version {
+        1 => {
+            c.take(6)?;
+            c.u(r.offset_size)?
+        }
+        2 => c.u(r.offset_size)?,
+        3 if ty == 2 => c.u(r.offset_size)?,
+        3 if ty == 3 => return Ok(c.take(body.len() - 2)?.to_vec()),
+        _ => return Err(bad("HDF5: messages in the shared message heap are not supported")),
+    };
+    let target = read_messages(r, addr as usize)?;
+    target.into_iter().find(|m| m.kind == kind).map(|m| m.data).ok_or_else(|| bad("HDF5: a shared message whose object has no message of that kind"))
+}
+
 /// All the messages of the object header at `addr`, following continuations.
 fn read_messages(r: &Reader, addr: usize) -> Result<Vec<Message>, ErrorsJSL> {
     let mut out = Vec::new();
@@ -276,6 +300,7 @@ fn read_messages(r: &Reader, addr: usize) -> Result<Vec<Message>, ErrorsJSL> {
             while q + 4 + usize::from(track_order) * 2 <= len.saturating_sub(4) {
                 let kind = data[q] as u16;
                 let size = u16::from_le_bytes([data[q + 1], data[q + 2]]) as usize;
+                let msg_flags = data[q + 3];
                 q += 4 + usize::from(track_order) * 2;
                 if kind == 0 && size == 0 {
                     continue;
@@ -292,6 +317,8 @@ fn read_messages(r: &Reader, addr: usize) -> Result<Vec<Message>, ErrorsJSL> {
                     }
                     chunks.push((a + 4, l - 4));
                     // The chunk's own length excludes the signature; the checksum is within it.
+                } else if msg_flags & 2 != 0 {
+                    out.push(Message { kind, data: resolve_shared(r, kind, body)? });
                 } else {
                     out.push(Message { kind, data: body.to_vec() });
                 }
@@ -312,6 +339,7 @@ fn read_messages(r: &Reader, addr: usize) -> Result<Vec<Message>, ErrorsJSL> {
             while q + 8 <= len && n < count {
                 let kind = u16::from_le_bytes([data[q], data[q + 1]]);
                 let size = u16::from_le_bytes([data[q + 2], data[q + 3]]) as usize;
+                let msg_flags = data[q + 4];
                 q += 8;
                 n += 1;
                 let body = data.get(q..q + size).ok_or_else(|| bad("HDF5: truncated object header message"))?;
@@ -322,7 +350,8 @@ fn read_messages(r: &Reader, addr: usize) -> Result<Vec<Message>, ErrorsJSL> {
                     let l = c.u(r.length_size)? as usize;
                     chunks.push((a, l));
                 } else if kind != 0 {
-                    out.push(Message { kind, data: body.to_vec() });
+                    let data = if msg_flags & 2 != 0 { resolve_shared(r, kind, body)? } else { body.to_vec() };
+                    out.push(Message { kind, data });
                 }
             }
         }
@@ -400,6 +429,22 @@ fn parse_datatype(c: &mut Cur) -> Result<H5Type, ErrorsJSL> {
             let is_string = bits & 0xf == 1;
             let base = parse_datatype(c)?;
             if is_string { H5Type::VarString } else { H5Type::VarSequence(Box::new(base)) }
+        }
+        10 => {
+            // Array: version 2 has reserved bytes and permutation indices, version 3 does not.
+            let nd = c.u(1)? as usize;
+            if version < 3 {
+                c.take(3)?;
+            }
+            let dims = (0..nd).map(|_| c.u(4).map(|v| v as usize)).collect::<Result<Vec<_>, _>>()?;
+            if version < 3 {
+                c.take(4 * nd)?;
+            }
+            let base = parse_datatype(c)?;
+            if dims.iter().product::<usize>().checked_mul(base.size()) != Some(size) {
+                return Err(bad("HDF5: an array datatype whose size does not match its dimensions"));
+            }
+            H5Type::Array { dims, base: Box::new(base) }
         }
         _ => return Err(bad("HDF5: unsupported datatype class")),
     })
@@ -485,6 +530,14 @@ fn decode_element(raw: &[u8], t: &H5Type, r: &Reader) -> Result<H5Value, ErrorsJ
                 _ => 0,
             };
             H5Value::Enum(v, names.iter().find(|(_, x)| *x == v).map(|(n, _)| n.clone()))
+        }
+        H5Type::Array { dims, base } => {
+            let w = base.size();
+            let count = dims.iter().product::<usize>();
+            if raw.len() < count * w {
+                return Err(bad("HDF5: an array element shorter than its type"));
+            }
+            H5Value::Sequence((0..count).map(|i| decode_element(&raw[i * w..(i + 1) * w], base, r)).collect::<Result<_, _>>()?)
         }
         H5Type::Compound { members, .. } => {
             let mut out = Vec::new();
@@ -583,7 +636,9 @@ fn parse_layout(data: &[u8], r: &Reader) -> Result<Layout, ErrorsJSL> {
                 _ => Err(bad("HDF5: unsupported data layout class")),
             }
         }
-        4 => {
+        // Version 5 (HDF5 2.0, for chunks over 4 GiB) is version 4 with wider dimension sizes, which the
+        // encoded size field already covers.
+        4 | 5 => {
             let class = c.u(1)?;
             match class {
                 0 => {
@@ -611,6 +666,7 @@ fn parse_layout(data: &[u8], r: &Reader) -> Result<Layout, ErrorsJSL> {
                     }
                     Ok(Layout::ChunkedV4 { index, flags, chunk, addr: c.u(r.offset_size)?, single, page_bits })
                 }
+                3 => Err(bad("HDF5: virtual datasets are not supported")),
                 _ => Err(bad("HDF5: unsupported data layout class")),
             }
         }
@@ -629,7 +685,7 @@ fn parse_layout(data: &[u8], r: &Reader) -> Result<Layout, ErrorsJSL> {
                 }
             }
         }
-        _ => Err(bad("HDF5: unsupported data layout version (versions 1 to 4 are read; version 5 is new in HDF5 2.0)")),
+        _ => Err(bad("HDF5: unsupported data layout version (versions 1 to 5 are read)")),
     }
 }
 
@@ -684,10 +740,61 @@ fn unfilter(mut bytes: Vec<u8>, filters: &[Filter], mask: u32, element: usize) -
                 // Fletcher-32: a checksum after the data.
                 bytes.truncate(bytes.len().saturating_sub(4));
             }
-            _ => return Err(bad("HDF5: unsupported filter (only deflate, shuffle and Fletcher-32 are read)")),
+            32000 => {
+                // LZF (h5py's own filter); the third client value is the size of the uncompressed chunk.
+                let out_len = f.values.get(2).copied().map(|v| v as usize).ok_or_else(|| bad("HDF5: an LZF filter without the chunk size"))?;
+                bytes = lzf_decompress(&bytes, out_len)?;
+            }
+            4 => return Err(bad("HDF5: the SZIP filter is not supported")),
+            5 => return Err(bad("HDF5: the N-bit filter is not supported")),
+            6 => return Err(bad("HDF5: the scale-offset filter is not supported")),
+            _ => return Err(bad("HDF5: unsupported filter (deflate, shuffle, Fletcher-32 and LZF are read)")),
         }
     }
     Ok(bytes)
+}
+
+/// liblzf's decompressor: control bytes below 32 start a run of `ctrl + 1` literal bytes, the others a
+/// back-reference of length `(ctrl >> 5) + 2` (plus a byte if the length field is 7) at a distance
+/// of `((ctrl & 31) << 8) + next byte + 1`, which may overlap its own output.
+fn lzf_decompress(input: &[u8], out_len: usize) -> Result<Vec<u8>, ErrorsJSL> {
+    let corrupt = || bad("HDF5: a corrupt LZF chunk");
+    let mut out: Vec<u8> = Vec::with_capacity(out_len);
+    let mut i = 0;
+    while i < input.len() {
+        let ctrl = input[i] as usize;
+        i += 1;
+        if ctrl < 32 {
+            let run = ctrl + 1;
+            let lit = input.get(i..i + run).ok_or_else(corrupt)?;
+            out.extend_from_slice(lit);
+            i += run;
+        } else {
+            let mut len = ctrl >> 5;
+            if len == 7 {
+                len += *input.get(i).ok_or_else(corrupt)? as usize;
+                i += 1;
+            }
+            let dist = ((ctrl & 0x1f) << 8) + *input.get(i).ok_or_else(corrupt)? as usize + 1;
+            i += 1;
+            len += 2;
+            if dist > out.len() {
+                return Err(corrupt());
+            }
+            let start = out.len() - dist;
+            for k in 0..len {
+                let b = out[start + k];
+                out.push(b);
+            }
+        }
+        if out.len() > out_len {
+            return Err(corrupt());
+        }
+    }
+    if out.len() != out_len {
+        return Err(corrupt());
+    }
+    Ok(out)
 }
 
 /// A chunk: its offsets, address, size and filter mask.
@@ -729,9 +836,10 @@ fn chunk_index(r: &Reader, root: u64, dims: usize) -> Result<Vec<Chunk>, ErrorsJ
 }
 
 /// Copies chunks into an array of `total` bytes (clipping at the edges): `(offsets, address, size, mask)`.
-fn copy_chunks(r: &Reader, shape: &[usize], chunk: &[usize], list: &[Chunk], filters: &[Filter], es: usize, total: usize) -> Result<Vec<u8>, ErrorsJSL> {
+#[allow(clippy::too_many_arguments)]
+fn copy_chunks(r: &Reader, shape: &[usize], chunk: &[usize], list: &[Chunk], filters: &[Filter], es: usize, total: usize, fill: Option<&[u8]>) -> Result<Vec<u8>, ErrorsJSL> {
     let rank = shape.len();
-    let mut out = vec![0u8; total];
+    let mut out = filled(total, es, fill);
     let chunk_dims = &chunk[..rank];
     let chunk_elems: usize = chunk_dims.iter().product();
     for (offsets, addr, size, mask) in list {
@@ -766,10 +874,47 @@ fn copy_chunks(r: &Reader, shape: &[usize], chunk: &[usize], list: &[Chunk], fil
     Ok(out)
 }
 
+/// A buffer of `total` bytes holding the dataset's fill value in every element (zeros without one).
+fn filled(total: usize, es: usize, fill: Option<&[u8]>) -> Vec<u8> {
+    match fill {
+        Some(f) if f.len() == es && es > 0 && f.iter().any(|&b| b != 0) => f.iter().copied().cycle().take(total).collect(),
+        _ => vec![0u8; total],
+    }
+}
+
+/// The fill value of a dataset from its fill value message (the new one, type 5, or the old one, type 4),
+/// if one is defined.
+fn parse_fill_value(messages: &[Message]) -> Option<Vec<u8>> {
+    let find = |k: u16| messages.iter().find(|m| m.kind == k);
+    let size_and_value = |c: &mut Cur| -> Option<Vec<u8>> {
+        let size = c.u(4).ok()? as usize;
+        if size == 0 { None } else { c.take(size).ok().map(|b| b.to_vec()) }
+    };
+    if let Some(m) = find(0x05) {
+        let mut c = Cur { b: &m.data, p: 0 };
+        match c.u(1).ok()? {
+            1 | 2 => {
+                c.take(2).ok()?;
+                if c.u(1).ok()? == 0 {
+                    return None;
+                }
+                size_and_value(&mut c)
+            }
+            3 => {
+                let flags = c.u(1).ok()?;
+                if flags & 0x20 == 0 { None } else { size_and_value(&mut c) }
+            }
+            _ => None,
+        }
+    } else {
+        find(0x04).and_then(|m| size_and_value(&mut Cur { b: &m.data, p: 0 }))
+    }
+}
+
 /// The chunks of a dataset of layout version 4, for the chunk index kinds that are read: a single
 /// chunk, implicit addresses, a fixed array (paged or not), or a version 2 B-tree.
 #[allow(clippy::too_many_arguments)]
-fn chunk_list_v4(r: &Reader, shape: &[usize], chunk: &[usize], index: u8, flags: u8, addr: usize, single: Option<(usize, u32)>, page_bits: u8, es: usize, filtered: bool) -> Result<Vec<Chunk>, ErrorsJSL> {
+fn chunk_list_v4(r: &Reader, shape: &[usize], max_dims: Option<&[Option<usize>]>, chunk: &[usize], index: u8, flags: u8, addr: usize, single: Option<(usize, u32)>, page_bits: u8, es: usize, filtered: bool) -> Result<Vec<Chunk>, ErrorsJSL> {
     let rank = shape.len();
     let chunk_bytes = chunk[..rank].iter().product::<usize>() * es;
     let grid: Vec<usize> = (0..rank).map(|d| shape[d].div_ceil(chunk[d])).collect();
@@ -846,9 +991,143 @@ fn chunk_list_v4(r: &Reader, shape: &[usize], chunk: &[usize], index: u8, flags:
                 out.push((offsets, a as usize, size, mask));
             }
         }
-        _ => return Err(bad("HDF5: this chunk index kind (extensible arrays) is not supported")),
+        4 => extensible_array_chunks(r, addr, shape, max_dims, chunk, &grid, es, filtered, &mut out)?,
+        _ => return Err(bad("HDF5: unsupported chunk index kind")),
     }
     Ok(out)
+}
+
+/// The chunks of an extensible array index: a header, an index block holding the first elements and the
+/// addresses of the first data blocks, then super blocks that point to data blocks of doubling sizes
+/// (paged when large). The element of a chunk is found from its linear index, which runs over the
+/// chunk grid with the (single) unlimited dimension slowest, so that the array can grow.
+#[allow(clippy::too_many_arguments)]
+fn extensible_array_chunks(r: &Reader, hd: usize, shape: &[usize], max_dims: Option<&[Option<usize>]>, chunk: &[usize], grid: &[usize], es: usize, filtered: bool, out: &mut Vec<Chunk>) -> Result<(), ErrorsJSL> {
+    let _ = es;
+    let rank = shape.len();
+    if r.slice(hd, 4)? != b"EAHD" {
+        return Err(bad("HDF5: bad extensible array header"));
+    }
+    let o = r.offset_size;
+    let elem_size = r.uint(hd + 6, 1)? as usize;
+    let max_bits = r.uint(hd + 7, 1)? as usize;
+    let idx_elmts = r.uint(hd + 8, 1)? as usize;
+    let dblk_min = r.uint(hd + 9, 1)? as usize;
+    let sblk_min_ptrs = r.uint(hd + 10, 1)? as usize;
+    let page_bits = r.uint(hd + 11, 1)? as usize;
+    let ib = r.offset(hd + 12 + 6 * r.length_size)?;
+    if dblk_min == 0 || !dblk_min.is_power_of_two() || !sblk_min_ptrs.is_power_of_two() || max_bits == 0 || max_bits > 63 || page_bits > 40 || elem_size < o {
+        return Err(bad("HDF5: bad extensible array parameters"));
+    }
+    let log2 = |v: usize| v.trailing_zeros() as usize;
+    let nsblks = 1 + max_bits.saturating_sub(log2(dblk_min));
+    let ib_nsblks = 2 * log2(sblk_min_ptrs);
+    let ib_ndblks = 2 * (sblk_min_ptrs - 1);
+    let arr_off = max_bits.div_ceil(8);
+    let page_elems = 1usize << page_bits;
+    let nb = elem_size.checked_sub(o + 4);
+    // The unlimited dimension is the slowest; the others count chunks over their maximum extent.
+    let unlimited = max_dims.and_then(|m| m.iter().position(|d| d.is_none()));
+    let counts: Vec<usize> = (0..rank).map(|d| match max_dims.and_then(|m| m.get(d)).copied().flatten() {
+        Some(m) => m.div_ceil(chunk[d]).max(1),
+        None => grid[d].max(1),
+    }).collect();
+    let order: Vec<usize> = match unlimited {
+        Some(u) => std::iter::once(u).chain((0..rank).filter(|&d| d != u)).collect(),
+        None => (0..rank).collect(),
+    };
+    let mut down = vec![1usize; rank];
+    for k in (0..rank.saturating_sub(1)).rev() {
+        down[order[k]] = down[order[k + 1]] * counts[order[k + 1]];
+    }
+    let valid = |a: u64| !r.undefined(a) && (a as usize) < r.b.len();
+    // The element of a chunk, given where it is stored.
+    let element = |p: usize| -> Result<Option<(usize, usize, u32)>, ErrorsJSL> {
+        let a = r.offset(p)?;
+        if !valid(a) {
+            return Ok(None);
+        }
+        if filtered {
+            let nb = nb.ok_or_else(|| bad("HDF5: bad extensible array element size"))?;
+            Ok(Some((a as usize, r.uint(p + o, nb)? as usize, r.uint(p + o + nb, 4)? as u32)))
+        } else {
+            Ok(Some((a as usize, usize::MAX, 0)))
+        }
+    };
+    let chunk_bytes = chunk[..rank].iter().product::<usize>() * es;
+    let ncells: usize = grid.iter().product();
+    let has_index_block = !r.undefined(ib) && (ib as usize) < r.b.len();
+    if has_index_block && r.slice(ib as usize, 4)? != b"EAIB" {
+        return Err(bad("HDF5: bad extensible array index block"));
+    }
+    for cell in 0..ncells {
+        // The chunk's coordinates in the grid (row-major over the current extent), and its element index.
+        let mut rest = cell;
+        let mut scaled = vec![0usize; rank];
+        for d in (0..rank).rev() {
+            scaled[d] = rest % grid[d];
+            rest /= grid[d];
+        }
+        let idx: usize = (0..rank).map(|d| scaled[d] * down[d]).sum();
+        let found = if !has_index_block {
+            None
+        } else if idx < idx_elmts {
+            element(ib as usize + 6 + o + idx * elem_size)?
+        } else {
+            let k = idx - idx_elmts;
+            let sblk = ((k / dblk_min) + 1).ilog2() as usize;
+            if sblk >= nsblks {
+                return Err(bad("HDF5: extensible array index out of range"));
+            }
+            let in_sblk = k - ((1usize << sblk) - 1) * dblk_min;
+            let dblk_elems = dblk_min << sblk.div_ceil(2);
+            let (dblk_idx, off) = (in_sblk / dblk_elems, in_sblk % dblk_elems);
+            let ib_elems_end = ib as usize + 6 + o + idx_elmts * elem_size;
+            let dblk_addr = if sblk < ib_nsblks {
+                // Data blocks of the first super blocks are addressed from the index block.
+                let first: usize = (0..sblk).map(|j| 1usize << (j / 2)).sum();
+                r.offset(ib_elems_end + (first + dblk_idx) * o)?
+            } else {
+                let sb_addr = r.offset(ib_elems_end + ib_ndblks * o + (sblk - ib_nsblks) * o)?;
+                if !valid(sb_addr) {
+                    u64::MAX
+                } else {
+                    let sb = sb_addr as usize;
+                    if r.slice(sb, 4)? != b"EASB" {
+                        return Err(bad("HDF5: bad extensible array super block"));
+                    }
+                    let ndblks = 1usize << (sblk / 2);
+                    let paged = dblk_elems > page_elems;
+                    let npages = if paged { dblk_elems / page_elems } else { 0 };
+                    let bitmap = npages.div_ceil(8);
+                    let addrs = sb + 6 + o + arr_off + ndblks * bitmap;
+                    r.offset(addrs + dblk_idx * o)?
+                }
+            };
+            if !valid(dblk_addr) {
+                None
+            } else {
+                let db = dblk_addr as usize;
+                if r.slice(db, 4)? != b"EADB" {
+                    return Err(bad("HDF5: bad extensible array data block"));
+                }
+                let prefix = 6 + o + arr_off;
+                if dblk_elems > page_elems {
+                    let (page, in_page) = (off / page_elems, off % page_elems);
+                    // Pages follow the prefix and its checksum, each with a checksum of its own.
+                    let at = db + prefix + 4 + page * (page_elems * elem_size + 4) + in_page * elem_size;
+                    element(at)?
+                } else {
+                    element(db + prefix + off * elem_size)?
+                }
+            }
+        };
+        if let Some((a, size, mask)) = found {
+            let coords: Vec<usize> = (0..rank).map(|d| scaled[d] * chunk[d]).chain(std::iter::once(0)).collect();
+            out.push((coords, a, if size == usize::MAX { chunk_bytes } else { size }, mask));
+        }
+    }
+    Ok(())
 }
 
 /// The elements of a dataset.
@@ -858,30 +1137,35 @@ fn read_data(r: &Reader, messages: &[Message]) -> Result<H5Array, ErrorsJSL> {
     let shape = parse_dataspace(&space.data, r)?;
     let dtype_msg = find(0x03).ok_or_else(|| bad("HDF5: a dataset without a datatype"))?;
     let dtype = parse_datatype(&mut Cur { b: &dtype_msg.data, p: 0 })?;
+    if find(0x07).is_some() {
+        return Err(bad("HDF5: datasets in external files are not supported"));
+    }
     let layout = parse_layout(&find(0x08).ok_or_else(|| bad("HDF5: a dataset without a layout"))?.data, r)?;
+    let max_dims = dataspace_max(&space.data, r);
+    let fill = parse_fill_value(messages);
     let filters = match find(0x0b) {
         Some(m) => parse_filters(&m.data)?,
         None => Vec::new(),
     };
     let n: usize = shape.iter().product();
     let es = dtype.size();
-    let total = n.checked_mul(es).filter(|&t| t <= 1 << 36).ok_or_else(|| bad("HDF5: dataset too large"))?;
+    let total = n.checked_mul(es).filter(|&t| t <= 1 << 32).ok_or_else(|| bad("HDF5: dataset too large to read into memory (over 4 GiB)"))?;
     let raw: Vec<u8> = match layout {
         Layout::Compact(d) => d,
         Layout::Contiguous { addr, size } => {
             if r.undefined(addr) || n == 0 {
-                vec![0; total]
+                filled(total, es, fill.as_deref())
             } else {
                 r.slice(addr as usize, (size as usize).min(total).max(total))?.to_vec()
             }
         }
         Layout::Chunked { btree, chunk } => {
             let list = if !r.undefined(btree) && n > 0 { chunk_index(r, btree, shape.len() + 1)? } else { Vec::new() };
-            copy_chunks(r, &shape, &chunk, &list, &filters, es, total)?
+            copy_chunks(r, &shape, &chunk, &list, &filters, es, total, fill.as_deref())?
         }
         Layout::ChunkedV4 { index, flags, chunk, addr, single, page_bits } => {
-            let list = if !r.undefined(addr) && n > 0 { chunk_list_v4(r, &shape, &chunk, index, flags, addr as usize, single, page_bits, es, !filters.is_empty())? } else { Vec::new() };
-            copy_chunks(r, &shape, &chunk, &list, &filters, es, total)?
+            let list = if !r.undefined(addr) && n > 0 { chunk_list_v4(r, &shape, max_dims.as_deref(), &chunk, index, flags, addr as usize, single, page_bits, es, !filters.is_empty())? } else { Vec::new() };
+            copy_chunks(r, &shape, &chunk, &list, &filters, es, total, fill.as_deref())?
         }
     };
     if raw.len() < total {
@@ -1590,4 +1874,38 @@ pub fn netcdf4_decode(bytes: &[u8]) -> Result<NetCdf, ErrorsJSL> {
 /// Reads a NetCDF-4 file.
 pub fn read_netcdf4_file(path: impl AsRef<Path>) -> Result<NetCdf, ErrorsJSL> {
     netcdf4_decode(&std::fs::read(path).map_err(|_| ErrorsJSL::RuntimeError("could not read the NetCDF-4 file"))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout_version_5_is_version_4_with_wider_dimension_sizes() {
+        let r = Reader { b: &[], base: 0, offset_size: 8, length_size: 8 };
+        // From a file written by HDF5 2.0: one 2^33-element chunk (five bytes per dimension), single-chunk index.
+        let msg = [5u8, 2, 0, 2, 5, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 255, 255, 255, 255, 255, 255, 255, 255];
+        match parse_layout(&msg, &r).unwrap() {
+            Layout::ChunkedV4 { index, chunk, addr, .. } => {
+                assert_eq!((index, chunk), (1, vec![1usize << 33, 1]));
+                assert_eq!(addr, u64::MAX);
+            }
+            other => panic!("{other:?}"),
+        }
+        // Version 6 does not exist.
+        let mut bad = msg;
+        bad[0] = 6;
+        assert!(parse_layout(&bad, &r).is_err());
+    }
+
+    #[test]
+    fn lzf_literals_back_references_and_corrupt_input() {
+        assert_eq!(lzf_decompress(&[2, b'a', b'b', b'c'], 3).unwrap(), b"abc");
+        // A literal 'a', then a copy of length 3 at distance 1 (the source overlaps the output).
+        assert_eq!(lzf_decompress(&[0, b'a', 0x20, 0], 4).unwrap(), b"aaaa");
+        // A copy before the start, a literal run past the input, and the wrong output length.
+        assert!(lzf_decompress(&[0x20, 5], 3).is_err());
+        assert!(lzf_decompress(&[5, b'a'], 6).is_err());
+        assert!(lzf_decompress(&[0, b'a'], 2).is_err());
+    }
 }

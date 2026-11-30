@@ -19,6 +19,19 @@ All crates in the workspace share one version. The format follows
 - Nested dissection with several coarsenings per bisection (smallest separator wins): no change in fill or
   arithmetic on 100 × 100 and 200 × 200 grids (2.68e7 → 2.70e7, 2.58e8 → 2.55e8 operations). Reverted; recorded in the book.
 
+## [2.47.0] - 2026-11-30
+
+### Added
+
+- HDF5 reader: **extensible-array chunk indexes** (the index of datasets that can grow along one dimension, as h5py writes with `maxshape=(None, …)` and `libver='latest'`): header, index block, super blocks and data blocks, with paged data blocks, filtered chunks, and the unlimited dimension first or last. Checked on a file with 131 500 one-element chunks (the later data blocks are paged) as well as small files.
+- HDF5 reader: **layout version 5** (HDF5 2.0, for chunks over 4 GiB; it is version 4 with wider dimension sizes).
+- HDF5 reader: the **LZF** filter (h5py's `compression='lzf'`), **array datatypes** (compound members and elements that are arrays), **datatypes committed to the file** (shared messages that point to another object's header), and **fill values**: chunks and datasets that were never written now read as the fill value instead of zero.
+- The HDF5 reader names what it cannot read: virtual datasets, datasets in external files (which used to read as zeros), the shared message heap, and the SZIP, N-bit and scale-offset filters. Datasets over 4 GiB are refused as too large to read into memory (they used to be allocated).
+
+### Changed
+
+- The book's list of HDF5 limits is updated, and the test data has a script (`make_extensible.py`) that writes the new files.
+
 ## [2.46.0] - 2026-11-30
 
 ### Added

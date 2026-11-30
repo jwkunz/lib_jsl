@@ -19,6 +19,15 @@ In relativity, space and time form a single four-dimensional **space-time**. A p
 
 These are the tools behind GPS clock corrections, particle-accelerator kinematics and the orbits near compact objects.
 
+## Where it is used
+
+Special and general relativity are used in engineering more often than one might expect.
+
+- **GPS.** Satellite clocks are corrected for both special-relativistic time dilation and gravitational blueshift, or the position error would grow by kilometres a day.
+- **Particle accelerators.** Beam physics uses Lorentz boosts and four-momentum to relate lab-frame and particle-frame quantities.
+- **Astrophysics and cosmology.** Christoffel symbols give the geodesics of light and matter in curved space, from lensing to the orbit of Mercury.
+- **Teaching.** Concrete computation makes the four-vector formalism tangible.
+
 ## History
 
 Hendrik Lorentz (1904) found the transformations that leave Maxwell's equations unchanged, and Albert Einstein (1905) derived them from the relativity principle and the constancy of the speed of light. Hermann Minkowski (1908) recast the theory as the geometry of a four-dimensional space with the interval as its "distance", famously declaring that space and time by themselves would "fade away into mere shadows". Elwin Christoffel (1869) had introduced his symbols in differential geometry, long before Einstein's field equations (1915) needed them. Weeks later Karl Schwarzschild, serving on the Russian front, found the exact field outside a spherical mass. General relativity's first triumph was explaining the 43 arcseconds per century by which Mercury's perihelion advances beyond what Newtonian perturbations predict.

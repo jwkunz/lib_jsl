@@ -18,6 +18,15 @@
 An array of $N$ antennas samples an incoming wave at $N$ places. A plane wave from direction $\Omega$ reaches each element with that element's pattern and a phase set by its position: together, the **steering vector** $\mathbf a(\Omega)$. The array output $y = \mathbf w^{\mathsf H}\mathbf x$ is a weighted sum. The weights $\mathbf w$ shape a beam, steering it electronically without moving anything. A **beamformer** chooses them.
 The **conventional** or **conjugate field match** (CFM) beamformer matches the weights to the desired steering vector. The **adaptive** beamformers use the received covariance to place nulls on interference: **max-SNR**, **MVDR** (minimum variance distortionless response), and **LCMV** (linearly constrained minimum variance). This entry also covers the **signal models** that produce the covariance: point sources, distributed sky and ground emission, and receiver noise.
 
+## Where it is used
+
+Combining the signals of many small antennas gives a steerable beam without moving anything.
+
+- **5G and Wi-Fi.** Massive-MIMO base stations steer narrow beams toward each user and null the interference from others.
+- **Radar and sonar.** Phased-array radars (airport surveillance, naval radars, automotive radar) and sonar arrays scan electronically.
+- **Radio astronomy.** Telescopes such as LOFAR and the SKA combine thousands of antennas into a single sensitive beam.
+- **Microphone arrays.** Conferencing systems and smart speakers use the same algorithms to focus on a talker.
+
 ## History
 
 Karl Ferdinand Braun (1905) steered a radio beam with three phased antennas. Phased arrays grew with radar in the Second World War and in radio astronomy afterwards. Adaptive arrays that cancel jamming appeared in the 1960s: Sidney Applebaum's sidelobe canceller (1966, published 1976) and Bernard Widrow's LMS array (1967). Jack Capon (1969) introduced the minimum-variance distortionless

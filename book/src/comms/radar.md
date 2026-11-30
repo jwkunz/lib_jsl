@@ -21,6 +21,14 @@ bandwidth, such as a frequency sweep (**chirp**) or a phase code, and correlate 
 the bandwidth, with the full pulse's energy. **Barker codes** are binary phase codes whose compressed sidelobes are as small as possible. Once found, a pulse can be **tracked**
 from frame to frame by searching only near its predicted position.
 
+## Where it is used
+
+Radar and sonar need long pulses to see far and short pulses to separate targets; pulse compression gives both.
+
+- **Air traffic and weather radar.** Chirps and phase-coded pulses (Barker codes) are used to see distant aircraft and rain with modest transmitter power.
+- **Automotive radar.** Collision-avoidance and adaptive cruise control sensors use frequency-modulated chirps and matched filtering to measure range and speed of the car ahead.
+- **Sonar, ultrasound and GPS.** The same matched filter detects a known pattern in noise: echoes of a sonar ping, the reflections in medical ultrasound, and the spreading code in a GPS signal.
+
 ## History
 
 Dwight North (1943), at RCA, showed that the filter maximising the signal-to-noise ratio for a known pulse in white noise is the pulse

@@ -30,6 +30,15 @@ as polynomial roots.
 They also carry the most famous warning in numerical analysis: the roots of a polynomial can depend
 extremely sensitively on its coefficients.
 
+## Where it is used
+
+Polynomial roots describe the natural behaviour of linear systems.
+
+- **Control and filters.** The roots of the characteristic polynomial are the poles of a system; they decide stability and the shape of a filter's response.
+- **Vibrations and circuits.** Natural frequencies and damping.
+- **Algebra and geometry.** Intersections of curves, and eigenvalues via the companion matrix.
+- **Numerical lessons.** The famous Wilkinson polynomial shows how sensitive roots can be to tiny changes in coefficients.
+
 ## History
 
 The quadratic formula was known in Babylon; the cubic and quartic were solved by radicals in

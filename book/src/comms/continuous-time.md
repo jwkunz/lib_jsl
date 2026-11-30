@@ -27,6 +27,14 @@ the continuous world. A linear time-invariant system has two standard descriptio
 The library provides SciPy's operations on them: conversions (`tf2ss`, `ss2tf`), simulation (`lsim`, `step`, `impulse`), the
 frequency response (`freqresp`, `bode`), discretisation (`cont2discrete`) and pole placement (`place_poles`).
 
+## Where it is used
+
+State-space models describe almost every physical system with inputs and outputs, and this entry is where the analogue world meets the digital one.
+
+- **Circuits and mechanics.** An RLC circuit, a mass-spring-damper, a DC motor and a suspension are all $\dot{\mathbf x} = A\mathbf x + B\mathbf u$ with a small $A$; the eigenvalues of $A$ tell you at once whether the response rings, decays or blows up.
+- **Control design.** Pole placement, stability analysis and the discretisation used to run a controller on a microprocessor all start from this model.
+- **Simulation.** Computing the step response, impulse response or Bode plot of a plant before building it is how engineers check a design on a laptop first.
+
 ## History
 
 Oliver Heaviside's operational calculus of the 1880s, later justified by the Laplace transform, turned linear differential

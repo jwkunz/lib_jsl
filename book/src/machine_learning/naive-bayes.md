@@ -21,6 +21,14 @@ $P(\mathbf x \mid c) = \prod_jP(x_j \mid c)$, and estimates $p$ one-dimensional 
 classifier works well, especially for text, where the features are word counts in thousands of dimensions. It trains in a
 single pass over the data and is a **generative** model: it describes the data, not just the boundary.
 
+## Where it is used
+
+Naive Bayes works surprisingly well when data are scarce and features many.
+
+- **Spam filtering and text classification.** The classic application: word counts classify email, news and support tickets.
+- **Medical screening and diagnosis.** Combining independent test results into a posterior probability.
+- **Fast baselines.** It trains in one pass and is a quick benchmark for more elaborate classifiers.
+
 ## History
 
 Thomas Bayes's essay (published posthumously in 1763) and Pierre-Simon Laplace (1774) founded inverse probability.

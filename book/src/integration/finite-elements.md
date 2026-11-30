@@ -27,6 +27,15 @@ These properties made the finite element method the standard tool of structural 
 heat transfer, electromagnetics and many other fields. The library implements the simplest and most
 widely used version, **linear (P1) elements**, in one dimension and on triangle meshes in two.
 
+## Where it is used
+
+The finite element method is the standard tool for engineering analysis of real shapes.
+
+- **Structural mechanics.** Stress and deflection of bridges, aircraft parts, buildings and machine components.
+- **Heat, fluids and electromagnetics.** Cooling of electronics, flow through pipes and around bodies, and fields in motors and transformers.
+- **Biomedical engineering.** Stresses in bones and implants, and blood flow in vessels.
+- **Why it matters here.** The one-dimensional version in this entry shows the whole idea (weak form, basis functions, assembly of a sparse matrix) that commercial packages apply in 3-D.
+
 ## History
 
 The mathematical roots are variational. Walther Ritz (1909) approximated the solution of a

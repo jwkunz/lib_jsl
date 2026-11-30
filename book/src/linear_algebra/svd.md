@@ -26,6 +26,16 @@ Its applications are everywhere: principal component analysis, latent semantic i
 image and signal compression, the solution of ill-posed problems by truncation, total least squares, the
 Procrustes problem of aligning two point sets, and the analysis of control systems.
 
+## Where it is used
+
+The SVD is the most useful single matrix factorisation.
+
+- **Data compression and denoising.** Low-rank approximation of images, signals and data tables.
+- **Recommender systems and search.** Latent semantic analysis and collaborative filtering are SVD of a ratings or term-document matrix.
+- **Pseudoinverse and least squares.** Stable solutions of ill-conditioned problems in tomography, geophysics and system identification.
+- **Principal component analysis, rank and conditioning.** Principal components are singular vectors; the ratio of the largest to smallest singular value is the condition number.
+- **Robotics and vision.** Estimating rotations from point sets and camera geometry.
+
 ## History
 
 Eugenio Beltrami (1873) and Camille Jordan (1874) independently discovered the decomposition for square

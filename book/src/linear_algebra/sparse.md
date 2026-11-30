@@ -35,6 +35,16 @@ The module follows `scipy.sparse` and `scipy.sparse.linalg`:
 - `reverse_cuthill_mckee` from `scipy.sparse.csgraph`. Every solver takes a
 [`LinearOperator`](../../api/lib_jsl_linalg/sparse/trait.LinearOperator.html), so a matrix that is never stored, only applied, works as well.
 
+## Where it is used
+
+Large problems are almost always sparse, and everything depends on exploiting it.
+
+- **Engineering simulation.** Finite-element and finite-difference models of structures, fluids and electromagnetics have millions of unknowns and a few non-zeros per row.
+- **Networks and the web.** Adjacency matrices of graphs; PageRank is an eigenproblem on a sparse matrix.
+- **Circuit simulation.** The nodal matrix of an integrated circuit has non-zeros only where components connect.
+- **Optimisation and machine learning.** Sparse linear algebra underlies interior-point solvers and large regression problems.
+- **Iterative solvers.** Conjugate gradients, GMRES and preconditioning make solutions possible when direct factorisation would run out of memory.
+
 ## History
 
 Magnus Hestenes and Eduard Stiefel published **conjugate gradients** in 1952, as a direct method that terminates in $n$ steps. In floating point it did

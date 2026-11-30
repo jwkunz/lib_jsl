@@ -22,6 +22,15 @@ products between points, replacing them by a **kernel** $k(\mathbf x, \mathbf x'
 without ever computing it, giving curved boundaries in the original space. Before deep learning, kernel SVMs were the
 most accurate general-purpose classifiers, and they remain strong on small and medium data sets.
 
+## Where it is used
+
+Support vector machines find the widest margin between classes and, with kernels, curved boundaries.
+
+- **Bioinformatics and chemistry.** Classifying proteins, gene-expression profiles and molecules, where there are few samples and many features.
+- **Image and text classification.** Before deep learning, SVMs on hand-designed features were the state of the art for handwriting and face detection.
+- **Engineering.** Fault detection and quality control with small labelled data sets.
+- **Outlier detection.** One-class SVMs describe the region occupied by normal data.
+
 ## History
 
 James Mercer (1909) characterised the kernels that are inner products in some feature space, and Nachman Aronszajn (1950)

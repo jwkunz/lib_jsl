@@ -18,6 +18,14 @@
 Text, code and most files repeat themselves: words, phrases, whole lines. **Dictionary coders** replace a repeated string with a short reference. **LZ77** points back into a sliding window of recent output: "copy 12 bytes from 340 bytes ago". **LZ78** builds an explicit dictionary of phrases,
 each an earlier phrase plus one new byte, and emits phrase numbers. **LZW** drops the explicit byte by starting from a dictionary of all single bytes. None of them needs a model of the source, yet on long inputs they approach the best compression any method can achieve: they are **universal**.
 
+## Where it is used
+
+Dictionary coders find repeated strings and replace them by pointers.
+
+- **File compression.** DEFLATE (used in ZIP, gzip and PNG) is LZ77 plus Huffman coding; LZW compressed GIF images and Unix `compress`.
+- **Web and software.** Browsers and servers compress web pages with gzip; installers and fonts use related schemes.
+- **Databases and logs.** Repeated field names and records compress very well.
+
 ## History
 
 Abraham Lempel and Jacob Ziv at the Technion published the sliding-window method in 1977 and the dictionary method in 1978. They proved both asymptotically optimal for stationary ergodic sources. Terry Welch at Sperry (1984) simplified LZ78 for hardware disk controllers into LZW. It became the compressor of Unix `compress`,

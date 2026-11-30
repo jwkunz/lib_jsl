@@ -22,6 +22,15 @@ on a loss, with the gradient computed by **backpropagation**, the chain rule app
 the input. The MLP is the simplest neural network and the building block of deep learning. On small tabular problems it competes
 with, rather than beats, kernel machines and boosted trees.
 
+## Where it is used
+
+Neural networks fit functions that are too complicated to write down.
+
+- **Computer vision and speech.** Image classification, object detection and speech recognition are done by deep versions of the networks in this entry.
+- **Engineering surrogate models.** A small network can replace an expensive simulation, such as a CFD or a circuit model, in design optimisation.
+- **Control and forecasting.** Learning nonlinear plant dynamics and predicting load, price or weather.
+- **Backpropagation.** The gradient algorithm that trains them is the chain rule applied systematically.
+
 ## History
 
 Warren McCulloch and Walter Pitts (1943) modelled neurons as threshold units, and Frank Rosenblatt's perceptron (1958) learned

@@ -29,6 +29,15 @@ point found by any. None is guaranteed to succeed in finite time, and the **no f
 (Wolpert and Macready, 1997) show that no method is best on all problems, but on many practical
 problems these methods work remarkably well.
 
+## Where it is used
+
+Stochastic methods search when the landscape is rugged.
+
+- **Engineering design.** Differential evolution and particle swarms tune antennas, controllers, filter coefficients and aerodynamic shapes with many local optima.
+- **Scheduling and routing.** Simulated annealing is a classic method for the travelling salesman and for placing components on a chip.
+- **Physics.** The annealing analogy comes from the statistical mechanics of cooling metals.
+- **Black-box functions.** All of these need only function values.
+
 ## History
 
 The Metropolis algorithm (Nicholas Metropolis, Arianna and Marshall Rosenbluth, Augusta and Edward

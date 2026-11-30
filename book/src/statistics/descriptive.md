@@ -21,6 +21,14 @@ how they depart from symmetry and from normal tails (skewness, kurtosis). Two qu
 **numerically sound**, given that data often carry a large common offset? And is the statistic **robust**, or can a single
 wild value move it arbitrarily far?
 
+## Where it is used
+
+Descriptive statistics summarise a data set before any model is used.
+
+- **Quality control and measurement.** Mean and standard deviation of a production batch, and the quantiles used for specification limits.
+- **Robust summaries.** The median and the median absolute deviation are not thrown off by outliers, a common situation with sensor data.
+- **Shape.** Skewness and kurtosis flag heavy tails or asymmetry, as in noise statistics and financial returns.
+
 ## History
 
 Karl Pearson introduced the term "standard deviation" (1893) and the moment measures of skewness and kurtosis in the 1890s,

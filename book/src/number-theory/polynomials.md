@@ -18,6 +18,14 @@
 A polynomial $p(x) = a_0x^n + a_1x^{n-1} + \cdots + a_n$ is stored by its coefficients, highest power first. **Horner's rule** evaluates it with $n$ multiplications and additions, as $(\cdots((a_0x + a_1)x + a_2)\cdots)x + a_n$. Multiplying out $(x - r_1)\cdots(x - r_n)$ builds it from its roots. Going back, from coefficients to roots, is an **eigenvalue problem**: the roots are the eigenvalues of the **companion matrix**, which is how MATLAB's and NumPy's `roots` work. That direction is treacherous,
 as Wilkinson's famous polynomial shows. Separately, [`TextCodedInteger`](../../api/lib_jsl_number_theory/text_coded_integer/struct.TextCodedInteger.html) stores an integer as its decimal digits and does arithmetic on them as taught in school. It is unbounded and exact, but slow: a teaching implementation of arbitrary precision.
 
+## Where it is used
+
+Polynomials and big integers are the objects of exact computation.
+
+- **Polynomials.** Characteristic polynomials of systems, transfer functions in control and filter design, and roots from factored forms.
+- **Exact integer arithmetic.** Arithmetic on numbers with thousands of digits, needed in cryptography, computer algebra and checking the results of floating-point computations.
+- **Evaluation.** Horner's rule evaluates a polynomial with the fewest operations and good numerical behaviour.
+
 ## History
 
 Nested evaluation appears in Qin Jiushao's *Mathematical Treatise in Nine Sections* (1247) and was rediscovered by William Horner (1819) for solving equations. The companion matrix, with ones on the subdiagonal and the negated coefficients in its last column, is credited to Frobenius. In the 1950s James Wilkinson computed the roots of $\prod_{k=1}^{20}(x - k)$ on the Pilot ACE and found that a change of $2^{-23}$ in one coefficient moved the roots 10 to 19 into the complex plane. He called it "the most traumatic experience in my career as a numerical analyst".

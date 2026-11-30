@@ -32,6 +32,14 @@ drawn as a graph called a **trellis**. Every possible message is a path through 
 The **Viterbi algorithm** finds the path whose output is closest to what was received. It works
 equally well on hard bit decisions or on **soft** reliabilities.
 
+## Where it is used
+
+Convolutional codes with Viterbi decoding were the workhorse of power-limited links for decades, because the soft-decision decoder squeezes several decibels out of a noisy channel.
+
+- **Deep-space missions.** Deep-space probes (from the later phases of Voyager onward) used constraint-length-7 convolutional codes (often followed by a Reed-Solomon outer code) to send pictures home at a few kilobits per second from billions of kilometres.
+- **Mobile phones and satellite TV.** GSM and 3G voice channels, digital satellite broadcasting (DVB-S) and Wi-Fi (802.11a/g) all protect their bits with convolutional codes, trading a little bandwidth for a much lower error rate.
+- **Beyond communications.** The same Viterbi recursion finds the best path through any trellis, which is how speech recognisers, gene finders and the [hidden Markov models](../learning/hidden-markov-models.md) of the learning chapter decode their most likely state sequence.
+
 ## History
 
 Peter Elias introduced convolutional codes in 1955. Early decoders were sequential (Wozencraft 1957, Fano 1963). Andrew Viterbi's 1967 algorithm was first presented as a proof device. Jim Omura recognised it as dynamic programming, and David Forney (1973) showed it was maximum-likelihood. With the

@@ -24,6 +24,14 @@ The distributions that have their own generator, normal, gamma, binomial and so 
 
 Each generator draws from any [`UniformGenerator`](../../api/lib_jsl_random/uniform_generator/trait.UniformGenerator.html), and the densities are closures. The results are exact or accurate to a stated resolution, but they are not SciPy's numbers for the same seed, since the uniform streams differ.
 
+## Where it is used
+
+Sometimes only the density of a distribution is known.
+
+- **Custom distributions.** Sampling from a fitted or measured density in simulation of materials, noise and particle physics.
+- **Fast sampling from discrete distributions.** The alias method draws from a table of probabilities in constant time, used in language models and simulation.
+- **Rejection and inversion.** The two basic ideas that all of the more elaborate generators build on.
+
 ## History
 
 Walker published the alias method in 1974 and 1977 as a way to sample a discrete distribution in constant time, and Michael Vose (1991) gave the simple linear-time construction used here. The guide table is older: Chen and Asau (1974) added it to sequential inversion to shorten the search. Rejection from a hat made of tangents is due to Gilks and Wild (1992), who made it *adaptive*: each rejected point refines the hat. Hörmann (1995) generalised the construction from the logarithm to other transformations and called it transformed density rejection. Kinderman and Monahan (1977) found that a uniform point in a certain planar region, divided coordinate by coordinate, has the wanted density. Hörmann and Leydold (2003) made numerical inversion practical with the Hermite interpolation of the quantile function that this entry describes. The UNU.RAN library collected these methods behind one interface, and SciPy 1.8 wrapped them in `scipy.stats.sampling`.

@@ -27,6 +27,15 @@ centred at the data points, plus a low-degree polynomial, with coefficients chos
 through the data. They are accurate, smooth, work in any dimension, and underlie methods in machine
 learning, meshless PDE solvers and computer graphics.
 
+## Where it is used
+
+Measurements are rarely taken on a neat grid.
+
+- **Geosciences.** Mapping elevation, rainfall, ore grades and contaminant concentrations from scattered boreholes and stations.
+- **Engineering test data.** Building a response surface from experiments at irregular operating points.
+- **Computer graphics.** Radial basis functions deform meshes and reconstruct surfaces from point clouds.
+- **Sensor networks.** Estimating a field everywhere from readings at a few places.
+
 ## History
 
 Donald Shepard, a student at Harvard's Laboratory for Computer Graphics, proposed inverse distance

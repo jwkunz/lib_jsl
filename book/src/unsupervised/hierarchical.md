@@ -24,6 +24,15 @@ The same procedure, read as a model of evolution, reconstructs **phylogenetic tr
 sequences. Average linkage is **UPGMA**, the classical method under a constant rate of evolution. **Neighbour joining** drops the
 assumption of a constant rate and remains one of the most used tree-building methods in biology.
 
+## Where it is used
+
+Hierarchical clustering shows how groups nest.
+
+- **Biology.** Phylogenetic trees of species, built from distances between DNA sequences, and clustering of gene-expression profiles.
+- **Document and customer grouping.** A dendrogram lets you choose the number of groups after looking.
+- **Image segmentation and taxonomy.** Merging similar regions step by step.
+- **Linkage choices.** Single, complete, average and Ward linkage give different cluster shapes.
+
 ## History
 
 Numerical taxonomy in the 1950s needed objective classifications of organisms. Thorvald Sørensen (1948) grouped plant

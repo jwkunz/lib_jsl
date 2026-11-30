@@ -32,6 +32,14 @@ correspond to algebraic constraints. The library offers:
 
 Exploiting the structure brings an $O(n^3)$ solve down to $O(n^2)$ (Levinson), $O(n\log n)$ (FFT) or $O(n)$ (band LU), and the storage down likewise.
 
+## Where it is used
+
+Two kinds of matrix problem appear constantly in engineering.
+
+- **Generalised eigenproblems $Ax = \lambda Bx$.** Vibration analysis of structures (stiffness $A$ and mass $B$), and linear discriminant analysis.
+- **Toeplitz and circulant matrices.** Convolutions, autocorrelation matrices of stationary signals and periodic boundary conditions; solved much faster than a general matrix.
+- **Hankel matrices.** System identification and the analysis of exponential sums.
+
 ## History
 
 Kronecker and Weierstrass (1860s–1890) classified matrix pencils $A - \lambda B$, including their infinite eigenvalues. The first stable algorithm was Cleve Moler and G. W. Stewart's **QZ

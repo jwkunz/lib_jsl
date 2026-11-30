@@ -29,6 +29,15 @@ adapted so that each step is just accurate enough. Dormand-Prince is the default
 in MATLAB (`ode45`), SciPy (`RK45`) and Julia, and the method to try first for most initial value
 problems.
 
+## Where it is used
+
+Runge-Kutta methods solve most initial value problems that arise in simulation.
+
+- **Mechanics and robotics.** Motion of satellites, pendulums, vehicles and multibody systems.
+- **Circuits and control.** Simulating a plant and controller together before building them.
+- **Epidemiology and ecology.** Compartment models (SIR) and predator-prey dynamics.
+- **Everywhere else.** `ode45` in MATLAB and `solve_ivp` in SciPy default to Dormand-Prince Runge-Kutta pairs with step-size control.
+
 ## History
 
 Leonhard Euler described the method of following tangent lines in his *Institutionum calculi

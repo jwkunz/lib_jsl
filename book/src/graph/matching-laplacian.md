@@ -23,6 +23,15 @@ This entry completes the library's coverage of `scipy.sparse.csgraph`:
 - **Minimum-weight full bipartite matching** is the sparse assignment problem: match every row to a column at least total cost, using only allowed pairs.
 - **The graph Laplacian** $L = D - A$ underlies spectral clustering and graph partitioning, diffusion on graphs, and Kirchhoff's matrix-tree theorem.
 
+## Where it is used
+
+These tools handle problems that arise once a graph gets realistic.
+
+- **Routes with alternatives.** The K shortest loopless paths give a navigation system its second and third best routes, and give a network operator backup paths.
+- **All-pairs distances.** Johnson's algorithm handles sparse networks with negative weights, as in currency arbitrage detection and some scheduling problems.
+- **Graph Laplacians.** Spectral clustering, image segmentation, mesh processing and the study of how fast a network mixes all use Laplacian eigenvectors.
+- **Assignment problems.** Matching workers to jobs, or tracked objects to detections in successive video frames.
+
 ## History
 
 Donald Johnson (1977) combined Bellman-Ford and Dijkstra by reweighting the edges. Jin Yen (1971) found the $K$ shortest loopless paths with a deviation scheme that later variants still follow. John Hopcroft and Richard Karp (1973) showed that augmenting along many shortest paths at once gives an $O(E\sqrt V)$ bipartite matching algorithm.

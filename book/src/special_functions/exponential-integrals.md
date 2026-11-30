@@ -26,6 +26,15 @@ clothoid curves of road and railway design.
 All of them are related through the exponential integral of a complex argument, which is how the
 library computes them.
 
+## Where it is used
+
+These integrals appear when exponentials are divided by powers.
+
+- **Radiative transfer and heat conduction.** The exponential integrals $E_n$ occur in attenuation of radiation through slabs and in transient conduction (the Theis well function in hydrology is $E_1$).
+- **Diffraction and optics.** Fresnel integrals give the intensity pattern of light and radio waves near the edge of an obstacle.
+- **Road and rail design.** Euler spirals (clothoids) for smooth transitions use Fresnel integrals.
+- **Signal processing.** The sine integral gives the Gibbs overshoot of a truncated Fourier series.
+
 ## History
 
 Euler introduced the logarithmic and exponential integrals in his *Institutiones calculi integralis*

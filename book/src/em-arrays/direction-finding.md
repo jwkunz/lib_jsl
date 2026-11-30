@@ -18,6 +18,15 @@
 **Direction finding** turns the beamforming question around: instead of passing a signal from a known direction, find the directions the signals come from. A **spatial spectrum** scans candidate directions $\Omega$ and evaluates a function of the array covariance $\mathbf R$ and the steering vector $\mathbf a(\Omega)$ that peaks at the sources. The **Bartlett** spectrum steers a conventional beam, so its resolution is one beamwidth, about $2/N$ radians for $N$
 elements $\lambda/2$ apart. The **Capon** spectrum steers an adaptive MVDR beam, which nulls the other sources and sharpens the peaks. **MUSIC** splits the eigenvectors of $\mathbf R$ into a signal subspace and a noise subspace and looks for steering vectors orthogonal to the noise subspace, which gives **super-resolution** when the number of sources is known. **ESPRIT** skips the scan: for a uniform line it reads the directions off the rotation between two shifted subarrays.
 
+## Where it is used
+
+Direction finding answers the question "which way is the signal coming from?" better than the beam of the array itself.
+
+- **Radar, sonar and passive surveillance.** MUSIC and ESPRIT estimate the bearings of several aircraft, ships or emitters at once.
+- **Wireless communications.** Base stations estimate the angles of arrival of users for beam steering and localisation.
+- **Search and rescue, spectrum monitoring.** Direction-finding arrays locate beacons and interferers.
+- **Acoustics.** Microphone arrays localise talkers and gunshots by the same covariance-matrix methods.
+
 ## History
 
 Direction finding began with rotating loop antennas in the First World War. With arrays and digital processing it became spectral estimation in space. Bartlett's averaged periodogram (1948) is the conventional beam scan, and Jack Capon's minimum-variance estimator (1969) came from seismic arrays. Ralph Schmidt's MUSIC (multiple signal classification), presented in 1979 and published in 1986, introduced the subspace methods. Richard Roy, Arogyaswami Paulraj and Thomas Kailath's ESPRIT (estimation of signal

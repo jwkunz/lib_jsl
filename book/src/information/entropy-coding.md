@@ -20,6 +20,14 @@ An **entropy coder** compresses by exploiting unequal symbol frequencies. Morse 
 code spends a whole number of bits per symbol. **Arithmetic coding** escapes that limit by encoding the entire message as one number in an interval that shrinks with each symbol. It reaches the entropy even for highly skewed sources. All three coders here use a static
 **order-0** model: the byte frequencies of the whole input, stored in the header.
 
+## Where it is used
+
+Entropy coders reach the limit set by the statistics of the data.
+
+- **Image, audio and video compression.** JPEG and MP3 end with Huffman coding; modern video codecs (H.264/H.265, AV1) use arithmetic coding of the quantised data.
+- **General-purpose compressors.** DEFLATE and its relatives use Huffman codes to code literals and match lengths.
+- **Fax machines and telemetry.** Run-length plus Huffman coding in fax; arithmetic coding in space-data compression.
+
 ## History
 
 Shannon's 1948 paper and Robert Fano's 1949 MIT report described the top-down splitting construction. In 1951 Fano set his information-theory students the term-paper problem of finding an optimal code. David Huffman, about to give up and sit the

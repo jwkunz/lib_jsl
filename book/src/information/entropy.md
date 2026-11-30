@@ -19,6 +19,15 @@ How much information does a message carry? Shannon's answer is the **entropy**: 
 sets the limit for lossless compression, which the [next entries](entropy-coding.md) approach. The **cross entropy** and the **Kullback-Leibler divergence** measure the cost of coding with the wrong distribution, and the **mutual
 information** measures how much one variable tells about another. Mutual information sets the capacity of a noisy channel, which the [error-correcting codes](../coding/index.md) of the next chapter approach. This entry also covers **Gray codes**, which order binary numbers so that neighbours differ in one bit.
 
+## Where it is used
+
+Entropy, divergence and mutual information are the vocabulary of information theory and data science.
+
+- **Compression and communication limits.** Entropy is the least number of bits per symbol a lossless code can achieve; capacity of a channel is a mutual information.
+- **Machine learning.** Cross-entropy is the loss function of classifiers; KL divergence measures how far a model is from the data; mutual information selects features.
+- **Statistics and physics.** Maximum-entropy methods, and the thermodynamic entropy of a system, share the same formula.
+- **Genomics and linguistics.** Measuring the information in DNA sequences and text.
+
 ## History
 
 Claude Shannon's "A mathematical theory of communication" (1948) founded information theory. It defined entropy, showed that it is the limit of lossless compression (the **source coding theorem**), defined mutual information and channel capacity, and showed that

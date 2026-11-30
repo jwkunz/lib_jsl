@@ -18,6 +18,15 @@
 An **LDPC code** is a linear code whose parity-check matrix $H$ is **sparse**: each check involves a few bits, and each bit a few checks. Draw it as a bipartite **Tanner graph** of variable nodes (bits) and check nodes, with an edge wherever $H$ has a 1. The decoder passes messages along the edges. Each bit tells
 each of its checks what it believes, based on the channel and its other checks; each check tells each bit what its other bits imply. After a few dozen rounds the beliefs settle on a codeword. Long LDPC codes come within a fraction of a decibel of capacity, and they carry Wi-Fi, 5G data channels, DVB-S2 and 10 Gb Ethernet.
 
+## Where it is used
+
+LDPC codes are the practical way to operate close to the Shannon limit, which is why they appear wherever bandwidth or power is expensive.
+
+- **Wi-Fi and 5G.** IEEE 802.11n/ac/ax and the 5G NR data channel use LDPC codes, with block lengths and rates adapted to the signal quality of the moment.
+- **Satellite broadcasting.** DVB-S2 television, for example, pairs an LDPC code with an outer BCH code to receive reliably at low signal-to-noise ratios.
+- **Hard-disk and optical storage.** Read channels use LDPC codes to recover data from very noisy, densely packed media.
+- **The idea travels.** The message-passing (belief propagation) decoder is the same algorithm used for inference on graphical models in machine learning.
+
 ## History
 
 Robert Gallager invented LDPC codes and iterative probabilistic decoding in his 1960 MIT thesis, published as a monograph in 1963. Computers of the day could not exploit them, and they were forgotten for thirty years, apart from Michael Tanner's graph description (1981). After turbo codes (1993) showed that iterative decoding works,

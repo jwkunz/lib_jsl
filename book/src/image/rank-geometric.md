@@ -30,6 +30,14 @@ Gaussian finds blobs.
 input pixels, so the image must be **interpolated**. Order 0 takes the nearest pixel, order 1 is bilinear, and the default,
 order 3, is the cubic B-spline. For orders above 1 the spline must pass through the pixels, which needs a **prefilter** first.
 
+## Where it is used
+
+Median-type filters and geometric transforms handle two very common image defects.
+
+- **Impulse noise.** Median filters remove salt-and-pepper noise from transmission errors or dead sensor pixels without blurring edges.
+- **Derivatives at a scale.** Gaussian derivative filters measure edges and ridges at the scale of the structure of interest (blood vessels, cracks).
+- **Rotation, scaling and warping.** Resampling with interpolation is used to correct lens distortion, rectify aerial photographs and align frames.
+
 ## History
 
 John Tukey introduced running medians in 1971 for smoothing time series that contain outliers, and the two-dimensional median

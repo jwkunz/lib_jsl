@@ -28,6 +28,14 @@ estimates its own error. The **AAA algorithm** chooses a small set of support po
 and finds a near-best rational approximation to sampled data. **Padé approximants** turn a Taylor
 series into a rational function that is often accurate far beyond the series' radius of convergence.
 
+## Where it is used
+
+Rational functions approximate functions with poles and long tails far better than polynomials.
+
+- **Mathematical software.** Library implementations of special functions use rational approximations because they need few operations for high accuracy.
+- **Control and circuits.** Transfer functions are rational, and fitting a rational model to frequency-response data (vector fitting, Pade) is common in system identification and model-order reduction.
+- **Pade approximants.** Turning a Taylor series into a function that remains accurate far beyond its radius of convergence.
+
 ## History
 
 Rational approximations of power series were studied by Jacobi and Frobenius, but it was Henri Padé's

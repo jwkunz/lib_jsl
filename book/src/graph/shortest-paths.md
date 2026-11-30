@@ -18,6 +18,15 @@
 The length of a path is the sum of its edge weights, and a **shortest path** minimises it. Every algorithm here rests on **relaxation**: if reaching $u$ costs $d_u$ and the edge $u \to v$ costs $w$, then $v$ costs at most $d_u + w$. **Dijkstra's algorithm** settles vertices in order of distance, which is correct when no weight is negative. **Bellman–Ford** relaxes every edge repeatedly, which handles negative weights and detects negative cycles. **A\*** is Dijkstra steered toward a single target by an estimate of the remaining distance. **Floyd–Warshall** finds all pairs at once by allowing paths through one more intermediate vertex at each stage.
 Each returns predecessors, so the paths themselves can be reconstructed.
 
+## Where it is used
+
+Shortest paths are among the most-run algorithms in the world.
+
+- **Navigation.** Route planners in cars and phones run Dijkstra-type and A* searches on road graphs with travel times as weights.
+- **Internet routing.** OSPF and IS-IS routers run Dijkstra to build routing tables; RIP uses Bellman-Ford.
+- **Robotics and games.** A* finds a collision-free path across a grid or navigation mesh.
+- **Finance and logistics.** Negative-cycle detection by Bellman-Ford finds arbitrage; Floyd-Warshall computes all-pairs distances in small networks.
+
 ## History
 
 Lester Ford (1956), Richard Bellman (1958) and Edward Moore (1959) found the repeated-relaxation algorithm independently, in the context of network flows, dynamic programming and maze routing. Edsger Dijkstra devised his algorithm in 1956, in twenty minutes at a café in Amsterdam, to demonstrate the ARMAC computer. He published it in 1959; the heap-based version is due to later work, and Michael Fredman and Robert Tarjan's Fibonacci heap (1984) gave its best bound. Peter Hart, Nils Nilsson and Bertram Raphael (1968) developed A* for the Shakey robot's path planning. Robert Floyd and Stephen Warshall (both 1962) published the all-pairs dynamic programme. Bernard Roy had found it in 1959.

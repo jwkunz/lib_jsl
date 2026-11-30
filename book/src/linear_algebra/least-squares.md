@@ -26,6 +26,15 @@ There are three standard methods, in increasing order of cost and robustness: th
 **QR factorisation**, and the **singular value decomposition**. The first squares the condition number; the
 second does not; the third also handles rank deficiency gracefully.
 
+## Where it is used
+
+Least squares is the standard answer when there are more equations than unknowns.
+
+- **Data fitting.** Straight lines and polynomials through measurements, calibration of sensors, estimating parameters of a model.
+- **Navigation and GPS.** A receiver solves an overdetermined set of range equations for position and clock bias.
+- **Signal processing.** Designing filters and estimating channels.
+- **Machine learning.** Linear regression is least squares; ridge regression adds a penalty.
+
 ## History
 
 Adrien-Marie Legendre published the method of least squares in 1805, and Carl Friedrich Gauss in 1809,

@@ -34,6 +34,14 @@ is a network of XORs with the same butterfly structure as the
 decoding walks the same network recursively. With list decoding, polar codes protect the control
 channels of 5G.
 
+## Where it is used
+
+Polar codes are the newest codes in the book, and the first with a proof that they reach channel capacity.
+
+- **5G control channels.** The 3GPP 5G New Radio standard uses polar codes for the short control messages that tell a phone how to talk to the base station, where their performance at short block lengths is excellent.
+- **A bridge from theory to practice.** They show how a mathematical result (channel polarisation) turns into an implementable encoder in $O(N\log N)$, using the same butterfly structure as the FFT.
+- **Research.** Because the construction is explicit, polar codes are a convenient test bed for ideas in cryptography and quantum communication.
+
 ## History
 
 Erdal Arıkan of Bilkent University introduced channel polarisation in 2009, building on his study of sequential decoding's cutoff rate. He proved that polar codes with SC decoding achieve the capacity of any binary-input symmetric memoryless channel. At practical lengths SC decoding was weaker than LDPC or turbo decoding. Ido Tal and

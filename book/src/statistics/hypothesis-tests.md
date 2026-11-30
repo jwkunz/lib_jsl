@@ -24,6 +24,15 @@ p-value and the degrees of freedom, and the location tests accept a two-sided or
 Tests fall into two families. **Parametric** tests ($t$, ANOVA) assume normal data and are the most powerful when that holds.
 **Nonparametric** tests (rank tests, Kolmogorov-Smirnov) assume only continuity, and keep their size and power when tails are heavy.
 
+## Where it is used
+
+Hypothesis tests decide whether an observed difference could be chance.
+
+- **Engineering and manufacturing.** Is a new process better than the old? Do two suppliers' parts have the same mean strength?
+- **Medicine and biology.** Clinical trials and lab experiments compare treated and control groups.
+- **A/B testing.** Comparing two versions of a web page or an algorithm.
+- **Goodness of fit.** Whether data follow a claimed distribution, such as noise that is meant to be Gaussian.
+
 ## History
 
 Karl Pearson's $\chi^2$ test of goodness of fit (1900) was the first modern significance test. William Sealy Gosset, a chemist at the

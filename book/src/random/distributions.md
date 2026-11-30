@@ -23,6 +23,14 @@ probability that corrects the shape. **Composition** builds a distribution from 
 Student's $t$ from a normal and a chi-square, a Dirichlet vector from normalised gammas, a multivariate normal from a
 linear map of independent normals.
 
+## Where it is used
+
+Simulations need random numbers with a particular distribution.
+
+- **Monte Carlo analysis.** Tolerance analysis of circuits, reliability of structures, and risk analysis in finance draw inputs from normal, lognormal, exponential and other distributions.
+- **Communications.** Simulating a noisy channel needs Gaussian noise; fading channels need Rayleigh and Rician variates.
+- **Machine learning and statistics.** Weight initialisation, bootstrap resampling and synthetic data.
+
 ## History
 
 Inversion and rejection were developed by John von Neumann and Stanisław Ulam for the first Monte Carlo

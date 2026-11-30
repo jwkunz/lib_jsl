@@ -29,6 +29,14 @@ delay can be removed: filter the signal forwards, then filter the result backwar
 the overall filter has **zero phase** and the magnitude response $|H|^2$. The ends of the record need care, and the second half of this
 entry is about how to start each pass so that its transient is small.
 
+## Where it is used
+
+Two practical problems with high-order IIR filters are solved here: numerical failure and phase distortion.
+
+- **Offline analysis.** Zero-phase (forward-backward) filtering is the standard way to filter a recorded ECG, EEG, accelerometer or seismic trace without shifting its peaks in time.
+- **Stable high-order filters.** Cascaded second-order sections are what the filter design tools of MATLAB and SciPy return by default for orders above a few, because the transfer-function form is numerically fragile.
+- **Preprocessing for machine learning.** Band-pass filtering of sensor data before feature extraction.
+
 ## History
 
 The sensitivity of high-order recursive filters to their coefficients was recognised with the first digital filters. James Kaiser (1966)

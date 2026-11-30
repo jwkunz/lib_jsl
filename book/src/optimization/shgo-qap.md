@@ -23,6 +23,13 @@ These are the last two of SciPy's global optimisers.
 $$\min_{p} \sum_{i,j} A_{ij}\, B_{p(i)p(j)}$$
 over permutations $p$. Examples are placing facilities with flows $A$ at sites with distances $B$, or matching the nodes of two graphs. The problem is NP-hard, so both methods are heuristics.
 
+## Where it is used
+
+Global optimisation and combinatorial matching, two problems that local methods cannot solve.
+
+- **Global minimum with several basins.** Finding all local minima of an engineering objective and choosing the best, as in structural design and parameter estimation with several plausible solutions.
+- **Quadratic assignment.** Placing facilities, departments or circuit blocks so as to minimise the total of flow times distance; matching graphs, as in comparing the connectomes of two brains.
+
 ## History
 
 Koopmans and Beckmann (1957) posed the quadratic assignment problem for locating plants. It remains one of the hardest combinatorial problems in practice: exact solutions are rare beyond 30 or so facilities. Vogelstein and colleagues (2015) relaxed permutations to doubly stochastic matrices and applied Frank and Wolfe's conditional gradient method. The resulting Fast Approximate QAP matches brains' connectomes quickly and well. Endres, Sandrock and Focke (2018) built `shgo` on ideas from algebraic topology: the minimisers of a sampled function on a simplicial complex estimate the number of its basins of attraction.

@@ -25,6 +25,15 @@ The idea applies far beyond the examples here: shortest paths in graphs (Bellman
 Viterbi algorithm for hidden Markov models, sequence alignment in bioinformatics, parsing, optimal
 control and reinforcement learning all are dynamic programming.
 
+## Where it is used
+
+Dynamic programming solves problems that decompose into overlapping subproblems.
+
+- **Sequence comparison.** Edit distance underlies spell checkers and DNA sequence alignment; the longest common subsequence is behind `diff` in version control.
+- **Resource allocation.** The knapsack problem models budgeting, cargo loading and project selection.
+- **Control and planning.** Bellman's principle gives optimal policies in inventory control and in robot path planning.
+- **Speech and signals.** Dynamic time warping aligns recordings that differ in speed; the Viterbi algorithm is dynamic programming on a trellis.
+
 ## History
 
 Richard Bellman developed dynamic programming at the RAND Corporation in the early 1950s, for

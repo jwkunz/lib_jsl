@@ -19,6 +19,14 @@ Newton's method fits a straight line to $f$ at each iterate. **Halley's method**
 
 A **fixed point** of $g$ is a solution of $x = g(x)$. Plain iteration $x \leftarrow g(x)$ converges only if $|g'(x^*)| < 1$, and then only linearly, at rate $|g'(x^*)|$. **Steffensen's method** applies Aitken's $\Delta^2$ extrapolation to each pair of steps. It converges quadratically, without derivatives, even where plain iteration diverges. It is SciPy's `optimize.fixed_point` (`method="del2"`).
 
+## Where it is used
+
+Fixed points and faster-converging iterations.
+
+- **Fixed-point iteration.** Many engineering formulas are implicit, such as the friction factor or the pressure in an equation of state; iterating $x = g(x)$ solves them.
+- **Halley's method.** Cubic convergence when second derivatives are cheap, as in the computation of special functions.
+- **Convergence analysis.** The same theory explains why iterative solvers for linear systems converge or fail.
+
 ## History
 
 Edmond Halley (1694) published his method for the roots of polynomials, as an improvement of the methods of Newton and Raphson. Its geometric derivation by osculating hyperbolas is due to George Salehov (1952). Alexander Aitken (1926) introduced the $\Delta^2$ process to accelerate Bernoulli's method for polynomial roots. Johan Steffensen (1933) applied it to fixed-point iteration, and so obtained a derivative-free method with the convergence order of Newton's.

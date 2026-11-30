@@ -28,6 +28,15 @@ symmetric set of points that grows much more slowly with the dimension, estimate
 and subdivides the box where the integrand is difficult. Beyond about ten dimensions, both give
 way to the [Monte Carlo methods](monte-carlo.md) of the next entry.
 
+## Where it is used
+
+Cubature computes integrals over regions in two to a few dimensions when exact answers do not exist.
+
+- **Engineering mechanics.** Areas, volumes, centroids and moments of inertia of irregular parts.
+- **Probability.** Probabilities of regions under a joint density, expected values of functions of several random variables.
+- **Electromagnetics and acoustics.** Total power radiated through a surface, field integrals over apertures.
+- **Finite elements.** Element stiffness matrices are integrals over triangles and tetrahedra, evaluated by small cubature rules.
+
 ## History
 
 Product rules are as old as Gaussian quadrature itself: integrating one variable at a time is the

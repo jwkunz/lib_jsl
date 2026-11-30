@@ -19,6 +19,14 @@ Often only part of a sorted order is wanted: the ten best scores, the hundred ne
 
 Another frequent need is grouping: which files are duplicates, which words are anagrams, which measurements belong to the same object. When "belongs with" is an **equivalence relation**, reflexive, symmetric and transitive, the items fall into disjoint **equivalence classes**. If the given relation is not transitive, for example "within 2 of each other", the library takes its transitive closure: two items are in the same class when a chain of related items joins them.
 
+## Where it is used
+
+Often only the largest few items matter, not the whole order.
+
+- **Top-k queries.** The ten best search results, the largest peaks in a spectrum or the nearest neighbours of a point.
+- **Medians and quantiles.** Computed without sorting everything, in robust statistics and image filters.
+- **Equivalence classes.** Grouping items that are related by a symmetric, transitive relation, as in clustering duplicates and connected regions.
+
 ## History
 
 Heaps were introduced by J. W. J. Williams in 1964 for heapsort and soon became the standard priority queue. Selecting the $k$ smallest with a bounded heap appears in early textbooks on sorting and in database "top-$k$" query processing. The exact $O(n)$ selection algorithms are Hoare's quickselect (1961) and the median-of-medians method of Blum, Floyd, Pratt, Rivest and Tarjan (1973). Equivalence classes were the original application of the disjoint-set forest of Bernard Galler and Michael Fischer (1964), devised for FORTRAN's `EQUIVALENCE` statements. Numerical Recipes popularised a routine of the same name.

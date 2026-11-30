@@ -27,6 +27,15 @@ average to the observed fraction of positives; with strong regularisation or a p
 reliability plot is the way to check) and whose coefficients are interpretable: each unit of feature $j$ multiplies the odds by $e^{w_j}$. It is the standard model for binary outcomes
 in medicine and the social sciences, and the output layer of most neural network classifiers.
 
+## Where it is used
+
+Logistic regression predicts the probability of a yes/no outcome.
+
+- **Medicine.** Risk scores for disease from patient measurements, and the odds ratios reported in clinical studies.
+- **Engineering and industry.** Predicting whether a part will fail, a customer will respond or a message is spam.
+- **Communications.** Soft decisions on bits are log-likelihood ratios, which are logistic.
+- **Neural networks.** A logistic unit is a neuron, and the cross-entropy loss is the same.
+
 ## History
 
 Pierre-François Verhulst (1838) introduced the logistic curve to model population growth. Joseph Berkson (1944) proposed

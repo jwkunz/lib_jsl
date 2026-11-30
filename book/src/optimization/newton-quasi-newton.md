@@ -27,6 +27,15 @@ most successful of them, and the default local minimiser in most software. **L-B
 the last few gradient changes instead of an $n \times n$ matrix, which makes it the method of choice for
 large problems.
 
+## Where it is used
+
+Quasi-Newton methods are the default for smooth problems of moderate size.
+
+- **Parameter estimation.** Maximum-likelihood fits in statistics, and system identification in engineering.
+- **Machine learning.** L-BFGS trains logistic regression and many classical models, and is used for large problems in memory-limited settings.
+- **Design optimisation.** Shape and parameter optimisation where gradients are available from adjoint or automatic differentiation.
+- **Computational chemistry.** Geometry optimisation of molecules uses BFGS-type updates.
+
 ## History
 
 Newton's method for minimisation is Newton's method for the root of $\nabla f$. Thomas Simpson

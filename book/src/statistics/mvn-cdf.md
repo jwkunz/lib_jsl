@@ -31,6 +31,15 @@ This entry adds:
 - **`MultivariateNormalQmc`**, low-discrepancy normal samples from a Sobol sequence.
 - **`PoissonDisk`**, random points no two of which are closer than a given radius: blue-noise sampling for graphics and space-filling designs.
 
+## Where it is used
+
+Probabilities of regions under a multivariate normal distribution are hard to compute.
+
+- **Reliability and tolerance analysis.** The probability that several correlated quantities all lie within specification at once.
+- **Statistics.** Simultaneous confidence regions and the p-values of multiple comparisons.
+- **Finance and insurance.** Joint default or loss probabilities.
+- **Method.** Quasi-Monte Carlo with a clever variable transformation (Genz's method) turns a hard integral into a fast and accurate one.
+
 ## History
 
 Zvi Drezner and George Wesolowsky (1990) gave the Gauss-Legendre evaluation of Plackett's integral for bivariate normal probabilities that Genz refined into `bvnu`. Alan Genz (1992) transformed the multivariate normal integral into an integral over the unit cube that is smooth enough for quasi-Monte Carlo rules. With Frank Bretz (2002) he extended it to the t distribution. The randomised rank-1 lattice rules with Nuyens and Cools's (2006) fast component-by-component construction are what SciPy's `_qmvnt` uses. Charles Dunnett (1955) introduced the many-to-one comparisons, and Robert Bridson (2007) the linear-time Poisson-disk algorithm.

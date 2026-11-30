@@ -33,6 +33,15 @@ method exploits. The **Levenberg-Marquardt** method makes it robust by blending 
 descent, and it is the standard algorithm for curve fitting: SciPy's `curve_fit`, MINPACK's
 `lmder`, gnuplot's `fit` and this library's `curve_fit` all use it.
 
+## Where it is used
+
+Fitting a nonlinear model to data is the most common optimisation task in science.
+
+- **Curve fitting.** Exponential decays, spectral line shapes, growth curves and calibration functions fitted to measurements, as in `curve_fit`.
+- **Camera calibration and computer vision.** Bundle adjustment and structure from motion minimise reprojection errors with Levenberg-Marquardt.
+- **Robotics and navigation.** Estimating a pose or a map from many sensor measurements.
+- **Pharmacokinetics, chemistry, geophysics.** Estimating rate constants and model parameters.
+
 ## History
 
 Least squares was published by Adrien-Marie Legendre in 1805, in an appendix on the orbits of

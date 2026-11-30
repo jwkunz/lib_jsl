@@ -18,6 +18,14 @@
 The **finite-difference time-domain** (FDTD) method replaces the curl equations by centred differences on a staggered grid and steps the fields forward in time. Electric and magnetic field components sit half a cell apart in space and half a step apart in time (the **Yee cell**), so each update uses the curl of its neighbours. The method needs no matrix and no frequency-domain formulation, and handles any arrangement of materials. A single pulse gives the response at all frequencies at once.
 Its open problems are the grid's edges, which must absorb outgoing waves (**absorbing boundary conditions** or a **perfectly matched layer**), and numerical **dispersion**: waves on a grid travel slightly slower than in reality, depending on frequency and direction.
 
+## Where it is used
+
+FDTD is the standard way to watch an electromagnetic pulse travel and scatter on a computer.
+
+- **Antenna and microwave design.** Commercial simulators such as those used for phone antennas, PCB traces and waveguide components are FDTD-based.
+- **Radar cross-section and stealth.** The scattering of a pulse by an aircraft or ship shape is computed in the time domain.
+- **Photonics and biomedical.** Light in nanostructures, optical fibres and photonic crystals, and the absorption of radiation in tissue (SAR for phone safety), are FDTD problems.
+
 ## History
 
 Kane Yee (1966) published the staggered-grid scheme in a short paper on scattering by isotropic media. It attracted little notice until Allen Taflove and colleagues developed it through the 1970s and 80s, named it FDTD (1980), and applied it to scattering and microwave penetration. Gerrit Mur's absorbing boundary conditions (1981) let open problems run in finite grids. Jean-Pierre Berenger's perfectly matched layer (1994) absorbs waves of every angle and frequency with tiny reflection. FDTD is now a standard tool for antenna, microwave, photonic and

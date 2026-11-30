@@ -29,6 +29,14 @@ passband, the steepness of the transition, the ripple, and the phase against one
 Each is designed once, as a normalised **prototype** with cutoff 1 rad/s. **Frequency transformations** then move it to any cutoff or
 turn it into a high-pass, band-pass or band-stop filter. Digital filters are made from the same prototypes by the [bilinear transform](iir-design.md).
 
+## Where it is used
+
+Almost every classic filter design begins with an analogue low-pass prototype.
+
+- **Audio and instrumentation.** Anti-aliasing filters in front of an analogue-to-digital converter are Butterworth, Chebyshev, elliptic or Bessel filters, chosen for flatness, sharpness or constant group delay.
+- **Radio.** Intermediate-frequency and channel-selection filters in receivers are designed from the same prototypes by frequency transformation.
+- **Starting point for digital design.** The bilinear transform of the next entry turns each of these prototypes into a digital IIR filter.
+
 ## History
 
 Stephen Butterworth (1930), a British physicist, described amplifier filters "of the ideal flat-response kind". Chebyshev's

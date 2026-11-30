@@ -33,6 +33,13 @@ SciPy's `quad(f, a, b, weight=…)` handles these with QUADPACK's QAWO, QAWF, QA
 accepts the same cases. For oscillation on a finite interval it uses a Filon-Clenshaw-Curtis rule, the idea behind QAWO, which integrates
 the oscillation exactly. For the other weights it builds on other methods in this chapter, as explained under [Weighted integrals](#weighted-integrals).
 
+## Where it is used
+
+Two common variations on a scalar integral are handled together.
+
+- **Vector integrands.** Integrating all components of a force, a field or a set of functions at once, sharing function evaluations; for example the total force and torque on a body from a pressure distribution.
+- **Weighted integrals.** Integrals with oscillating weights (Fourier coefficients) or algebraic-logarithmic endpoint singularities, as in diffraction and Hilbert-transform calculations.
+
 ## History
 
 QUADPACK, a Fortran library by Robert Piessens, Elise de Doncker-Kapenga, Christoph Überhuber and David Kahaner, was

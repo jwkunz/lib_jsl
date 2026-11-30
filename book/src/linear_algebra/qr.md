@@ -26,6 +26,15 @@ orthogonal. The three classical algorithms differ precisely there: the **Gram-Sc
 orthogonalises the columns one by one and, in floating point, gradually loses orthogonality;
 **Householder reflections** build $Q$ as a product of exactly orthogonal matrices and keep it.
 
+## Where it is used
+
+QR factorisation is the numerically stable way to solve least-squares problems.
+
+- **Regression and calibration.** Fitting a model to data without squaring the condition number as the normal equations do.
+- **Signal processing.** Recursive least squares and adaptive filtering algorithms use QR updates.
+- **Eigenvalue computation.** The QR algorithm repeats this factorisation to find eigenvalues.
+- **Orthogonal bases.** Gram-Schmidt in disguise: orthonormalising a set of vectors.
+
 ## History
 
 The orthogonalisation of a set of functions or vectors appears in Laplace's work on least squares

@@ -19,6 +19,15 @@ The **convex hull** of a point set is the smallest convex set containing it: in 
 
 **Boolean operations** combine two polygons into their intersection, union or difference. They are the core of computer-aided design, map overlay in geographic information systems, and clipping in graphics. The library uses the **Greiner–Hormann** algorithm, which walks around both outlines and switches from one to the other at each crossing.
 
+## Where it is used
+
+Convex hulls and polygon operations are workhorses of computational geometry.
+
+- **Collision detection and games.** A convex hull is a cheap bounding shape for testing whether objects touch.
+- **Robotics and path planning.** Obstacles are enlarged and combined by polygon unions.
+- **GIS and CAD.** Intersecting, subtracting or merging land parcels, building footprints and parts are polygon boolean operations.
+- **Statistics and image analysis.** The hull of a point cloud outlines a cluster or an object's extent.
+
 ## History
 
 Ronald Graham (1972) gave the first $O(n \log n)$ planar hull, sorting points by angle around an interior point, for a Bell Labs problem with thousands of points. A. M. Andrew (1979) simplified it to sorting by $x$ and building the lower and upper chains separately. In three dimensions Franco Preparata and S. J. Hong (1977) gave a divide-and-conquer $O(n \log n)$ algorithm. Barber, Dobkin and Huhdanpaa's Quickhull (1996) is the basis of Qhull, used by SciPy, MATLAB and R. Polygon clipping began with Sutherland and Hodgman (1974) for convex clip windows. Weiler and Atherton (1977) handled general polygons, and Greiner and Hormann (1998) gave the simple linked-list version used here.

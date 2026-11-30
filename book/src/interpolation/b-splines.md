@@ -29,6 +29,15 @@ a spline becomes a small banded linear system for the coefficients $c_j$, and de
 simple recurrences. The library follows `scipy.interpolate`'s design: a `BSpline` type, and constructors for interpolating,
 least-squares and smoothing splines.
 
+## Where it is used
+
+B-splines are the standard way to describe smooth curves and surfaces.
+
+- **Computer-aided design.** Car bodies, ship hulls and fonts are B-spline curves and surfaces.
+- **Computer graphics and animation.** Smooth camera paths and character motion.
+- **Signal and image processing.** Smoothing noisy data, resampling images, and representing trajectories.
+- **Data smoothing.** Smoothing splines trade fidelity to noisy measurements against curvature, as in estimating a trend or a calibration curve.
+
 ## History
 
 Isaac Schoenberg introduced splines in 1946, naming them after the draughtsman's flexible strip, and with Haskell Curry

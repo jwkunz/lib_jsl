@@ -25,6 +25,15 @@ averages along the walk.
 The price is correlation. Successive states of the chain are dependent, so $N$ steps carry the information of fewer
 independent samples, and the art of MCMC is to make the chain mix quickly.
 
+## Where it is used
+
+Markov chain Monte Carlo makes Bayesian inference practical.
+
+- **Bayesian statistics.** Sampling the posterior of a model's parameters in epidemiology, astronomy, genetics and engineering, with credible intervals.
+- **Statistical physics.** The Metropolis algorithm, from which MCMC grew, simulates the Ising model and fluids.
+- **Machine learning.** Sampling from complicated distributions in probabilistic models.
+- **Inverse problems.** Estimating parameters of a physical model with uncertainty from noisy data.
+
 ## History
 
 Nicholas Metropolis, Arianna Rosenbluth, Marshall Rosenbluth, Augusta Teller and Edward Teller (1953) introduced the

@@ -40,6 +40,14 @@ function that is only a few times differentiable converges only algebraically.
 This entry first describes the two ways of computing the interpolant, then explains where the
 error comes from and why the points matter so much.
 
+## Where it is used
+
+Polynomial interpolation is the starting point of numerical analysis.
+
+- **Derivation of other methods.** Newton-Cotes quadrature, finite-difference formulas and multistep ODE methods all come from integrating or differentiating an interpolating polynomial.
+- **Function approximation.** Chebyshev interpolation approximates functions on an interval to near machine precision, as in function libraries and the `chebfun` approach.
+- **A caution.** Equally spaced points with high degree produce the Runge phenomenon, which is why splines and Chebyshev nodes exist.
+
 ## History
 
 Interpolation tables were the computers of earlier centuries: astronomical, navigational and

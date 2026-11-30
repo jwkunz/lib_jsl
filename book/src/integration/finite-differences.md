@@ -28,6 +28,15 @@ is *hyperbolic*: disturbances travel at a finite speed without decaying. The **P
 class brings its own numerical lesson: stability limits for parabolic problems, dispersion and the
 Courant condition for hyperbolic ones, and large sparse linear systems for elliptic ones.
 
+## Where it is used
+
+Finite differences turn partial differential equations into something a computer can march forward.
+
+- **Heat conduction.** Temperatures in a wall, an engine block or a chip as it heats and cools.
+- **Waves and acoustics.** Vibrating strings and membranes, sound in a room and seismic waves.
+- **Diffusion and transport.** Spreading of a pollutant in water, dopant diffusion in semiconductor fabrication, option pricing (the Black-Scholes equation).
+- **Electrostatics.** The potential around electrodes by solving Poisson's equation.
+
 ## History
 
 Difference quotients are as old as calculus, but their systematic use for PDEs began with Lewis

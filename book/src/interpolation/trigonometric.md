@@ -27,6 +27,14 @@ themselves. That makes it both an interpolator and a spectral analysis tool that
 frequencies more finely than the Fourier transform of the same samples, and extrapolate the signal
 beyond the data.
 
+## Where it is used
+
+Periodic data and sums of exponentials call for trigonometric models.
+
+- **Periodic signals.** Interpolating a sampled waveform, an annual temperature cycle or a rotating machine's vibration by sines and cosines.
+- **Prony's method.** Fitting damped sinusoids to a transient response estimates natural frequencies and damping of structures (modal analysis), radar target resonances, and NMR spectra.
+- **Resampling.** Shifting a periodic signal by a fraction of a sample without aliasing.
+
 ## History
 
 Trigonometric interpolation was developed in the eighteenth century to predict the motions of

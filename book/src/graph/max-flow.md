@@ -18,6 +18,15 @@
 In a **flow network** each arc has a capacity. A **flow** assigns each arc an amount up to its capacity, such that flow is conserved at every vertex except the source and the sink. The **maximum flow** problem asks how much can get from source to sink. Its dual is the **minimum cut**: a division of the vertices into a source side and a sink side, minimising the capacity of the arcs crossing from one to the other. The **max-flow min-cut theorem** says the two values are equal. The algorithms push flow along **augmenting paths** in the **residual network**, which records how much more each arc can carry and how much existing flow can be cancelled. Edmonds–Karp augments along shortest paths. Dinic augments a whole layer of shortest paths at once.
 Applications range from transport and bipartite matching to image segmentation and baseball elimination.
 
+## Where it is used
+
+Maximum flow and minimum cut model anything that moves through a capacitated network.
+
+- **Networks.** How much traffic can a communication or road network carry between two points, and which links limit it?
+- **Scheduling and assignment.** Airline crew scheduling, project selection and matching problems reduce to flows.
+- **Image segmentation.** Graph cuts separate foreground from background in photographs and medical images.
+- **Reliability.** The minimum cut is the cheapest set of links whose failure disconnects the network.
+
 ## History
 
 Lester Ford and Delbert Fulkerson (1956) proved the max-flow min-cut theorem and gave the augmenting-path method. The problem had been posed by Theodore Harris and Frank Ross (1955) to study the capacity of the Soviet railway network. With arbitrary augmenting paths the method can take exponentially many steps, or fail to terminate with irrational capacities. Jack Edmonds and Richard Karp (1972) showed that shortest paths bound it polynomially. Independently, Yefim Dinitz (1970) in Moscow introduced level graphs and blocking flows, faster still. Push-relabel methods (Goldberg and Tarjan, 1988) and, in 2022, an almost-linear-time algorithm (Chen, Kyng, Liu, Peng, Probst Gutenberg and Sachdeva) followed.

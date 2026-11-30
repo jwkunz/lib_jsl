@@ -27,6 +27,15 @@ Beyond solving systems, the Cholesky factor generates correlated random vectors 
 when $\mathbf z$ has independent standard normal entries), computes Mahalanobis distances and log-determinants
 ($\ln\det A = 2\sum\ln\ell_{ii}$), and whitens data.
 
+## Where it is used
+
+Cholesky is the fastest way to solve a symmetric positive definite system.
+
+- **Least squares and statistics.** The normal equations of regression, and the covariance matrices of multivariate normal distributions (which are sampled using their Cholesky factor).
+- **Optimisation.** Newton and interior-point methods solve a positive definite system at every step.
+- **Finite elements and structures.** Stiffness matrices are positive definite, and sparse Cholesky solves them.
+- **Kalman filtering and Gaussian processes.** Covariance updates and likelihoods use Cholesky factors for numerical stability.
+
 ## History
 
 André-Louis Cholesky, a French artillery officer and geodesist, devised the method around 1910 to

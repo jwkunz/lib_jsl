@@ -17,6 +17,15 @@
 
 Almost every geometric program asks the same small questions over and over. Does this ray hit that triangle, and where? Do these two segments cross? Which point of this mesh is nearest? Ray tracing, collision detection, picking objects with a mouse, snapping in drawing programs and mesh slicing are built from them. Each test is a few lines of vector algebra. The care goes into the special cases (parallel lines, touching shapes, degenerate triangles) and into returning enough information, such as parameters along the ray and barycentric coordinates, for the caller to use the answer.
 
+## Where it is used
+
+Intersection and closest-point tests are the inner loop of many 3-D programs.
+
+- **Computer graphics and games.** Ray-triangle and ray-sphere intersections are how ray tracing finds what a pixel sees, and how bullets hit targets.
+- **Robotics.** Collision checks between a robot arm and obstacles reduce to distances between segments, planes and boxes.
+- **CAD and mesh processing.** Slicing a model with a plane for 3-D printing, and finding where two parts overlap.
+- **Geographic information.** Where a path crosses a boundary.
+
 ## History
 
 Most of these formulas are as old as analytic geometry, from Descartes and Fermat in the 17th century. Their efficient computer forms came with computer graphics. Ray casting was introduced by Arthur Appel (1968), and ray tracing by Turner Whitted (1980). Timothy Kay and James Kajiya's slab method (1986) intersects rays with boxes. Tomas Möller and Ben Trumbore's algorithm (1997) intersects a ray with a triangle without first computing its plane. Christer Ericson's *Real-Time Collision Detection* (2005) collected robust closest-point and intersection routines, including the triangle method used here.

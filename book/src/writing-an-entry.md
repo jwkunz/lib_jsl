@@ -24,6 +24,7 @@ Every entry uses the outline described in [How to read an entry](how-to-read.md)
 </div>
 
 ## Overview
+## Where it is used
 ## History
 ## The idea
 ## Algorithm
@@ -48,6 +49,11 @@ feedback from early readers, who found compressed derivations hard to follow.
   fixed...". Put the record of a fixed defect in `CHANGELOG.md`. If the mistake is one that anyone coding the
   method could make, state it as a pitfall in the present tense ("a partition that sends equal keys to one
   side takes quadratic time") and, where it fits, make it an exercise.
+- **Say where it is used.** Every entry has a "Where it is used" section after the Overview: a one-sentence
+  framing and three to five bullets, each naming a concrete application (a device, a standard, a field, a
+  kind of analysis) and what the method does there. Name only uses that are well established, and link to the
+  other entries of the book that the application involves. Do not write a list of buzzwords: an undergraduate
+  should be able to picture the problem.
 - **Motivate before defining.** Open each part of "The idea" with the question it answers or the
   difficulty it removes, in a sentence or two, before any formula.
 - **Define every term at first use**, in **bold**, in the entry where it is used. If the full

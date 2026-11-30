@@ -30,6 +30,14 @@ they are made and where they fail.
 |:---:|:---:|:---:|
 | ![Random points](../generated/integration/points_random.svg) | ![Sobol points](../generated/integration/points_sobol.svg) | ![Halton points](../generated/integration/points_halton.svg) |
 
+## Where it is used
+
+Quasi-random points cover space more evenly than random ones.
+
+- **Numerical integration.** In computer graphics, finance and engineering reliability, Sobol and Halton points make integrals converge faster than plain Monte Carlo.
+- **Design of experiments.** Choosing points to evaluate an expensive simulation so that the whole input space is covered.
+- **Optimisation and sensitivity analysis.** Starting points and sampling for global search and Sobol indices.
+
 ## History
 
 Johannes van der Corput (1935) introduced the radical-inverse sequence in base 2 in his work on the uniform

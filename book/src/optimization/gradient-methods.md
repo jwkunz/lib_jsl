@@ -28,6 +28,14 @@ the next. They cost little more than gradient descent per iteration, store only 
 converge far faster. They are the method of choice for very large smooth problems when memory is
 short.
 
+## Where it is used
+
+When there are millions of variables, only gradients are affordable.
+
+- **Training neural networks.** Variants of gradient descent (momentum, Adam) fit the parameters of deep networks.
+- **Large-scale inverse problems.** Conjugate gradients on tomography, seismic imaging and data assimilation in weather forecasting.
+- **Linear systems.** Linear conjugate gradients, the quadratic special case, is the standard iterative solver for symmetric positive definite systems.
+
 ## History
 
 Augustin-Louis Cauchy proposed the method of steepest descent in 1847, to solve the systems of

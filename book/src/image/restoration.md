@@ -20,6 +20,14 @@ evenly over the full range. A noisy image needs smoothing, but a fixed blur soft
 pure noise, and leaves edges and texture alone. A blurred image, if the blur is known, can be partly un-blurred. Dividing by the blur's transfer function amplifies noise without limit, so **Wiener deconvolution**
 divides only where the signal dominates the noise.
 
+## Where it is used
+
+Restoration tries to recover what the camera or sensor lost.
+
+- **Contrast enhancement.** Histogram equalisation brings out detail in X-rays, satellite images and dark photographs.
+- **Deblurring.** Wiener filtering restores images blurred by camera motion, defocus or a telescope's point spread function, as in astronomy and microscopy.
+- **Denoising.** Reducing noise in low-light or medical images without destroying edges.
+
 ## History
 
 Norbert Wiener derived the optimal linear filter for separating a signal from noise during the Second World War, for anti-aircraft fire control. The report circulated in 1942, classified, and was published in 1949. Its

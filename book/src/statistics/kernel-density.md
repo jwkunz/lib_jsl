@@ -25,6 +25,15 @@ $$
 With the Gaussian kernel $K = \varphi$ the estimate is a mixture of $n$ normal densities of standard deviation $h$ centred at the data. The
 kernel shape matters little; the **bandwidth** $h$ matters a great deal.
 
+## Where it is used
+
+A density estimate shows the shape of the data without assuming a formula.
+
+- **Exploration.** Revealing several peaks (modes) in a histogram-like plot of measurements, such as particle sizes or response times.
+- **Anomaly detection.** Points in regions of low estimated density are unusual.
+- **Simulation.** Sampling new points from a smoothed version of observed data.
+- **Choosing the bandwidth.** Too narrow gives noise, too wide hides structure, and rules of thumb pick a sensible value.
+
 ## History
 
 Murray Rosenblatt (1956) and Emanuel Parzen (1962) introduced kernel estimators and proved their consistency, and the method is

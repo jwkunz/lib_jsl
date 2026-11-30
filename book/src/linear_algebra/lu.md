@@ -27,6 +27,15 @@ available pivot, makes it stable. **Blocking** reorganises the arithmetic around
 products, which run near the peak speed of modern processors. The reference crate implements the
 first, the production crate both.
 
+## Where it is used
+
+Gaussian elimination is the workhorse for square systems.
+
+- **Circuit and network analysis.** Nodal analysis gives $A\mathbf v = \mathbf i$ for the node voltages.
+- **Structural analysis.** Displacements of a truss or frame from its stiffness matrix.
+- **Simulation.** Implicit time-stepping and Newton's method solve a linear system at each step.
+- **Determinants and inverses.** Computed from the same factorisation, and many right-hand sides can reuse it.
+
 ## History
 
 The *Nine Chapters on the Mathematical Art*, compiled in China around 200 BC, solve systems of up to

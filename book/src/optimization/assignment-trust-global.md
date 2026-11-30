@@ -25,6 +25,14 @@ Three families of `scipy.optimize` complete the optimisation chapter:
 - **Global optimisers** for functions with many local minima: **basin hopping**, a random walk between local minima; **dual annealing**, generalised
   simulated annealing with local searches; and **DIRECT**, a deterministic subdivision of the domain.
 
+## Where it is used
+
+Three different tools for problems of different kinds.
+
+- **Assignment.** Matching workers to tasks, tracked objects to detections in successive video or radar frames, and sources to sinks at least total cost.
+- **Trust-region methods.** Robust minimisation of smooth functions, with second derivatives, in the engineering design and parameter estimation packages that need reliable convergence.
+- **Global optimisation.** Basin hopping and dual annealing search for the lowest energy configuration of a molecule or cluster, and for the best design among many local optima.
+
 ## History
 
 Harold Kuhn (1955) named his assignment algorithm the "Hungarian method" after Dénes Kőnig and Jenő Egerváry, whose duality results it rests

@@ -21,6 +21,14 @@ error until they agree. A **Costas loop** does the same for modulated signals wh
 the sampling instant: a timing-error detector such as **Mueller and Müller's** measures how early or late the samples are, and an interpolator, here a **Farrow filter**, computes the signal between the
 samples actually taken.
 
+## Where it is used
+
+A receiver does not know the transmitter's exact frequency, phase or sampling instants, and must lock onto all three.
+
+- **Carrier recovery.** Phase-locked loops and Costas loops keep a radio receiver in step with the incoming carrier, as in GPS receivers, FM tuners, satellite modems and cellular phones.
+- **Clock and timing recovery.** Serial data links (Ethernet, USB, PCIe) and digital modems find the right sampling instant from the data itself.
+- **Beyond radio.** The phase-locked loop is also a clock multiplier in every processor, a speed regulator in motors, and the core of frequency synthesisers.
+
 ## History
 
 Henri de Bellescize (1932) patented the phase-locked loop for synchronous radio reception. PLLs spread through television (to lock horizontal

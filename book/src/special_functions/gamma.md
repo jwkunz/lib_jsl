@@ -24,6 +24,15 @@ needed whenever ratios of large factorials appear, and its logarithmic derivativ
 function**, appears in statistics (maximum-likelihood estimates for gamma and beta distributions)
 and in sums of rational functions.
 
+## Where it is used
+
+The gamma function extends the factorial and appears everywhere in probability.
+
+- **Probability distributions.** The gamma, beta, chi-square, Student's t and many other densities are normalised with gamma functions.
+- **Combinatorics.** Binomial coefficients of large or non-integer arguments, and Stirling's approximation.
+- **Physics.** Volumes of balls in $n$ dimensions, partition functions and scattering amplitudes.
+- **Numerical lessons.** The log-gamma function avoids overflow in everything that involves large factorials.
+
 ## History
 
 In 1729 Daniel Bernoulli and Christian Goldbach asked how to interpolate the factorial between the

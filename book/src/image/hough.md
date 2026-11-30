@@ -19,6 +19,15 @@ An edge detector reports pixels, not shapes. The **Hough transform** turns the s
 parameters. A shape supported by many edge pixels collects many votes and appears as a peak. Pixels need not be adjacent or in order, so gaps and occlusions only reduce a peak, and scattered clutter spreads its votes thinly. Lines
 have two parameters, and circles of a known radius have two (the centre).
 
+## Where it is used
+
+The Hough transform finds shapes by voting, which makes it robust to gaps and clutter.
+
+- **Driver assistance and autonomous vehicles.** Lane markings are detected as lines in an edge map.
+- **Industrial inspection.** Finding circular holes, bolts and rims in manufactured parts.
+- **Medical imaging.** Circle detection locates cells, the iris of an eye or the head of a bone in X-ray.
+- **Document analysis.** Skew detection and straightening of scanned pages.
+
 ## History
 
 Paul Hough devised the method in 1959 to find the straight tracks of particles in bubble-chamber photographs, and patented it in 1962. His version parametrised lines by slope and intercept, which are unbounded for

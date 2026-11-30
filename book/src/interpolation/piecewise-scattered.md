@@ -27,6 +27,14 @@ This entry completes the interpolation chapter's coverage of `scipy.interpolate`
   a Delaunay triangulation, nearest neighbour in any dimension, and the `griddata` front end.
 - **`RbfInterpolator`**: radial basis functions in any number of dimensions, with SciPy's kernels, polynomial tails and smoothing.
 
+## Where it is used
+
+Piecewise polynomials are the flexible container for everything spline-like.
+
+- **Derivatives and integrals of data.** Fit once, then differentiate, integrate or find roots of the fitted curve (when does a sensor signal cross a threshold?).
+- **Hermite data.** Values together with slopes: motion planning with prescribed velocities, shape-preserving interpolation of monotone data.
+- **Scattered points.** Interpolating terrain heights or measurements taken at irregular places.
+
 ## History
 
 Charles Hermite (1878) generalised Lagrange interpolation to data that include derivatives. Fred Krogh (1970) showed how to compute it stably in

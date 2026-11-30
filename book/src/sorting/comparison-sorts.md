@@ -20,6 +20,15 @@ Sorting is the most studied problem in computing: it makes searching, merging, d
 - **Heapsort** builds a binary heap and repeatedly removes its largest element. It guarantees $O(n \log n)$.
 - **Shell's method** is insertion sort over shrinking gaps. It is short and adapts to nearly sorted data.
 
+## Where it is used
+
+Sorting is probably the most common operation in computing.
+
+- **Databases and search.** Ordered data can be searched by binary search and merged efficiently.
+- **Graphics and geometry.** Sorting points or objects by depth or coordinate is a first step in rendering, hulls and sweep-line algorithms.
+- **Statistics.** Medians, quantiles and ranks need sorted data.
+- **Practical choice.** Quicksort is fast on average, heapsort has a guaranteed bound and Shell's sort is simple and good for small arrays.
+
 ## History
 
 Tony Hoare invented quicksort in 1959 while working on machine translation in Moscow, and published it in 1961. Robert Sedgewick's 1975 thesis analysed it in depth and introduced the median-of-three pivot, with Bentley and McIlroy (1993) and Musser's introsort (1997) adding defences against bad inputs. J. W. J. Williams introduced the binary heap and heapsort in 1964, and Robert Floyd improved its construction the same year to linear time. Donald Shell published his method in 1959. Its cost depends on the gap sequence and is still not fully understood. Marcin Ciura found the empirically best short sequence (1, 4, 10, 23, 57, 132, 301, 701) by computer search in 2001.

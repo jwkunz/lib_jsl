@@ -27,6 +27,15 @@ is the classic, avoid computing the Jacobian at every step by updating an approx
 the steps already taken, which saves most of the function evaluations when the Jacobian must be
 formed by finite differences.
 
+## Where it is used
+
+Systems of nonlinear equations arise whenever several conditions must hold at once.
+
+- **Chemical and process engineering.** Equilibrium composition, steady-state flows in networks and flowsheets.
+- **Power and electronics.** Load flow in electrical grids and bias points of circuits.
+- **Robotics.** Inverse kinematics: which joint angles put the hand here?
+- **Implicit time stepping.** Every stiff ODE solver solves a nonlinear system at each step, often by Newton or Broyden.
+
 ## History
 
 Thomas Simpson (1740) applied Newton's method to two equations in two unknowns, using fluxions

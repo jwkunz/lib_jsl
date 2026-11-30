@@ -28,6 +28,15 @@ elliptic integrals, and the classical orthogonal polynomials. A routine for ${}_
 routine for all of them, and identities between hypergeometric functions become identities between
 the special functions.
 
+## Where it is used
+
+Many special functions are hypergeometric functions in disguise.
+
+- **Physics.** Wave functions of the hydrogen atom, the Coulomb problem and scattering use confluent hypergeometric functions.
+- **Statistics.** Distribution functions of non-central $\chi^2$, $t$ and $F$ distributions.
+- **Antenna and electromagnetic theory.** Fields in conical and spherical geometries.
+- **Software.** Computer algebra systems express an integral or a series as a ${}_pF_q$, and numerical evaluation is the way to get a number.
+
 ## History
 
 John Wallis used the word "hypergeometric" in 1655 for series generalising the geometric series.

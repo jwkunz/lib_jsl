@@ -21,6 +21,13 @@ A second distinction runs through the types, that between **points** (positions)
 
 This entry describes those types. The algorithms in the other entries of this chapter take plain arrays such as `[f64; 3]` instead, so they can be used on data from anywhere.
 
+## Where it is used
+
+Shared geometric types make the geometry chapters interoperable.
+
+- **Writing geometry programs.** Points, vectors, planes and polygons that behave consistently let you combine intersection, hull and mesh functions without converting between representations.
+- **Teaching.** The distinction between a point and a vector, and the operations each allows, is clearer when the types enforce it.
+
 ## History
 
 René Descartes' *La Géométrie* (1637) turned geometry into algebra with coordinates. Vectors arrived two centuries later, in Hermann Grassmann's *Ausdehnungslehre* (1844) and in Josiah Willard Gibbs's and Oliver Heaviside's vector analysis of the 1880s, which separated positions from directed magnitudes. Computer representations of solids began in the 1960s and 1970s. Bruce Baumgart's winged-edge structure (1972) and the boundary representations of CAD systems store each vertex once and build edges and faces on top, the idea used here. The point/vector distinction became standard through affine geometry in graphics, as in Tony DeRose's "coordinate-free geometric programming" (1989).

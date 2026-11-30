@@ -21,6 +21,15 @@ classes. The number of neighbours $k$ controls the smoothness of the boundary, f
 own neighbourhood) to nearly linear (large $k$). The price is paid at prediction time, and in high dimensions, where all points
 are nearly equally far apart.
 
+## Where it is used
+
+k-nearest neighbours needs no training and adapts to any data distribution.
+
+- **Recommendation and search.** Finding similar items, users or documents.
+- **Pattern recognition.** Handwritten digits, gene-expression profiles and sensor signatures classified by their closest examples.
+- **Imputation and anomaly detection.** Filling missing values from similar records, and flagging points far from all their neighbours.
+- **Needs good distances.** The spatial trees of the geometry chapter make the search fast.
+
 ## History
 
 Evelyn Fix and Joseph Hodges (1951), in a technical report for the US Air Force School of Aviation Medicine, introduced

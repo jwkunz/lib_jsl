@@ -25,6 +25,14 @@ This entry collects nine functions of `scipy.signal` that the earlier entries us
 - **`envelope`**, the amplitude of the [analytic signal](hilbert.md);
 - **`csd`** and **`coherence`**, the cross spectrum and the frequency-by-frequency correlation of two signals.
 
+## Where it is used
+
+Small utilities that every signal-processing project needs.
+
+- **Group delay.** How much a filter delays different frequencies, which matters in audio, control loops and communications.
+- **Minimum-phase conversion.** Getting the lowest-latency filter with a given magnitude response, as in real-time audio equalisation.
+- **Least-squares FIR design.** Fitting a filter to an arbitrary frequency response measured from a loudspeaker or a channel.
+
 ## History
 
 Harry Nyquist and Hendrik Bode related the phase of a feedback amplifier to its delay and its stability in the 1930s, and group

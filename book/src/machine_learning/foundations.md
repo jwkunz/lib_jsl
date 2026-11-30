@@ -21,6 +21,14 @@ new data. Four traits express this: a `Regressor` maps rows to numbers, a `Class
 are `ndarray` matrices with one sample per row. Around the models sit the tools of a sound workflow: synthetic data sets,
 scaling, splitting into training and test sets, and metrics.
 
+## Where it is used
+
+Before any algorithm is applied, data must be prepared and a measure of success chosen.
+
+- **Feature scaling.** Standardising sensor readings with very different units so that distance-based methods and regularised models treat them fairly.
+- **Metrics.** Accuracy, precision, recall and the confusion matrix for classifiers (a medical test, a fault detector), and error measures for regression.
+- **Reproducible experiments.** Splitting data into training and test sets and generating synthetic data sets so that results can be repeated.
+
 ## History
 
 The idea of judging a prediction method on data held out from fitting goes back at least to the psychometricians of the

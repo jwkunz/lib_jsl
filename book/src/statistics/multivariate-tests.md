@@ -27,6 +27,14 @@ This entry fills the gaps between the earlier statistics entries and `scipy.stat
 - **Effect sizes for contingency tables**: the odds ratio (conditional and sample), the relative risk, and Cramér's V and its relatives.
 - **Monte Carlo tests**, which take the null distribution of any statistic from simulations of the null hypothesis.
 
+## Where it is used
+
+Many measurements are vectors, not numbers.
+
+- **Signal amplitude.** The Rice distribution models the magnitude of a signal plus noise, as in radar, MRI and fading channels.
+- **Multivariate normal.** Models correlated errors in navigation, calibration and finance; the Wishart distribution describes the sample covariance matrix.
+- **Compositional and proportion data.** The Dirichlet distribution for fractions that sum to one, as in topic models and mixture compositions.
+
 ## History
 
 Stephen Rice (1944) derived the distribution of the envelope of a sinusoid in Gaussian noise in his study of random noise at Bell Laboratories. John Wishart (1928) found the distribution of

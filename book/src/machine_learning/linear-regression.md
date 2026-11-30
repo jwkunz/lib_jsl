@@ -21,6 +21,15 @@ expansions make it fit curves, since the model only needs to be linear in the *w
 or correlated features, or few samples, the least-squares weights become large and unstable. **Penalties** cure this:
 **ridge** shrinks all the weights, the **lasso** sets some exactly to zero, and the **elastic net** combines the two.
 
+## Where it is used
+
+Linear regression is the first model to try for a numerical relationship.
+
+- **Science and engineering.** Calibration curves, dose-response, material properties as a function of temperature or composition, and trend lines.
+- **Economics and the social sciences.** Relating outcomes to predictors with estimates of uncertainty.
+- **Regularisation.** Ridge regression stabilises ill-conditioned problems (many correlated sensors); the lasso selects a few relevant variables, as in genomics and spectroscopy.
+- **Signal processing.** Linear prediction and channel estimation are regression problems.
+
 ## History
 
 Adrien-Marie Legendre published the method of least squares in 1805 to fit comet orbits; Carl Friedrich Gauss, who claimed

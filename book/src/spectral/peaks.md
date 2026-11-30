@@ -24,6 +24,15 @@ description is the **prominence**: how far a peak rises above the higher of the 
 either side. A noise spike on the flank of a large peak has a tiny prominence, however high it sits; an isolated small peak keeps its full
 height. With a prominence and a width, peaks can be selected by scale rather than by absolute level.
 
+## Where it is used
+
+Finding meaningful peaks is the first step of much data analysis.
+
+- **Spectroscopy and chromatography.** Peak positions and areas identify compounds and measure their quantity.
+- **Biomedical signals.** R peaks of the ECG give heart rate; the same method finds steps in a gait signal.
+- **Vibration monitoring.** Peaks in a spectrum indicate faults in rotating machinery.
+- **Prominence and width.** Distinguishing real peaks from noise by how far they stand out.
+
 ## History
 
 Locating peaks and quoting their **full width at half maximum** (FWHM) has been routine in spectroscopy since the line shapes of atomic

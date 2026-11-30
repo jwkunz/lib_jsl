@@ -40,6 +40,14 @@ last binary digit or two, so their difference is almost entirely rounding error.
 answer lies somewhere in between. Understanding this trade-off, and choosing $h$ to balance it, is the
 heart of numerical differentiation, and the rest of this entry works it out step by step.
 
+## Where it is used
+
+Finite differences are the simplest way to get a derivative from function values, and they underlie much of scientific computing.
+
+- **Optimisation and Newton's method.** Gradients, Jacobians and Hessians are often approximated by differences when the analytic form is unavailable, as in most solvers of this book.
+- **Gradient checking.** Machine-learning engineers compare a hand-coded backpropagation gradient with a finite-difference estimate to catch bugs.
+- **Differential equations.** The same difference formulas, applied to a grid, turn a PDE such as the heat equation into a system of algebraic equations (see [finite difference methods](../integration/finite-differences.md)).
+
 ## History
 
 Difference quotients are the starting point of the calculus: both Newton and Leibniz reasoned with

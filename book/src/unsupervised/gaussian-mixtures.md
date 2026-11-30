@@ -21,6 +21,15 @@ probabilities** rather than a hard label (a **soft clustering**), clusters may b
 density can score new points and compare models. The **expectation-maximisation** (EM) algorithm fits it. It alternates between
 estimating the memberships and re-estimating the parameters, and k-means is its limit with equal, spherical, vanishing covariances.
 
+## Where it is used
+
+A mixture of Gaussians is a flexible model for data with several groups.
+
+- **Soft clustering.** Each point gets a probability of belonging to each group, as in customer segmentation and image segmentation by colour.
+- **Speech and speaker recognition.** Gaussian mixture models of spectral features were the standard acoustic model.
+- **Density estimation and anomaly detection.** A mixture describes the data's density, and low-probability points are unusual.
+- **The EM algorithm.** The expectation-maximisation iteration that fits it also fits many other latent-variable models.
+
 ## History
 
 Karl Pearson (1894) fitted a mixture of two normal distributions to measurements of crab foreheads, by the method of moments,

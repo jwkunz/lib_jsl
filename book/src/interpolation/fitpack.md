@@ -27,6 +27,15 @@ This is SciPy's `splrep(x, y, s=...)` and `UnivariateSpline`, in the form of Sci
 
 The entry also adds **`BPoly`**, piecewise polynomials in the **Bernstein basis** $b_{a,k}(s) = \binom ka s^a(1-s)^{k-a}$. Its coefficients are the control points of Bézier curves. `BPoly.from_derivatives` builds the piecewise polynomial matching any number of derivatives at each breakpoint, a generalisation of cubic Hermite interpolation.
 
+## Where it is used
+
+Noisy data need a smooth curve whose complexity matches the data.
+
+- **Calibration and trend estimation.** Fitting a sensor's response curve, or a growth curve, with the smoothness chosen by a noise level $s$.
+- **Parametric curves.** Smoothing a noisy trajectory of a vehicle or a moving point.
+- **Surfaces from scattered data.** Terrain, temperature fields and calibration surfaces from measurements at irregular points.
+- **Reference implementation.** This is the FITPACK algorithm underlying SciPy's `splrep` and `bisplrep`.
+
 ## History
 
 Paul Dierckx (1975) gave the algorithm for smoothing with automatic knots, and FITPACK (1982–1993), collected in his book *Curve and Surface Fitting with Splines*, extended it to periodic and parametric curves and to surfaces. SciPy wrapped FITPACK from its beginning in 2001. In 2024 (SciPy 1.15) Evgeni Burovski reimplemented the curve-fitting drivers in Python and C++ as `make_splrep`, `make_splprep` and `generate_knots`; this library follows that reimplementation.

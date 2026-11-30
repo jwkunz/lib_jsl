@@ -22,6 +22,15 @@ gamma and beta functions in statistical clothing. This entry collects the identi
 them and the numerical care that quantiles need, especially in the tails, where small
 probabilities must keep their relative accuracy.
 
+## Where it is used
+
+These are the distribution functions behind classical statistics.
+
+- **Hypothesis tests and confidence intervals.** Quantiles of the normal, Student's t, chi-square and F distributions give the critical values for a test or the width of an interval.
+- **Quality control and reliability.** Binomial, Poisson and exponential probabilities for defect counts and lifetimes.
+- **Signal detection.** Probabilities of false alarm and detection in noise.
+- **Inverse functions.** Quantile functions turn uniform random numbers into samples from each distribution.
+
 ## History
 
 Abraham de Moivre found the normal curve in 1733 as the limit of the binomial distribution; Laplace and

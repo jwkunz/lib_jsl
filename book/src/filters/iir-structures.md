@@ -21,6 +21,14 @@ in sensitivity to the coefficients, and in memory. This entry covers the direct 
 robust high-order filters are built, and three small designs that are widely used on their own: the **notch** that removes one frequency,
 the **peak** that isolates one, and the **comb** that acts on a frequency and all its harmonics.
 
+## Where it is used
+
+How a filter is organised in arithmetic matters as much as its coefficients.
+
+- **Biquads in audio.** Parametric equalisers, notch filters that remove 50/60 Hz mains hum, peaking filters and shelving filters are all single biquad sections.
+- **Comb filters.** Used in reverberators, flangers and chorus effects, and to cancel periodic interference.
+- **Fixed-point hardware.** DSP chips and FPGAs use cascaded second-order sections because high-order direct forms lose accuracy.
+
 ## History
 
 The first digital filters, in the 1960s at Bell Labs and MIT, were programmed directly from the difference equation. Analysis of

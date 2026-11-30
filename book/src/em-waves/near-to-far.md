@@ -18,6 +18,14 @@
 Outside a sphere enclosing all its sources, the field of an antenna is a sum of **vector spherical waves**: outgoing solutions of Maxwell's equations, each a spherical Hankel function of $kr$ times a vector spherical harmonic. The expansion's coefficients describe the antenna completely. They give its far-field pattern, its radiated power, and its field at any radius outside that sphere. A source of radius $r_{\min}$ needs degrees up to about $kr_{\min}$: higher modes are evanescent and
 carry almost no power. This makes **near-field measurement** possible. Large antennas have far fields too distant for any test range, so their field is measured on a sphere or plane close by, expanded in spherical or plane waves, and propagated to infinity.
 
+## Where it is used
+
+Antennas are often measured close up, but their pattern is needed at large distance.
+
+- **Antenna test ranges.** A spherical near-field scanner in an anechoic chamber measures a satellite or phone antenna a few metres away and computes its far-field pattern.
+- **Simulation.** A solver that only computes the field near an antenna (FDTD, finite elements) hands the result to a near-to-far transformation to obtain gain and radiation pattern.
+- **Spherical-wave expansions.** The same expansion is used in acoustics and in the multipole description of radiation in physics.
+
 ## History
 
 Vector spherical wave functions were developed by Peter Debye (1909) and in Julius Stratton's *Electromagnetic Theory* (1941). David Kerns at the US National Bureau of Standards developed the plane-wave theory of planar near-field scanning (1963–76), which became the standard for large antennas and phased arrays. Frank Jensen (1970) at the Technical University of Denmark introduced spherical near-field measurement, made practical with probe correction by Jesper Hansen

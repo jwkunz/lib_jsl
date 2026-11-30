@@ -21,6 +21,15 @@ most of the multiplications are by the inserted zeros or produce samples that ar
 nonzero inputs. Two special filters push the cost down further: **half-band** filters, with almost half their taps zero, for factors of two, and **CIC** filters,
 which need no multiplications at all, for large factors.
 
+## Where it is used
+
+Changing the sampling rate is needed whenever two systems disagree on it.
+
+- **Audio.** Converting between 44.1 kHz and 48 kHz, and the sample-rate converters inside sound cards and codecs.
+- **Software-defined radio.** Decimating a wideband capture to the bandwidth of one signal using CIC and half-band filters, cheaply enough for FPGAs.
+- **Data acquisition.** Matching the sampling rates of sensors with different rates.
+- **Anti-aliasing.** Why a low-pass filter must come before downsampling.
+
 ## History
 
 Ronald Schafer and Lawrence Rabiner (1973) set out the theory of digital interpolation by an integer factor. Maurice Bellanger, Georges

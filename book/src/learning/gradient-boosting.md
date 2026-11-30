@@ -22,6 +22,15 @@ the model. It is gradient descent in the space of functions, with trees as steps
 just the residual, so each tree fits what is left to explain. Gradient-boosted trees, in implementations such as XGBoost and LightGBM, are
 the most successful general method for tabular data.
 
+## Where it is used
+
+Gradient boosting is among the most accurate methods on tabular data.
+
+- **Business and engineering analytics.** Predicting credit risk, customer churn, equipment failure and demand from many measured features, often winning data-science competitions.
+- **Web search and ranking.** Learning-to-rank systems are boosted trees.
+- **Physics and sensing.** Particle identification in high-energy physics, and classification of sensor signals.
+- **Practical qualities.** Handles mixed feature types and missing values and needs little preprocessing.
+
 ## History
 
 Michael Kearns and Leslie Valiant (1988) asked whether "weak" learners, slightly better than guessing, could be combined into a

@@ -19,6 +19,15 @@ Surfaces from 3D scanners, medical imaging and simulations arrive as **triangle 
 
 The functions take plain slices of `[f64; 3]` vertices and `[usize; 3]` triangles, rather than the table-based [mesh types](types.md#meshes), so they work on data from any source.
 
+## Where it is used
+
+Meshes come from scanners, simulations and design tools, and they are rarely ready for use.
+
+- **3-D scanning.** Smoothing removes scanner noise without shrinking the object; decimation reduces millions of triangles to a model a phone can render.
+- **Simulation.** A coarser mesh makes a finite-element or fluid calculation affordable.
+- **3-D printing.** Slicing a mesh at a series of heights gives the layer outlines that a printer follows.
+- **Medical imaging.** Surfaces extracted from CT and MRI volumes are cleaned and simplified before analysis.
+
 ## History
 
 Leonard Herrmann (1976) smoothed finite-element meshes by moving each node to the average of its neighbours. On closed surfaces that process shrinks the shape towards a point. Gabriel Taubin (1995) explained smoothing as low-pass filtering of the surface signal and removed the shrinkage by alternating a shrinking and an inflating step. Mesh simplification grew with laser scanning in the 1990s. Hoppe's progressive meshes (1996) used edge collapses, and Michael Garland and Paul Heckbert (1997) made them fast with quadric error metrics, still the standard in modelling tools. Slicing is the core of the STL-based 3D-printing pipeline that followed Chuck Hull's stereolithography (1986).

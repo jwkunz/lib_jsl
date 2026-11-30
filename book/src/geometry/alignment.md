@@ -25,6 +25,15 @@ This entry fills the remaining gaps between the geometry chapter and `scipy.spat
 - **The Hausdorff distance**, the largest distance from a point of one set to the nearest point of the other, a standard measure for comparing segmentations and curves.
 - **k-d tree extras**: all pairs within a distance (`query_pairs`), pair counts between two sets (`count_neighbors`, the basis of correlation functions in cosmology), and **periodic boxes**, where distances wrap round as in simulations with periodic boundary conditions.
 
+## Where it is used
+
+Aligning one set of points with another is a basic step in many measurement problems.
+
+- **3-D scanning and registration.** The rotation that best maps one scan onto another is the core of the iterative closest point method used in surveying and robotics.
+- **Robotics and navigation.** Estimating the orientation of a vehicle from sensor vectors (sun sensor, magnetometer, gravity) is Wahba's problem, solved on satellites and drones.
+- **Biology and shape analysis.** Procrustes analysis compares the shapes of bones, leaves or faces independent of position, scale and rotation.
+- **Quality control.** The Hausdorff distance measures how far a manufactured part departs from its CAD model.
+
 ## History
 
 Grace Wahba (1965) posed the problem of finding a spacecraft's attitude from vector observations, and Paul Davenport soon solved it with quaternions (the q-method). Wolfgang Kabsch (1976) gave the SVD solution for superimposing molecular structures, now standard in structural biology. F. Landis Markley, Yang Cheng, John Crassidis and Yaakov Oshman (2007) showed that the average of rotations is the leading eigenvector of a quadratic form in their quaternions.

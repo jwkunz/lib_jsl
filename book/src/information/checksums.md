@@ -18,6 +18,15 @@
 A **cyclic redundancy check** (CRC) treats a message as a polynomial over GF(2) and appends the remainder of its division by a fixed generator polynomial. Bit errors that do not leave the message divisible are detected, and the generator is chosen so that the common ones (single bits, pairs, short bursts) never do. CRCs are linear and cheap,
 but easy to forge. A **cryptographic hash** such as **SHA-256** maps any input to 256 bits so that no feasible computation can find an input with a given digest, or two inputs with the same one. It is used for signatures, content addressing and integrity against deliberate tampering.
 
+## Where it is used
+
+Checksums and hashes protect data against accidents and attacks.
+
+- **Networking and storage.** CRC-32 detects corrupted Ethernet frames, ZIP/PNG/gzip archives and disk sectors.
+- **Software distribution.** SHA-256 hashes let you verify that a downloaded file is the one the author published.
+- **Version control and blockchains.** Git identifies objects by their hash; cryptocurrencies chain blocks with SHA-256.
+- **Digital signatures.** Documents are hashed before they are signed.
+
 ## History
 
 W. Wesley Peterson (1961) proposed cyclic codes for error detection and showed how a shift register computes the remainder. The 32-bit polynomial 0x04C11DB7 was chosen for Ethernet in the 1970s, following work by Joseph Hammond and colleagues, and went on to zip, gzip and PNG. Guy Castagnoli, Stefan Bräuer and Martin

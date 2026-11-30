@@ -21,6 +21,15 @@ slides a small **kernel** over the image and replaces each pixel by the kernel-w
 subtracts a blurred copy to isolate the fine detail, then adds it back amplified, which makes edges look crisper. Near the image's edge the kernel reaches past the
 pixels that exist, so every filter needs a **border** rule.
 
+## Where it is used
+
+Filtering is the first step of almost every image pipeline.
+
+- **Noise reduction.** Gaussian blur smooths sensor noise before measuring anything.
+- **Edges and gradients.** Sobel filters find the boundaries used in lane detection for driver assistance, in quality inspection of manufactured parts and as input to the Canny detector.
+- **Sharpening.** Unsharp masking restores detail in photographs and microscope images.
+- **Convolutional neural networks.** Their first layers learn filters like these.
+
 ## History
 
 Averaging neighbouring samples to reduce noise is as old as measurement. In digital image processing, Irwin Sobel and Gary Feldman presented their 3 × 3 gradient

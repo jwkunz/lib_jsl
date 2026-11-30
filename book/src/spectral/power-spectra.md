@@ -22,6 +22,15 @@ leakage, and its standard deviation equals its mean however long the signal, bec
 The **spectrogram** keeps the segments separate, giving a picture of how the spectrum evolves. For samples taken at irregular times, the
 **Lomb-Scargle periodogram** fits sinusoids by least squares instead.
 
+## Where it is used
+
+Power spectra show how a random signal's power is distributed over frequency.
+
+- **Vibration and noise measurement.** Welch's method gives the power spectral density of accelerometer, microphone and sensor signals.
+- **Spectrograms.** Speech, music, bird song, radar micro-Doppler and EEG evolve in time, and the spectrogram shows how.
+- **Astronomy and geophysics.** The Lomb-Scargle periodogram handles unevenly sampled data, as in finding periods of variable stars and exoplanet transits.
+- **Communications.** Measuring the spectrum of a transmitter for regulatory limits.
+
 ## History
 
 Arthur Schuster (1898) introduced the periodogram to search for hidden periodicities in sunspot and meteorological records. It took

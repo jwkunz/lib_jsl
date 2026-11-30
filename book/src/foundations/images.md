@@ -22,6 +22,14 @@ Image files trade size against fidelity in three ways.
 
 The library reads and writes all three. The [image-processing chapter](../image/index.md) uses its PNG writer for every figure with pictures in it.
 
+## Where it is used
+
+Reading and writing image files connects the image-processing chapters to real pictures.
+
+- **Photographs and scientific images.** PNG stores them losslessly (microscopy, astronomy, medical figures); JPEG stores photographs compactly.
+- **Computer vision.** Datasets, camera frames and test images are loaded, processed (filtered, segmented, matched) and written back out.
+- **Plots and figures.** Netpbm formats are simple enough to produce from any program without a library.
+
 ## History
 
 Jef Poskanzer created the portable bitmap formats in the late 1980s as a lowest common denominator for converting between image formats. PNG was designed in 1995, after Unisys began enforcing its patent on the LZW compression in GIF. Thomas Boutell's first draft became a W3C recommendation in 1996, built on Phil Katz's patent-free DEFLATE (1993), which pairs Lempel–Ziv matching (1977) with Huffman coding (1952). JPEG came from the Joint Photographic Experts Group, standardised in 1992, building on Nasir Ahmed's discrete cosine transform (1974). Its baseline profile, sequential 8-bit Huffman-coded DCT, is still the most used image format in the world.

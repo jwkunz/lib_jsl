@@ -22,6 +22,14 @@ classification. The same model is a classifier: a Gaussian model with one covari
 boundaries are hyperplanes. It sits in this chapter as a dimensionality reduction method, though, unlike the others here,
 it needs labels.
 
+## Where it is used
+
+Linear discriminant analysis finds the direction that best separates labelled classes.
+
+- **Classification and face recognition.** Fisherfaces project face images onto the most discriminating directions.
+- **Dimensionality reduction for supervised problems.** Unlike PCA, it uses the labels, so the few directions kept are the ones that matter for classification.
+- **Medicine and chemistry.** Separating healthy from diseased samples, or compounds, from spectra.
+
 ## History
 
 Ronald Fisher (1936) introduced the linear discriminant to distinguish three species of iris from four measurements of their

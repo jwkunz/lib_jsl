@@ -23,6 +23,15 @@ Spacecraft attitude, robot arms, camera orientation and molecular conformations 
 
 The library's [`Rotation3`](../../api/lib_jsl_geometry/algorithms/rotations/struct.Rotation3.html) stores a unit quaternion and converts to and from the others.
 
+## Where it is used
+
+Orientation in three dimensions is easy to get wrong, and this entry is about getting it right.
+
+- **Aerospace and drones.** Flight controllers, satellite attitude systems and inertial navigation represent orientation with quaternions to avoid the gimbal lock of Euler angles.
+- **Robotics.** Joint angles compose into the rotation of a gripper; interpolating between two orientations smoothly (slerp) moves a camera or arm.
+- **Computer graphics and VR.** Head tracking and character animation use quaternions.
+- **Phones.** The orientation from the gyroscope and accelerometer that rotates your screen is a quaternion.
+
 ## History
 
 Leonhard Euler showed in 1775 that every rotation of a rigid body about a fixed point is a single turn about some axis, and used three angles to describe orientation. Olinde Rodrigues (1840) gave the composition of rotations in terms of their axes and half-angles, in effect the quaternion product before quaternions. William Rowan Hamilton discovered the quaternions on 16 October 1843, walking along the Royal Canal in Dublin, and carved $i^2 = j^2 = k^2 = ijk = -1$ into Brougham Bridge. Vector algebra displaced them in physics, but they returned in spacecraft attitude control in the 1960s, where gimbal lock had real consequences: Apollo's guidance platform had to avoid it. Ken Shoemake (1985) introduced quaternion interpolation (slerp) to computer animation.

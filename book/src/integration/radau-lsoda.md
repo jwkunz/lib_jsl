@@ -27,6 +27,15 @@ SciPy's `solve_ivp` that the library lacked, and the two services that make a so
 - **Event location**: the solver watches functions $g(t, \mathbf y)$ and reports the times at which they cross zero, such as a ball hitting the ground,
   and can stop the integration there.
 
+## Where it is used
+
+Many systems have fast and slow parts, and solvers must cope without being told which is which.
+
+- **Chemical kinetics and combustion.** Reaction rates span many orders of magnitude, which makes the equations stiff.
+- **Electrical circuits.** Circuit simulators (SPICE) integrate stiff systems of differential-algebraic equations.
+- **Event handling.** Finding when a ball hits the ground, a valve opens or a satellite enters shadow is event location with dense output.
+- **Automatic choice.** LSODA switches between stiff and non-stiff methods as the solution changes.
+
 ## History
 
 Rodolphe Radau (1880) studied quadrature rules that use one end point of the interval; collocation at those points gives the

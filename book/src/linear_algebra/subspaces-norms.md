@@ -25,6 +25,15 @@ Two groups of tools complete the dense linear algebra:
 
 The functions follow SciPy (`sqrtm`, `logm`, `fractional_matrix_power`, `pinv`, `null_space`, `orth`) and NumPy (`matrix_rank`, `norm`, `cond`).
 
+## Where it is used
+
+Norms, condition numbers and subspaces tell you how much to trust a computed answer.
+
+- **Condition number.** Predicts how much measurement error is amplified in solving a system, as in sensor calibration or tomography.
+- **Pseudoinverse and rank.** Solving rank-deficient and underdetermined systems, and testing whether a set of measurements is redundant.
+- **Matrix functions.** Square roots and logarithms of matrices appear in robotics (interpolating rotations) and in statistics (covariance matrices).
+- **Subspace angles.** Comparing the signal subspaces estimated from two data sets.
+
 ## History
 
 Eliakim Moore (1920) defined a generalised inverse for singular matrices, and Roger Penrose (1955) characterised it by four equations. Gene Golub and

@@ -22,6 +22,14 @@ of points, a similarity in the original space and one in the embedding, and move
 pictures of clusters in data with hundreds of dimensions, such as cell types from gene expression or digits from images. They need
 care in reading: sizes of clusters and distances between them carry little meaning.
 
+## Where it is used
+
+t-SNE and UMAP make high-dimensional data visible.
+
+- **Exploring data.** A two-dimensional map of thousands of cells in single-cell genomics, of images, or of word vectors shows which items are alike.
+- **Checking a model.** Whether a neural network's internal representation separates the classes.
+- **A caution.** Distances between clusters in the picture are not reliable; the maps show neighbourhoods, not global geometry.
+
 ## History
 
 Geoffrey Hinton and Sam Roweis (2002) introduced stochastic neighbour embedding (SNE), in which each point picks neighbours

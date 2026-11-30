@@ -23,6 +23,14 @@ Separating the Helmholtz equation $\nabla^2 u + k^2 u = 0$ in Cartesian, cylindr
 - **Parabolic cylinder coordinates** give Weber's equation $y'' - (x^2/4 + a)y = 0$, with solutions $U(a, x) = D_{-a-1/2}(x)$ and $V(a, x)$, and $y'' + (x^2/4 - a)y = 0$, with solutions $W(a, \pm x)$. These are also the quantum harmonic oscillator, barrier tunnelling, and uniform asymptotics near turning points.
 - **Prolate and oblate spheroidal coordinates** give $(1 - x^2)y'' - 2xy' + (\lambda - c^2x^2 - m^2/(1-x^2))y = 0$. Its angular solutions $S_{mn}(c, x)$ exist for characteristic values $\lambda_{mn}(c)$, and come with radial solutions $R_{mn}(c, \xi)$. They describe scattering by elongated bodies and antennas, and give the Slepian functions of time-frequency analysis.
 
+## Where it is used
+
+These functions separate wave and heat equations in unusual coordinates.
+
+- **Mathieu functions.** Vibrations of an elliptical drum, waves in elliptical waveguides, and the stability of an ion in a quadrupole trap (the Paul trap used in mass spectrometers).
+- **Parabolic cylinder functions.** Quantum tunnelling through a barrier, the Landau-Zener transition and the inverted oscillator.
+- **Spheroidal wave functions.** Prolate spheroidal functions give the signals most concentrated in both time and frequency, used in the design of windows and in the study of band-limited signals.
+
 ## History
 
 Mathieu met his equation in 1868 while studying the vibrations of an elliptic drum. Weber met the parabolic cylinder functions a year later, and Niven the spheroidal ones in 1880. Their theory was systematised by McLachlan (1947) for Mathieu functions, and by Meixner and Schäfke (1954) and Flammer (1957) for spheroidal functions. Computing them well remained awkward until Zhang and Jin's *Computation of Special Functions* (1996), whose Fortran routines SciPy wraps.

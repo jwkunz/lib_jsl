@@ -21,6 +21,15 @@ lowers the total squared distance. The result depends on the starting centres, a
 compact, round and of similar size. **k-medoids** replaces each mean by an actual data point, the **medoid**, and squared distances
 by plain distances. This makes it robust to outliers and lets it work from any matrix of dissimilarities, at a higher cost.
 
+## Where it is used
+
+k-means is the most widely used clustering algorithm.
+
+- **Vector quantisation and compression.** Reducing the colours of an image to $k$ representatives, and the codebooks of speech and image coders.
+- **Customer and market segmentation.** Grouping similar customers or products.
+- **Preprocessing.** Initial centres for mixture models, and clustering of sensor data and trajectories.
+- **k-medoids.** Uses actual data points as centres, which is more robust and works with any distance.
+
 ## History
 
 Hugo Steinhaus (1956) proposed dividing a body into parts by minimising the moment of inertia about their centres. Stuart

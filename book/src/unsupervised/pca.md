@@ -21,6 +21,15 @@ possible, the second as much of the rest, and so on. Keeping the first few gives
 variance, for visualisation, compression, denoising or as input to another model. **Kernel PCA** does the same in the feature space of
 a kernel, where curved structure in the original space can become linear.
 
+## Where it is used
+
+PCA finds the directions along which data vary most.
+
+- **Dimensionality reduction.** Compressing images, spectra and sensor arrays to a few components for storage, visualisation and further analysis.
+- **Denoising.** Dropping the small components removes noise, as in hyperspectral imaging.
+- **Finance and genomics.** The main modes of variation of yield curves or of population genetic data.
+- **Signal processing.** The Karhunen-Loeve transform; PCA of a covariance matrix is the same as its eigendecomposition; kernel PCA extends it to curved structure.
+
 ## History
 
 Karl Pearson (1901) sought the line and plane of closest fit to a cloud of points. Harold Hotelling (1933), analysing

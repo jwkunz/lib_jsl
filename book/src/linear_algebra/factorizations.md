@@ -30,6 +30,14 @@ for ranks and pseudoinverses. This entry exposes them, with SciPy's interfaces a
 - The **polar decomposition** $A = UP$ is the matrix analogue of $z = e^{i\theta}r$: $U$ is the orthogonal matrix nearest to $A$, and $P$ is a symmetric positive semi-definite "stretch".
 - **Principal angles** measure how far apart two subspaces are. **`funm`** evaluates any analytic function of a matrix.
 
+## Where it is used
+
+These less famous factorisations are the building blocks of the main algorithms.
+
+- **Pivoted QR.** Rank-revealing least squares, and choosing the most informative columns (variables or sensors).
+- **Hessenberg and Schur forms.** Intermediate steps of the eigenvalue algorithm, and the way matrix functions are evaluated.
+- **LDL and polar decompositions.** Solving symmetric indefinite systems that arise in optimisation; the polar decomposition separates a deformation into a rotation and a stretch in continuum mechanics and robotics.
+
 ## History
 
 Alston Householder (1958) introduced the reflections that bear his name, and they replaced Gram-Schmidt and Givens rotations in most dense codes. Peter Businger and Gene Golub

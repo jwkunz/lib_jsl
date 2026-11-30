@@ -28,6 +28,15 @@ changes. **Cubic Hermite** methods (PCHIP, Akima, Catmull-Rom) choose a slope at
 nearby data and fit each cubic to the end values and slopes: they are local, and PCHIP in particular
 never overshoots monotone data.
 
+## Where it is used
+
+Cubic splines give the smooth, well-behaved curve through data that a draftsman's flexible spline once did.
+
+- **Computer graphics and animation.** Smooth paths through key positions.
+- **Engineering data.** Smooth interpolation of material curves, calibration tables and trajectories, with continuous first and second derivatives.
+- **Numerical methods.** Splines are used to integrate and differentiate tabulated functions, and as the model in smoothing and regression.
+- **Naming.** The word "spline" is the flexible strip used by shipbuilders to draw hull curves through fixed points.
+
 ## History
 
 Before computers, draughtsmen drew smooth curves through points with a **spline**: a thin flexible

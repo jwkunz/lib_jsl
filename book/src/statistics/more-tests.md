@@ -28,6 +28,14 @@ tests that are needed around them:
 
 Each follows the corresponding function of `scipy.stats`.
 
+## Where it is used
+
+Further tests for the situations that the basic ones do not cover.
+
+- **Checking assumptions.** Tests of normality and equal variances decide whether a t-test or ANOVA is appropriate.
+- **Comparing several groups.** ANOVA and its non-parametric counterparts compare the output of several machines, materials or treatments.
+- **Paired and ordinal data.** Before-and-after measurements on the same units and rating-scale data.
+
 ## History
 
 Samuel Shapiro and Martin Wilk (1965) built their test from the regression of the ordered sample on the expected normal order

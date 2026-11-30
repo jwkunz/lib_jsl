@@ -29,6 +29,14 @@ midpoint, which is slow but has a guaranteed rate. **False position** and **Ridd
 function values to guess where the root is. **Brent's method** combines fast interpolation with
 bisection as a safeguard, and is the method of choice for a scalar equation with a bracket.
 
+## Where it is used
+
+Bracketing methods are the safe choice when a root must be found.
+
+- **Engineering calculations.** Finding the operating point of a pump, the pipe friction factor from the Colebrook equation, or the wavelength that satisfies a resonance condition.
+- **Library functions.** Brent's method is behind `brentq` and many solvers inside other algorithms, such as computing quantiles of a distribution.
+- **Event finding.** When does a signal cross a threshold, when does a simulated trajectory hit the ground?
+
 ## History
 
 Bisection is as old as the intermediate value theorem, proved by Bernard Bolzano in 1817 (and used

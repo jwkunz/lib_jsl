@@ -25,6 +25,15 @@ On modern processors the operation count is only part of the story: memory acces
 reuse of data in cache decide the speed. The production engine is a radix-2/4 Cooley-Tukey algorithm tuned for all three, and
 runs five to ten times faster than the textbook engines, which perform about the same number of operations.
 
+## Where it is used
+
+The FFT is arguably the most widely used numerical algorithm of the last half century.
+
+- **Communications.** OFDM in Wi-Fi, 4G/5G and digital TV is an inverse FFT in the transmitter and an FFT in the receiver.
+- **Spectrum analysis.** Audio analysers, vibration monitoring of machines, radar and sonar processing and EEG analysis all turn time signals into spectra.
+- **Medical imaging and astronomy.** MRI reconstructs images from Fourier-domain samples, and radio telescopes combine antennas by Fourier transform.
+- **Fast convolution and multiplication.** Filtering long signals, correlating images and multiplying huge integers all use the FFT to replace $O(n^2)$ work by $O(n\log n)$.
+
 ## History
 
 Gauss devised the algorithm in 1805 to interpolate the orbits of the asteroids Pallas and Juno from observations, splitting a

@@ -18,6 +18,15 @@
 Three questions about primes need three different methods. To list all primes up to $n$, the **sieve of Eratosthenes** crosses out multiples and keeps what survives, in nearly linear time. A **segmented** sieve does the same for a window far out, such as near $10^{18}$, without sieving everything below it. To test one large number, **Miller–Rabin** checks a property every prime has and almost no composite shares. With the right twelve bases, no 64-bit composite passes them all. To **factor**, trial division removes small primes, and **Pollard's rho**
 finds a factor $p$ of what remains in about $\sqrt p$ steps, using the birthday paradox in the residues modulo $p$.
 
+## Where it is used
+
+Primes are the raw material of modern cryptography.
+
+- **Public-key cryptography.** RSA keys are products of two large primes found with a primality test such as Miller-Rabin; the security rests on factoring being hard.
+- **Hashing and random numbers.** Hash tables use prime sizes, and generators use prime moduli.
+- **Mathematical research.** Sieves generate the primes used in number-theory experiments.
+- **Factoring.** Cracking small keys and decomposing integers appear in puzzles and in the analysis of algorithms.
+
 ## History
 
 Eratosthenes of Cyrene described the sieve around 240 BC. Fermat's little theorem (1640) gave the first fast compositeness test, but Carmichael numbers (Robert Carmichael, 1910) fool it for every base coprime to them. Gary Miller (1976) strengthened the test and proved it deterministic assuming the generalised Riemann hypothesis. Michael Rabin (1980) made it a randomised test with error at most $1/4$ per base. Gerhard Jaeschke and later Jonathan Sorenson and Jonathan Webster (2015) found the smallest numbers fooling the first $k$ prime bases, which makes it deterministic for bounded inputs.

@@ -22,6 +22,15 @@ with the window's transform $W(f)$. That transform has a **main lobe**, which se
 which set how weak a component can be and still be seen next to a strong one. No window is narrow and low at once. The many windows in
 the library are different choices along that trade-off, plus a few for special purposes.
 
+## Where it is used
+
+Windows control what you see in a spectrum.
+
+- **Spectrum analysers and audio analysis.** The window trades frequency resolution against leakage: a Hann window for general use, flat-top for accurate amplitude measurement, Kaiser or Blackman-Harris for high dynamic range.
+- **FIR filter design.** Windowing the ideal impulse response gives a practical filter.
+- **Radar and sonar.** Tapering reduces sidelobes so that weak targets next to strong ones are not masked.
+- **Short-time analysis.** Every frame of a spectrogram is windowed.
+
 ## History
 
 The cosine-bell taper is named after the Austrian meteorologist Julius von Hann, who used it for smoothing in 1903. Richard Hamming and John Tukey

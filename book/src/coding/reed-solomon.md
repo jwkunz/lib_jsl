@@ -36,6 +36,15 @@ For the arithmetic to work, the bytes must be elements of a number system in whi
 subtract, multiply and divide, a **field**, with exactly 256 elements. That is the finite field
 GF(256).
 
+## Where it is used
+
+Reed-Solomon codes correct whole bytes, so a scratch or a burst of interference costs no more than a few symbols.
+
+- **CDs, DVDs and Blu-ray.** A scratched disc still plays because interleaved Reed-Solomon codes repair the burst of lost bytes.
+- **QR codes.** A QR code that is torn, dirty or partly covered by a logo still scans, because up to 30% of its bytes can be rebuilt (level H).
+- **Space and broadcast.** NASA missions concatenate a Reed-Solomon outer code with a convolutional inner code, and digital TV and DSL use the same combination.
+- **Storage systems.** Data centres use Reed-Solomon-style erasure codes to survive failed disks without keeping full copies of the data.
+
 ## History
 
 Irving Reed and Gustave Solomon, at MIT Lincoln Laboratory, published their five-page paper in 1960. Decoding was impractical until Elwyn Berlekamp's algorithm (1968), which James Massey (1969) recast as the synthesis of the shortest linear feedback shift register generating the syndromes. Robert Chien's search for the error locations (1964) completed the decoder.

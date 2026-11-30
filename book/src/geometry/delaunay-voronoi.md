@@ -19,6 +19,15 @@ A **triangulation** of a point set divides its convex hull into triangles whose 
 
 Its dual is the **Voronoi diagram**. The Voronoi cell of a point (a **site**) is the region of the plane closer to it than to any other site. Two sites have neighbouring cells exactly when they are joined by a Delaunay edge, and the cell corners are the triangles' circumcentres. Voronoi cells answer "which is nearest?" for every location at once: nearest hospital, nearest mobile mast, the territory of a crystal grain.
 
+## Where it is used
+
+Delaunay triangulations and Voronoi diagrams answer "which point is nearest to where?" and "how do I connect points into good triangles?".
+
+- **Meshes for simulation.** Finite-element and computer-graphics meshes use Delaunay triangulation because it avoids long, thin triangles.
+- **Terrain and mapping.** Elevation surveys at scattered points become triangulated irregular networks (TINs).
+- **Facility location and wireless coverage.** The Voronoi cell of a cell tower or hospital is the region closer to it than to any other.
+- **Natural sciences.** Cells in tissue, grains in a metal and galaxies in a survey are analysed through their Voronoi neighbours.
+
 ## History
 
 Georgy Voronoy defined the cells in 1908, for quadratic forms in any dimension. René Descartes had drawn similar regions for the vortices of his cosmology in 1644, and John Snow used them in 1854 to tie a cholera outbreak to the Broad Street pump. Boris Delaunay, Voronoy's student, gave the empty-circle triangulation in 1934. Algorithms came with computer graphics and finite elements. Charles Lawson (1977) showed that flipping edges that fail the empty-circle test always reaches the Delaunay triangulation. Adrian Bowyer and David Watson (1981) independently gave incremental insertion with a "cavity" of conflicting triangles. Steven Fortune's sweep-line algorithm (1987) builds the Voronoi diagram directly in $O(n \log n)$.

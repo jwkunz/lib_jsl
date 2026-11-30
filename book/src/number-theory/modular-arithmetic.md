@@ -18,6 +18,15 @@
 Modular arithmetic works with remainders: $a \equiv b \pmod m$ when $m$ divides $a - b$. Its basic tools are some of the oldest algorithms known. **Euclid's algorithm** finds the greatest common divisor by repeated remainders. Its extended form also finds integers $x, y$ with $ax + by = \gcd(a, b)$, which give **modular inverses**. **Square-and-multiply** raises a number to a huge power modulo $m$ in a number of steps proportional to the exponent's bit length.
 The **Chinese remainder theorem** combines congruences to different moduli into one. The integer square root completes the set; it underlies sieving and factoring. Together they are the arithmetic of public-key cryptography, error-correcting codes and hashing.
 
+## Where it is used
+
+Modular arithmetic is clock arithmetic, and it runs much of the digital world.
+
+- **Cryptography.** RSA and Diffie-Hellman use modular exponentiation and inverses of enormous numbers; the extended Euclidean algorithm computes the inverses.
+- **Error-correcting codes and hashing.** Reed-Solomon codes and many hash functions work in finite fields built from modular arithmetic.
+- **Computer science.** Hash tables, pseudo-random generators and calendar calculations.
+- **Signal processing.** Number-theoretic transforms compute exact convolutions of integer sequences.
+
 ## History
 
 Euclid's *Elements* (Book VII, c. 300 BC) gives the algorithm, the oldest still in everyday use. Indian mathematicians (Āryabhaṭa, c. 500) used its extension, the *kuṭṭaka*, to solve linear congruences, and Bézout (1779) proved the identity for polynomials. The problem of Sunzi's *Mathematical Classic* (3rd–5th century) asks for a number leaving remainders 2, 3 and 2 on division by 3, 5 and 7. Qin Jiushao (1247) gave the general method, and Gauss's

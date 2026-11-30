@@ -26,6 +26,13 @@ Romberg integration is a good default for smooth integrands that are cheap to ev
 is the textbook example of **Richardson extrapolation**, one of the most widely used ideas in
 numerical analysis.
 
+## Where it is used
+
+Romberg integration shows how extrapolation turns a simple rule into a very accurate one.
+
+- **Smooth integrands.** With a handful of function values it reaches high accuracy, as for integrals of analytic functions in physics and engineering formulas.
+- **Teaching extrapolation.** The same Richardson idea improves finite-difference derivatives and ODE solvers.
+
 ## History
 
 The key ingredient is older than the method. In 1911 the meteorologist Lewis Fry Richardson,

@@ -21,6 +21,15 @@ strength of *linear* association. **Rank correlations** replace the values by th
 association, at the same time becoming immune to outliers. Each coefficient comes with a p-value for the null hypothesis
 of no association.
 
+## Where it is used
+
+Correlation measures whether two things vary together.
+
+- **Experimental science.** Is a sensor's reading related to temperature? Is there an association between two gene expressions?
+- **Finance.** Correlations between asset returns drive portfolio diversification.
+- **Signal processing.** Cross-correlation finds delays between signals, as in sonar and GPS.
+- **A warning.** Correlation does not imply causation, and Pearson's coefficient only detects linear relationships; rank correlations (Spearman, Kendall) detect monotone ones and are robust to outliers.
+
 ## History
 
 Francis Galton, studying the heights of parents and children, introduced "co-relation" and regression towards the mean

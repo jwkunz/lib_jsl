@@ -17,6 +17,14 @@
 
 Scientific work moves data between programs constantly. **CSV** (comma-separated values) is the universal table format. Every spreadsheet, database and plotting tool reads it, and a person can read it too. Its weaknesses are that numbers become text and that fields containing commas, quotes or line breaks must be quoted. **`.npy`** is NumPy's binary format for one array: a small text header giving the element type, the memory order and the shape, then the raw bytes. It round-trips floats exactly, loads fast, and is the easiest way to hand arrays to and from Python. **`.npz`** holds several arrays by name: a ZIP archive with one `.npy` member per array, stored (`numpy.savez`) or deflated (`numpy.savez_compressed`).
 
+## Where it is used
+
+CSV and NumPy files are how numerical results leave a program.
+
+- **Spreadsheets and databases.** CSV is the lingua franca for tables of measurements, experiment logs and results sent to colleagues.
+- **Python workflows.** `.npy` and `.npz` files exchange arrays with NumPy, SciPy and machine-learning tools without conversion errors.
+- **Reproducibility.** Saving inputs and outputs of a computation in a standard format lets others rerun and check it.
+
 ## History
 
 Comma-separated lists of values appear in IBM's FORTRAN list-directed input of 1972, and the format spread with spreadsheets from VisiCalc (1979) onwards. It went unstandardised for decades, which is why programs still disagree on quoting, delimiters and line endings. Yakov Shafranovich's RFC 4180 (2005) wrote down the common rules: fields separated by commas, records by line breaks, and fields with special characters wrapped in double quotes, with embedded quotes doubled. NumPy's `.npy` format was proposed by Robert Kern in NEP 1 (2007) as a simple, documented replacement for pickling arrays. Version 2.0 (2014) allowed larger headers, and version 3.0 (2018) UTF-8 field names in structured types. `numpy.savez` followed in the same period, built on Python's `zipfile`. The ZIP container itself is Phil Katz's (PKZIP, 1989); the 2001 ZIP64 extension added 64-bit sizes and offsets, which NumPy asks for on every member, since it cannot know in advance how large an array will be.

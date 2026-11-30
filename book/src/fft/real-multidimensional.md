@@ -23,6 +23,14 @@ Images, volumes and fields are multidimensional, and the multidimensional DFT is
 one-dimensional DFTs along each axis. A two-dimensional transform of an image is a transform of every row followed by a transform
 of every column.
 
+## Where it is used
+
+Most real data are real-valued and many are arrays, not vectors.
+
+- **Images.** Two-dimensional FFTs underlie image filtering, deblurring, registration of photographs and phase correlation to align frames.
+- **Volumes and fields.** 3-D FFTs are used in MRI, in seismic processing and in turbulence and weather simulations, where spectral methods solve PDEs on periodic boxes.
+- **Real signals.** The real FFT halves memory and time for audio, sensor and measurement data, which is the common case.
+
 ## History
 
 James Cooley, Peter Lewis and Peter Welch (1970) described the standard ways to exploit real data: transforming two real signals

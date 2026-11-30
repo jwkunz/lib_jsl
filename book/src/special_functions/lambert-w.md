@@ -22,6 +22,15 @@ with W. It appears in the solution of delay differential equations, in enzyme ki
 (Michaelis-Menten), in Wien's displacement law, in the analysis of algorithms (the height of random
 trees), in combustion and in the current through a diode with a series resistance.
 
+## Where it is used
+
+The Lambert W function solves $we^w = z$, which turns up whenever a variable appears both in an exponent and outside.
+
+- **Delay and population models.** The stability of delay-differential equations in control and ecology is decided by the roots of equations solved by $W$.
+- **Electronics.** The current of a diode with a series resistor, and the output of a photovoltaic cell model, involve $W$.
+- **Physics.** Wien's displacement law for blackbody radiation, $x = 5(1 - e^{-x})$, is solved with $W$.
+- **Inverting a cost.** Solving $n\ln n = B$ for the largest problem size $n$ that fits a time budget $B$ gives $n \approx B/W(B)$.
+
 ## History
 
 Johann Heinrich Lambert studied the trinomial equation $x = q + x^m$ in 1758 and found a series

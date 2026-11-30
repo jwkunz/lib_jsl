@@ -26,6 +26,14 @@ Tanh-sinh is the method of choice for endpoint singularities, for integrands who
 the endpoints is unknown, and for very high precision computation. It is the default quadrature
 in several arbitrary-precision systems.
 
+## Where it is used
+
+Tanh-sinh quadrature is robust where other rules struggle.
+
+- **Endpoint singularities.** Integrals like $\int_0^1 \ln x\,dx$ or $\int_0^1 dx/\sqrt{x}$ that appear in physics formulas and probability.
+- **High-precision computation.** Experimental mathematics (identifying constants by their numerical values) relies on it.
+- **Black-box use.** It needs no knowledge of where the integrand misbehaves, only that it is analytic inside the interval.
+
 ## History
 
 Hidetosi Takahasi and Masatake Mori introduced the **double exponential (DE) transformation** in

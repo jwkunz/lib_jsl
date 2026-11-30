@@ -27,6 +27,15 @@ every object. This entry gives the library the same design:
 - 5 discrete ones: binomial, Poisson, geometric, negative binomial and hypergeometric;
 - maximum-likelihood fitting for all of them except the truncated normal and the hypergeometric.
 
+## Where it is used
+
+A probability distribution describes uncertainty in a quantity.
+
+- **Reliability and quality.** Failure times modelled with Weibull or exponential distributions; defect counts with Poisson.
+- **Communications and noise.** Gaussian noise, Rayleigh fading and Rician amplitudes.
+- **Risk analysis and simulation.** Choosing input distributions for a Monte Carlo analysis, and reading off probabilities and quantiles.
+- **Fitting.** Estimating a distribution's parameters from data by maximum likelihood.
+
 ## History
 
 Most of these distributions arose in the eighteenth and nineteenth centuries: the binomial and normal with Jacob Bernoulli and

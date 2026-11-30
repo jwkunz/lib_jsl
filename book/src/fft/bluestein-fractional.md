@@ -26,6 +26,14 @@ reversal, and intermediate orders rotate the signal by $\alpha \cdot 90°$ in th
 diffraction is a fractional Fourier transform), in radar and sonar for chirp signals, and in time-frequency filtering. It is computed
 with the same chirp-multiply, convolve, chirp-multiply structure as Bluestein's algorithm.
 
+## Where it is used
+
+Sometimes a signal's length is not nice, or a frequency is not on the usual grid.
+
+- **Arbitrary-length spectra.** A measurement of 1009 samples (a prime) can still be transformed in $O(n\log n)$ time, as in sensor data and audio blocks that do not come in powers of two.
+- **Zoom and chirp analysis.** Bluestein's chirp trick is the basis of the chirp-z transform used in radar and spectrum analysers.
+- **Fractional Fourier transform.** It rotates a signal in the time-frequency plane, which helps analyse chirps in radar, sonar and optics and is used in some optical-system simulations.
+
 ## History
 
 Leo Bluestein, at Sylvania, devised the chirp transform in 1968 for speech analysis, and Lawrence Rabiner, Ronald Schafer and

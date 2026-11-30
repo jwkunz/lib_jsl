@@ -19,6 +19,15 @@ A **linear feedback shift register** (LFSR) holds $n$ bits. At each step it outp
 When the polynomial is **primitive**, the register runs through all $2^n - 1$ nonzero states before repeating. Its output is then a **maximum-length sequence** (m-sequence), which is balanced and looks random in many statistical senses. Its autocorrelation is nearly an impulse. Two m-sequences
 chosen as a **preferred pair** generate a **Gold family** of $2^n + 1$ sequences whose cross-correlations are all small, so many users can share a channel.
 
+## Where it is used
+
+A few flip-flops and exclusive-ORs generate long pseudo-random bit sequences.
+
+- **GPS and CDMA.** Gold codes are the spreading sequences of GPS signals and of 3G cellular systems.
+- **Data scrambling and test patterns.** Ethernet, USB, SATA and PCIe scramble their data to avoid long runs and spectral lines; BER testers use PRBS sequences.
+- **Cyclic redundancy checks.** CRC computation is an LFSR division.
+- **Built-in self test of chips.** Pseudo-random test patterns are generated with LFSRs.
+
 ## History
 
 Shift-register sequences were studied in the 1950s for radar, missile guidance and cryptography. Solomon Golomb, at the Jet Propulsion Laboratory, developed their theory and published it as *Shift Register Sequences* (1967). His randomness postulates describe the balance, runs and correlation of m-sequences. JPL used them to range

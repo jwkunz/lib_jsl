@@ -31,6 +31,14 @@ function known in closed form:
 The price of working with the DFT is that convolution becomes **circular**: the image is treated as one tile of a periodic pattern, so
 features near one edge bleed into the opposite edge.
 
+## Where it is used
+
+Doing the filtering in the Fourier domain makes large kernels cheap.
+
+- **Large blurs.** A Gaussian of any width costs the same, useful for background estimation in microscopy and for the scale-space of feature detectors.
+- **Subpixel shifts.** Aligning frames by a fraction of a pixel in astronomy (stacking exposures), video stabilisation and image registration.
+- **Deconvolution and restoration.** Fourier-domain filters are the setting in which blur is undone.
+
 ## History
 
 The convolution theorem is as old as Fourier analysis itself, but it became a practical computing tool only with the fast Fourier

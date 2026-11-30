@@ -27,6 +27,14 @@ A **line search** inside a larger method does not need the exact minimum along t
 step that makes enough progress; the **Wolfe conditions** say what "enough" means, and a good line
 search finds such a step in one or two evaluations.
 
+## Where it is used
+
+One-dimensional minimisation shows up as a subproblem everywhere.
+
+- **Line searches.** Every multidimensional method must choose how far to move along its search direction; the Wolfe conditions of this entry do so.
+- **Single-parameter tuning.** Finding the best bias point, learning rate or operating frequency on an interval.
+- **Bracketing and unimodal functions.** Golden-section search finds an optimum without derivatives, as in a one-knob experiment.
+
 ## History
 
 Jack Kiefer (1953) asked how to locate the maximum of a unimodal function with a fixed number of

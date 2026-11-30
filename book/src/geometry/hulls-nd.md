@@ -24,6 +24,15 @@ The library's earlier geometry routines are specialised to the plane and to spac
 - **`SphericalVoronoi`**: Voronoi diagrams of points on a sphere, with region areas.
 - **`LinearNdInterpolator`**: SciPy's `LinearNDInterpolator` in three and more dimensions.
 
+## Where it is used
+
+Hulls, triangulations and Voronoi diagrams in many dimensions appear wherever data have more than three coordinates.
+
+- **Interpolation of scattered data.** Delaunay triangulation of points in 2-D, 3-D or higher gives piecewise-linear interpolation of measurements taken at irregular locations (sensor networks, engine test maps).
+- **Optimisation and economics.** Half-space intersection is linear programming's feasible region; the convex hull of attainable outcomes is the set of Pareto-optimal trade-offs.
+- **Spherical Voronoi diagrams.** Partitions of the globe by nearest station (weather stations, satellites) use the spherical version.
+- **Computational physics.** Phase diagrams and Wulff shapes are convex hulls in composition or energy space.
+
 ## History
 
 Quickhull grew out of the planar "quicksort-like" hull algorithms of the 1970s. Barber, Dobkin and Huhdanpaa (1996) generalised it to any dimension, made it robust to rounding by merging nearly coplanar facets, and released it as Qhull, which MATLAB, R, Octave and SciPy all use. Brown (1979) observed that projecting points onto a paraboloid turns circles into planes, so that Delaunay triangulations are lower convex hulls one dimension up; Edelsbrunner and Seidel (1986) made that the standard construction. The duality between half-spaces and points, used to intersect half-spaces by computing a hull, is classical projective geometry.

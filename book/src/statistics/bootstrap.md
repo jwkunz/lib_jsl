@@ -21,6 +21,14 @@ procedure, there may be no usable formula. The **bootstrap** replaces the unknow
 values *with replacement* from the data, recompute the statistic, repeat $B$ times, and treat the spread of the **replicates**
 $\hat\theta^*_1, \ldots, \hat\theta^*_B$ as an estimate of the sampling distribution.
 
+## Where it is used
+
+The bootstrap gives uncertainty estimates when there is no formula.
+
+- **Engineering and science.** Confidence intervals for a median, a correlation, a ratio or a fitted parameter from a modest number of measurements.
+- **Machine learning.** Bagging (the basis of random forests) averages models trained on bootstrap resamples.
+- **Model checking.** Estimating the bias and variance of any estimator by simulation, with no assumption about the underlying distribution.
+
 ## History
 
 Maurice Quenouille (1949) introduced the **jackknife** to reduce bias, recomputing a statistic with each observation left out

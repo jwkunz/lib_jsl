@@ -26,6 +26,14 @@ The remarkable fact that makes the method practical is that, for equally spaced 
 value is a **fixed linear combination** of the samples in the window. The whole filter is a
 convolution with a short set of coefficients, computed once.
 
+## Where it is used
+
+Savitzky-Golay filters smooth noisy data without flattening peaks.
+
+- **Spectroscopy and chromatography.** Peaks in absorbance, Raman and mass spectra are smoothed while preserving their height and width, and their derivatives are used to find peak positions.
+- **Biomedical signals.** Smoothing and differentiating ECG and other physiological signals.
+- **General data analysis.** Estimating derivatives of sampled data (velocity from position, rate of change of a temperature).
+
 ## History
 
 Fitting local polynomials to smooth data was practised by actuaries in the nineteenth and early

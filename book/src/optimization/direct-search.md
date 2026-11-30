@@ -27,6 +27,14 @@ default derivative-free method are Nelder-Mead. **Powell's method** performs one
 minimisations along a set of directions, updating the set so that it becomes conjugate. On smooth
 functions it can be much more accurate.
 
+## Where it is used
+
+Direct search methods need only function values, so they work where derivatives do not exist.
+
+- **Simulation-based design.** Tuning parameters of a simulator or an experiment, where each evaluation is a run and no gradient is available.
+- **Noisy or non-smooth objectives.** Controller gains tuned on measured performance, and hyperparameters of machine-learning models.
+- **Quick fits.** Nelder-Mead is the method many scientists reach for first to fit a small model to data.
+
 ## History
 
 William Spendley, George Hext and Francis Himsworth, statisticians at Imperial Chemical Industries,

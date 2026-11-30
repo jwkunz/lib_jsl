@@ -21,6 +21,14 @@ computes an input from the error between a setpoint and the measured output: in 
 **Kalman filter** runs a state-space model alongside the real system, correcting its state with each noisy measurement by just enough to minimise the estimation error. It is the standard way to track,
 navigate and fuse sensors. All three are stream operators in the library.
 
+## Where it is used
+
+Feedback control and state estimation sit under most of the machines that move or regulate something.
+
+- **PID controllers.** Thermostats, cruise control, motor speed drives and chemical-process loops are mostly PID loops, tuned by the rules of this entry.
+- **Kalman filter.** The filter estimates a state from noisy measurements; it was used in the Apollo navigation computers and is now in every GPS receiver, drone autopilot, phone motion tracker and robot localisation stack.
+- **Controllability and observability.** These tests tell a designer, before any hardware exists, whether the sensors and actuators chosen can actually steer or see the system.
+
 ## History
 
 Nicolas Minorsky (1922) analysed automatic ship steering and arrived at three-term (PID) control; pneumatic PID controllers spread through process industries in the 1930s, and

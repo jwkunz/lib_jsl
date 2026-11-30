@@ -19,6 +19,15 @@
 two classes. **Edge detection** finds the boundaries instead. **Canny's detector** smooths, differentiates, thins the gradient to one-pixel ridges, and links them by two thresholds, so that faint
 parts of strong edges survive while isolated noise does not. The **watershed** treats the gradient magnitude as a landscape and floods it from marker points, one per object. The lakes meet along the ridges, the boundaries.
 
+## Where it is used
+
+Segmentation separates the objects of interest from everything else.
+
+- **Medical imaging.** Outlining organs, tumours and cells in scans and micrographs.
+- **Industrial vision.** Thresholding finds defects on a production line, and the watershed separates touching parts.
+- **Remote sensing.** Classifying land and water, or finding buildings, in aerial photographs.
+- **Edge detection.** The Canny detector is the starting point of feature extraction and the Hough transform.
+
 ## History
 
 Nobuyuki Otsu (1979) derived his threshold from discriminant analysis. It remains the default automatic threshold. John Canny (1986), in his MIT master's thesis, set out three criteria for an edge

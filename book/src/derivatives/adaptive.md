@@ -21,6 +21,14 @@ error, which grows. At best it reaches about two thirds of the available digits,
 their truncation errors, and it reports how well the combinations agree, which is an error estimate. This entry implements Ridders'
 version, the counterpart of SciPy's `differentiate.derivative`, `jacobian` and `hessian`.
 
+## Where it is used
+
+When you can evaluate a function but not differentiate it by hand, an accurate numerical derivative with an error estimate is the next best thing.
+
+- **Sensitivity analysis.** Engineers differentiate the output of a simulation (a finite-element solver, a circuit simulator) with respect to a design parameter without rewriting the solver.
+- **Optimisation and root finding.** Gradient-based methods need derivatives of "black-box" models; an adaptive estimate avoids hand-tuning the step size.
+- **Experimental data and calibration.** Estimating a slope from a function that is expensive or noisy to evaluate, with a stated uncertainty.
+
 ## History
 
 Lewis Fry Richardson (1911) noticed that an approximation whose error is a known power series in the step can be extrapolated to zero

@@ -29,6 +29,15 @@ distance to the nearest background pixel, a map of how deep inside its object ev
 connected group of foreground pixels its own number, so that objects can be counted and measured one by one: their area,
 centroid, bounding box and intensity statistics.
 
+## Where it is used
+
+Morphological operations clean up and measure binary and grey images by shape.
+
+- **Cleaning segmentation masks.** Opening and closing remove specks and fill holes before measurements.
+- **Counting and measuring objects.** Labelling connected components counts cells under a microscope, particles in a micrograph or defects on a part, and reports their areas.
+- **Distance transforms.** How far each pixel is from the boundary guides robot path planning, skeleton extraction and watershed segmentation.
+- **Document and fingerprint processing.** Thinning and cleaning of line patterns.
+
 ## History
 
 Mathematical morphology was created by Georges Matheron and Jean Serra at the École des Mines de Paris from 1964, to quantify

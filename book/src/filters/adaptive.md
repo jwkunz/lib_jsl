@@ -22,6 +22,15 @@ the corrupted one, the input a reference correlated with the noise), cancels ech
 communication channels. **LMS** takes one cheap stochastic-gradient step per sample. **RLS** solves the least-squares problem exactly
 at every sample, converging far faster at quadratic cost.
 
+## Where it is used
+
+An adaptive filter learns the system it is facing, so it works when nobody knows the system in advance, or when it changes.
+
+- **Echo cancellation.** Speakerphones, video-conferencing and mobile phones use LMS/NLMS filters to subtract the loudspeaker's echo from the microphone signal.
+- **Noise cancelling headphones.** The anti-noise signal is computed by an adaptive filter fed by a reference microphone.
+- **Channel equalisation and system identification.** Modems adapt to the line they are connected to; control engineers identify a plant from its input and output.
+- **Beamforming and prediction.** The same recursions adapt array weights to null a jammer, or predict the next sample of a signal.
+
 ## History
 
 Bernard Widrow and his student Marcian Hoff (1960) invented the least-mean-squares rule for their ADALINE adaptive neuron at

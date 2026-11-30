@@ -19,6 +19,14 @@ A **WAV** file is the plainest way to keep sound: a short header saying how many
 
 Uncompressed PCM is what audio software exchanges and what signal-processing code works on, so WAV is the format the library reads and writes. Compressed formats such as MP3, AAC and FLAC are outside its scope.
 
+## Where it is used
+
+WAV is the plain, uncompressed format that audio tools can always read.
+
+- **Signal-processing work.** Recorded test signals, measurements from sound cards and the output of filters and synthesisers are exchanged as WAV files.
+- **Audio analysis.** Speech and music research, acoustics measurements and machine-learning data sets are stored as PCM or floating-point WAV.
+- **Hardware.** Samples from an oscilloscope or software-defined radio are often saved as WAV for quick inspection in standard tools.
+
 ## History
 
 The RIFF container and its WAVE form were defined by IBM and Microsoft in 1991 for Windows multimedia. Later extensions added a "WAVE_FORMAT_EXTENSIBLE" header for more channels and sample formats. RIFF itself followed Electronic Arts' Interchange File Format (1985), which introduced the idea of a file as a sequence of tagged, length-prefixed chunks that a reader can skip if it does not understand them. That design is why WAV files survive the metadata chunks that recorders and editors add.

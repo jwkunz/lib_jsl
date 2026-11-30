@@ -21,6 +21,15 @@ matrix with the smallest eigenvalues give each point new coordinates in which su
 k-means finishes the job. Because it clusters by connectivity rather than by distance to a centre, it separates rings, moons and
 other shapes that defeat centroid methods.
 
+## Where it is used
+
+Spectral clustering finds groups defined by connectivity, not by distance to a centre.
+
+- **Image segmentation.** Partitioning an image into regions by the similarity of neighbouring pixels (normalised cuts).
+- **Community detection in networks.** Social and communication networks, protein-interaction networks.
+- **Non-convex clusters.** Two interlocking rings, which k-means cannot separate.
+- **Graph Laplacian.** The algorithm connects the clustering problem to the eigenvectors of the graph Laplacian of the graph chapter.
+
 ## History
 
 Miroslav Fiedler (1973) showed that the second-smallest eigenvalue of a graph's Laplacian measures how well connected the

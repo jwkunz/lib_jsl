@@ -18,6 +18,14 @@
 An antenna converts a guided current into a radiated wave. Far from it, the field falls as $1/r$ and depends on direction through the **pattern** $(E_\theta, E_\varphi)$. The pattern determines the **radiation intensity** $U = |\mathbf E|^2/2\eta$ (W/sr), the radiated power $P = \oint U\,d\Omega$, and the **directivity** $D = 4\pi U/P$, which compares the antenna with an isotropic radiator.
 For a current-fed antenna, the **radiation resistance** $R = 2P/|I|^2$ is the resistance that would dissipate the radiated power. Each model here gives its pattern in closed form, from an assumed current or aperture field, and implements the [`Antenna`](../../api/lib_jsl_electromagnetics/antenna_models/trait.Antenna.html) trait, from which the rest is computed numerically.
 
+## Where it is used
+
+Antenna patterns tell an engineer where a radio will send and hear its signal.
+
+- **Link design.** Directivity and gain of a dipole, dish or patch feed straight into a link budget for a satellite ground station, a Wi-Fi access point or a point-to-point microwave link.
+- **Phones and IoT.** Loops and patch antennas are the small antennas in phones, RFID tags and GPS receivers; their radiation resistance decides how well they match the radio.
+- **Radio astronomy and radar.** A dish's beamwidth sets the angular resolution of a telescope or tracking radar.
+
 ## History
 
 Heinrich Hertz (1887) produced and detected electromagnetic waves with a spark-gap dipole and a loop, confirming Maxwell's theory. Guglielmo Marconi made them practical for telegraphy. The thin-wire dipole with a sinusoidal current, analysed in the 1920s and 30s, gives the half-wave dipole's 73 Ω and 1.64 directivity. Microwave radar in the Second World War brought reflector dishes and

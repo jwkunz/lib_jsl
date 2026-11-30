@@ -22,6 +22,15 @@ The **continuous wavelet transform** correlates the signal with wavelets at ever
 filters and downsampling by two, is an orthogonal change of basis with as many coefficients as samples. It is computed in linear time, and is the
 basis of JPEG 2000 compression and of wavelet denoising.
 
+## Where it is used
+
+Wavelets analyse signals at many scales.
+
+- **Compression.** JPEG 2000 and many scientific data compressors use wavelet transforms; the FBI fingerprint standard is wavelet-based.
+- **Denoising.** Thresholding wavelet coefficients removes noise while keeping sharp features in ECG, seismic and image data.
+- **Transient detection.** Finding short events (a fault in a power line, a heartbeat anomaly, a seismic arrival).
+- **Numerical analysis.** Sparse representations of functions with local features.
+
 ## History
 
 Alfréd Haar (1910) constructed the first orthonormal basis of step functions. Seismologist Jean Morlet and physicist Alex Grossmann (1984) introduced the continuous

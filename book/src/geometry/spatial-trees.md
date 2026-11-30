@@ -17,6 +17,15 @@
 
 Finding the point nearest to a query by checking every point costs $O(n)$. Repeated for $n$ queries, as in clustering, point-cloud registration, collision detection or interpolation of scattered data, that is $O(n^2)$. **Spatial trees** divide space hierarchically, so that whole regions can be ruled out at once because they are farther than the best point found so far. A **k-d tree** splits the points at the median along alternating axes, so its cells adapt to the points. A **quadtree** (in 2D) or **octree** (in 3D) splits space into equal quadrants or octants, so its cells are regular, and it accepts insertions and removals.
 
+## Where it is used
+
+Spatial trees make "who is near me?" queries fast.
+
+- **Nearest-neighbour search.** The k-d tree under k-nearest-neighbour classifiers and clustering algorithms of the machine-learning chapters.
+- **Computer graphics and games.** Octrees and quadtrees cull what is not visible and accelerate collision queries.
+- **GIS and robotics.** Finding the nearest road, landmark or point of a laser scan; building occupancy maps of the world around a robot.
+- **Scientific computing.** Neighbour lists for molecular dynamics and N-body simulations.
+
 ## History
 
 Jon Bentley introduced the k-d tree as an undergraduate project at Stanford, published in 1975, and with Jerome Friedman and Raphael Finkel (1977) gave the logarithmic expected time of its nearest-neighbour search. Raphael Finkel and Bentley described the point quadtree in 1974, and region quadtrees became standard in image processing and geographic data through the 1980s, surveyed by Hanan Samet. Donald Meagher (1980) introduced the octree for solid modelling. Their limits in high dimensions, where every query visits most of the tree, led to approximate methods such as locality-sensitive hashing and graph-based search.

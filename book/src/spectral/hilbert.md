@@ -20,6 +20,15 @@ half and doubling the positive half gives the **analytic signal** $z = x + i\mat
 90°: $\cos \to \sin$, $\sin \to -\cos$. For a narrow-band signal $a(t)\cos\phi(t)$, the analytic signal is $a(t)e^{i\phi(t)}$, so its magnitude is the **envelope** and the derivative of its phase is the **instantaneous frequency**.
 Demodulation, envelope detection, single-sideband modulation and the analysis of chirps and vibrations all rest on it.
 
+## Where it is used
+
+The analytic signal gives amplitude and phase at every instant.
+
+- **Communications.** Single-sideband modulation and quadrature (I/Q) processing use the Hilbert transform to remove the negative-frequency half of a spectrum.
+- **Envelope detection.** Amplitude envelope of vibration signals for bearing fault diagnosis, and of audio.
+- **Instantaneous frequency.** Estimating how the frequency of a chirp, a seismic wave or an EEG rhythm changes with time.
+- **Radar and sonar.** Complex baseband signals.
+
 ## History
 
 David Hilbert studied the integral transform $\mathcal Hf(t) = \frac1\pi\,\mathrm{p.v.}\int f(\tau)/(t - \tau)\,d\tau$ in 1905 in connection with boundary-value problems for analytic functions, whose real and imaginary parts on the

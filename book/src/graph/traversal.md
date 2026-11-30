@@ -18,6 +18,15 @@
 A **graph** is a set of vertices joined by edges, which may be directed and may carry weights. It models road networks, dependencies, circuits and social ties. The library stores graphs as **adjacency lists**: for each vertex, the list of its out-neighbours with edge weights. This takes $O(V + E)$ memory and gives each vertex's neighbours directly. **Breadth-first search** visits vertices in order of distance (in edges) from a source, and **depth-first search** goes as deep as possible before backing up. Built on these are the **connected components** of an undirected graph and the **strongly connected components** of a directed one, the maximal sets of mutually reachable vertices.
 A directed graph without cycles has a **topological order**, in which every edge goes from an earlier vertex to a later one. That is the order in which to compile modules, schedule tasks or evaluate a spreadsheet.
 
+## Where it is used
+
+Graph traversal is the base of most graph algorithms.
+
+- **Web crawling and social networks.** Breadth-first search finds everything within a few links of a page or person.
+- **Dependency ordering.** Topological sort orders the files of a build, the courses of a curriculum or the tasks of a project so that prerequisites come first.
+- **Circuit and mesh analysis.** Connected components identify isolated sub-networks; strongly connected components find cycles in state machines.
+- **Puzzle and game solving.** Depth-first search explores mazes and game trees.
+
 ## History
 
 Leonhard Euler's solution of the Königsberg bridge problem (1736) began graph theory. Charles Trémaux described depth-first exploration of mazes in the 19th century. Edward Moore (1959) used breadth-first search for shortest paths in mazes, and C. Y. Lee (1961) used it to route wires on circuit boards. Arthur Kahn (1962) gave the topological sort by repeatedly removing vertices with no incoming edges. Robert Tarjan's 1972 paper on depth-first search found strongly connected components in linear time, using one search and a stack. With John Hopcroft he showed how much a single depth-first search reveals, work for which they shared the 1986 Turing Award.

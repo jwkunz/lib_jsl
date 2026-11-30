@@ -20,6 +20,14 @@ Two crates hold what the rest of the library shares. `lib_jsl_core` defines the 
 - conversion between units of measure, refusing mixed dimensions;
 - line and polar plots drawn with Braille characters, for quick looks at data in a terminal.
 
+## Where it is used
+
+Common types and constants keep the crates consistent.
+
+- **Error handling.** Every function in the library reports failure with the same error type, so you can propagate it with `?` through your own programs.
+- **Physical constants.** Speed of light, Boltzmann's constant, the elementary charge and similar values are defined once, with their units, for engineering and physics calculations.
+- **Numeric traits.** Generic code (for real and complex data) is written once.
+
 ## History
 
 Physical constants are adjusted every four years by CODATA's Task Group on Fundamental Constants, which fits all relevant measurements together. Since the 2019 redefinition of the SI, the speed of light, Planck's constant, the elementary charge, Boltzmann's constant and Avogadro's number are exact by definition. Others, such as the gravitational constant and the electron mass, are measured, with stated uncertainties. IEEE 754 (1985), led by William Kahan, standardised binary floating point, including the machine epsilon and the "unit in the last place" used to judge accuracy. Unit-conversion tables go back to the 1959 international yard and pound agreement, which fixed the inch at exactly 25.4 mm. Text plots are as old as line printers. Using the 2×4-dot Braille cells added to Unicode in 1999 gives eight sub-pixels per character, the trick behind modern terminal plotting tools.

@@ -23,6 +23,15 @@ These functions complete the library's coverage of `scipy.special` for the Besse
 - **The Hankel functions** $H^{(1,2)}_\nu = J_\nu \pm iY_\nu$ are outgoing and incoming cylindrical waves.
 - **The zeros of the Bessel functions** give the resonant frequencies of drums and cylindrical cavities, and the nodes of Fourier-Bessel series.
 
+## Where it is used
+
+A collection of functions for spectral lines, rotating fields and cylindrical problems.
+
+- **Spectroscopy and astrophysics.** The Voigt profile (Doppler plus pressure broadening of a spectral line) is the real part of the Faddeeva function.
+- **Plasma physics.** The plasma dispersion function for waves in a hot plasma.
+- **Electrical engineering.** Kelvin functions describe the skin effect (current in a round wire at high frequency) and the AC resistance of conductors.
+- **Acoustics and hydrodynamics.** Struve functions in the radiation of a piston in a baffle.
+
 ## History
 
 Woldemar Voigt (1912) introduced the convolution that bears his name to describe spectral lines. Vera Faddeeva and Nikolai Terent'ev (1954) tabulated $w(z)$ for the Soviet nuclear programme, and Walter Gautschi (1970) gave the first reliable algorithm. J. A. C. Weideman (1994) found the rational approximation used here, and Steven G. Johnson's Faddeeva package (2012), which SciPy uses, combined it with continued fractions and special cases near the real axis.

@@ -26,6 +26,15 @@
 - **Fortran unformatted sequential files**: the raw binary records Fortran programs write.
 - **ARFF** (`.arff`): Weka's text format for machine-learning data sets, with numeric and nominal attributes.
 
+## Where it is used
+
+Scientific data often arrive in the format of the tool that produced them.
+
+- **MATLAB and Fortran codes.** `.mat` files carry results between MATLAB and other languages; Fortran unformatted records carry output from legacy simulations.
+- **Climate and ocean science.** NetCDF-4 (built on HDF5) is the standard for gridded temperature, sea level and weather model data.
+- **Sparse matrices.** Matrix Market and Harwell-Boeing files are the exchange formats of the sparse-matrix collections used to test solvers.
+- **Astronomy and remote sensing.** IDL save files and HDF5 hold images and instrument data.
+
 ## History
 
 The Harwell-Boeing collection of sparse test matrices (Duff, Grimes and Lewis, 1989) fixed its storage format in 80-column Fortran records. Ronald Boisvert, Roldan Pozo and Karin Remington at NIST replaced it with the simpler Matrix Market format in 1996. The MathWorks introduced the level-5 MAT-file with MATLAB 5 (1999) and added compression in MATLAB 7. Version 7.3 files are HDF5, a different format altogether, designed by Mike Folk and colleagues at NCSA in the late 1990s and now kept by the HDF Group; NetCDF-4 (2008) is built on it too. The level-4 format is MATLAB 4's: a bare sequence of matrices with no file header.

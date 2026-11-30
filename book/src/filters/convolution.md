@@ -27,6 +27,15 @@ Fourier transform turns convolution into multiplication, so with the FFT, long f
 their length. **Cross-correlation** is convolution with one signal reversed (and conjugated). Its peak shows the shift at which two
 signals best match, which is how echoes, delays and known waveforms are found.
 
+## Where it is used
+
+Convolution is how a linear system's output is computed from its input, and correlation is how a known pattern is found.
+
+- **Audio effects and reverberation.** Convolving a recording with a room's impulse response makes it sound as though it were played in that room.
+- **Filtering and smoothing.** Moving averages, FIR filters and derivative filters are all convolutions.
+- **Detection.** Correlating a received signal with a known waveform (radar echo, GPS code, a preamble in a packet) gives the matched filter.
+- **Image processing.** Blur, sharpen and edge filters are two-dimensional convolutions.
+
 ## History
 
 Convolution sums and integrals go back to Euler and Laplace, and the name to the twentieth century. Before the FFT, digital

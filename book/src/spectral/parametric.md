@@ -25,6 +25,14 @@ with a few parameters can be fitted and its spectrum computed exactly, at any re
 
 Both resolve tones far closer than a bin when the model fits. Both mislead when it doesn't.
 
+## Where it is used
+
+Parametric spectra can resolve peaks that a periodogram of a short record cannot.
+
+- **Speech coding.** Linear prediction models the vocal tract; it is the basis of the speech coders used in mobile phones and voice-over-IP.
+- **Short data records.** Burg's method gives sharp spectra from a few hundred samples, as in geophysics, EEG and vibration analysis.
+- **Sinusoids in noise.** MUSIC resolves closely spaced frequencies, in radar, sonar and spectroscopy.
+
 ## History
 
 George Udny Yule (1927) fitted an autoregression to sunspot numbers, and Gilbert Walker (1931) generalised it. Their normal equations bear

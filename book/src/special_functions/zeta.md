@@ -26,6 +26,15 @@ The **polylogarithm** $\operatorname{Li}_s(z) = \sum_{k\ge1}z^k/k^s$ generalises
 number theory. The **Fermi-Dirac integrals** are polylogarithms in disguise and give the electron
 density and energy in metals, semiconductors and white dwarf stars.
 
+## Where it is used
+
+Zeta functions connect number theory and physics.
+
+- **Statistical physics.** Fermi-Dirac and Bose-Einstein integrals give the electron density in semiconductors, the specific heat of metals and the thermodynamics of photons; the Stefan-Boltzmann law involves $\zeta(4)$.
+- **Number theory.** The Riemann zeta function is tied to the distribution of primes.
+- **Series acceleration.** Sums of reciprocal powers, which appear in many engineering formulas, are zeta values.
+- **Zipf-type laws.** Normalising a power-law distribution of word frequencies or city sizes uses $\zeta$.
+
 ## History
 
 Euler solved the Basel problem, $\sum 1/k^2 = \pi^2/6$, in 1735, found all the even values $\zeta(2n)$ in terms of Bernoulli

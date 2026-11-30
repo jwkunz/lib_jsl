@@ -28,6 +28,15 @@ for minimax approximation and [spectral methods](../integration/spectral-methods
 on the sphere: the angular parts of atomic orbitals, the multipole expansion of gravitational and
 electric fields, and the basis of global weather and geophysical models.
 
+## Where it is used
+
+Orthogonal polynomials are the standard bases for approximation.
+
+- **Numerical analysis.** Gaussian quadrature nodes, Chebyshev interpolation and spectral methods are built on them.
+- **Physics and chemistry.** Legendre polynomials and spherical harmonics describe gravitational and electric multipoles, atomic orbitals and the angular parts of waves; Hermite functions are the harmonic oscillator's wave functions.
+- **Geodesy and climate science.** The gravity field of the Earth and global weather fields are expanded in spherical harmonics.
+- **Filter and window design.** Chebyshev polynomials define the Chebyshev filters and windows.
+
 ## History
 
 Legendre and Laplace introduced Legendre polynomials and spherical harmonics in 1782, expanding the

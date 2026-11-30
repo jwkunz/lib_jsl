@@ -21,6 +21,14 @@ noisy answer. **k-fold cross-validation** splits the data into $k$ parts, trains
 point is tested exactly once, and averages. **Grid search** repeats this for every combination of candidate settings and keeps the best.
 Both are simple. The subtleties lie in what the estimate means, how variable it is, and how much the act of choosing biases it.
 
+## Where it is used
+
+A model that fits the training data well may predict new data badly, and cross-validation is how we find out.
+
+- **Choosing hyperparameters.** The regularisation of a ridge regression, the depth of a tree and the number of neighbours of a classifier are chosen by cross-validation.
+- **Honest reporting.** Estimating the error a deployed model will have, for medical diagnostics, fraud detection or predictive maintenance.
+- **Comparing methods.** Deciding between candidate algorithms on equal terms.
+
 ## History
 
 Holding data out to test a prediction rule is old. Peter Lachenbruch and M. Ray Mickey (1968) proposed leaving out one

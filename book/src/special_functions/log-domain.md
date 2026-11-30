@@ -31,6 +31,15 @@ The same entry collects other building blocks that SciPy has and the library lac
 - the **Box-Cox transform**;
 - the **inverses of the incomplete gamma and beta functions**. These are the quantile functions of the gamma, $\chi^2$, beta, $F$ and Student $t$ distributions.
 
+## Where it is used
+
+Probabilities and likelihoods are often too small to store as ordinary numbers.
+
+- **Machine learning and statistics.** The log-sum-exp trick makes softmax, hidden Markov model forward-backward and mixture-model likelihoods computable without underflow.
+- **Communications.** Log-likelihood ratios of decoders (LDPC, turbo) are combined in the log domain.
+- **Logistic regression.** The sigmoid and log-sigmoid must be evaluated without overflow for large inputs.
+- **Extreme tails.** Normal tail probabilities of 40 standard deviations are meaningful in reliability calculations and need log-domain evaluation.
+
 ## History
 
 Computing in the log domain is as old as logarithm tables. The "log-sum-exp trick" of factoring out the largest term is folklore in

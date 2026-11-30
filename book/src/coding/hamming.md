@@ -41,6 +41,14 @@ The vocabulary of the subject is introduced here and used throughout the chapter
 The **Hamming codes** are the simplest nontrivial case. They have $d = 3$, and so correct any
 single error in a block, using only $\log_2(n + 1)$ parity bits.
 
+## Where it is used
+
+Any system that stores or moves bits eventually flips one, and block codes decide whether that costs a retry or a crash.
+
+- **Computer memory.** Server DRAM uses ECC memory, a Hamming-type single-error-correct, double-error-detect code over each 64-bit word, so that a cosmic-ray bit flip is repaired before the program sees it.
+- **Storage and flash.** SSD controllers and NAND flash use stronger relatives (BCH codes) on every page, because flash cells wear out and misread as they age.
+- **Teaching tool for coding theory.** Parity checks, syndromes and the minimum distance, all introduced here, are the vocabulary of every later code in this chapter.
+
 ## History
 
 Richard Hamming, at Bell Labs in the late 1940s, was frustrated that the relay computers stopped at weekend errors instead of correcting them. He devised the codes that bear his name, published in 1950 after a patent was filed. Marcel Golay's one-page 1949 paper had already described the $(7, 4)$ code and the general parity-check construction, as well as the perfect

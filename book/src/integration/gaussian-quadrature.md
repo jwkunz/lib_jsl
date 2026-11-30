@@ -27,6 +27,15 @@ expensive. It is also the natural way to handle a known weight: Gauss-Hermite qu
 $\int_{-\infty}^{\infty} e^{-x^2} f(x)\,dx$, which appears in probability and quantum mechanics, and
 Gauss-Laguerre quadrature for $\int_0^\infty x^\alpha e^{-x} f(x)\,dx$.
 
+## Where it is used
+
+Gaussian quadrature gives the highest accuracy for a given number of function evaluations when the integrand is smooth.
+
+- **Finite elements and spectral methods.** Gauss points are where element integrals are evaluated.
+- **Statistics and physics.** Expected values under a normal distribution (Gauss-Hermite) and radial integrals with a weight (Gauss-Laguerre).
+- **Expensive integrands.** When each evaluation is a simulation, a handful of Gauss points does the work of hundreds of trapezoid points.
+- **Orthogonal polynomials.** The nodes and weights come from the eigenvalues of a small tridiagonal matrix (Golub-Welsch).
+
 ## History
 
 Gauss presented the method to the Göttingen Society of Sciences in 1814 in *Methodus nova

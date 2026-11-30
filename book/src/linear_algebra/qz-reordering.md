@@ -30,6 +30,14 @@ The entry also adds two Fourier-type transforms from `scipy.fft`:
 - **`hfft` and `ihfft`**, the FFT of a signal with Hermitian symmetry given by half of its samples.
 - **The fast Hankel transform** (FFTLog), which computes $\int_0^\infty a(r)J_\mu(kr)\,k\,dr$ for logarithmically spaced samples. It is the workhorse for correlation functions and power spectra in cosmology.
 
+## Where it is used
+
+The generalised Schur form is the stable way to handle matrix pencils.
+
+- **Descriptor and singular systems.** Systems $E\dot{\mathbf x} = A\mathbf x + B\mathbf u$ with singular $E$ arise in circuit simulation and constrained mechanics.
+- **Control.** Reordering Schur forms places the stable and unstable eigenvalues apart, which is how Riccati equations and optimal controllers are solved robustly.
+- **Hankel transforms.** Used in system identification from impulse responses.
+
 ## History
 
 Cleve Moler and G. W. Stewart (1973) introduced the QZ algorithm: the Francis double-shift step applied to $AB^{-1}$ without forming it. Robert Ward (1975) and Linda Kaufman (1974) refined its deflations. Zhaojun Bai and James Demmel (1993) showed how to swap adjacent blocks of a real Schur form stably, through a small Sylvester equation. Bo Kågström (1993) did the same for pencils, and their methods are LAPACK's `trexc`, `trsen`, `tgexc` and `tgsen`.

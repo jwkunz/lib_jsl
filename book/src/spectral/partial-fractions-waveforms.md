@@ -26,6 +26,14 @@ The last group of `scipy.signal` tools covered by the library:
 - **Zoom FFT.** `zoom_fft` evaluates the DFT on a narrow band of frequencies with fine spacing.
 - **Waveforms.** `chirp`, `sweep_poly`, `gausspulse`, `sawtooth`, `square_wave` and `unit_impulse` generate standard test signals.
 
+## Where it is used
+
+Several tools for working with rational transfer functions and standard waveforms.
+
+- **Control and circuits.** Partial fractions turn a transfer function into a sum of simple terms whose inverse Laplace or z transform is known, giving the time response of a filter or plant.
+- **Deconvolution.** Undoing a known filter or channel on a measurement.
+- **Test signals.** Square, triangle, sawtooth and chirp waveforms for testing amplifiers, filters and sensors.
+
 ## History
 
 Partial fractions are as old as calculus: Leibniz and Johann Bernoulli used them to integrate rational functions. Oliver Heaviside's operational

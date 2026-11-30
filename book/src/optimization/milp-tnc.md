@@ -22,6 +22,14 @@ Four solvers from `scipy.optimize` that the library lacked:
 - **Mixed-integer linear programming** (`milp`): a linear program in which some variables must be integers. It models choices such as which facilities to open, whether to schedule a task, or how many units to make.
 - **Truncated Newton** (`minimize(method="TNC")`), Newton's method with the Newton equations solved only approximately, by conjugate gradients with Hessian-vector products from gradient differences. It suits bound-constrained problems with many variables.
 
+## Where it is used
+
+Three tools for problems that go beyond smooth unconstrained optimisation.
+
+- **Levenberg-Marquardt for systems.** Solving square systems of nonlinear equations, as in circuit equilibria and chemical equilibrium, with the robust MINPACK method.
+- **Mixed-integer programming.** Decisions that are yes/no: whether to build a facility, schedule a job or switch a generator on.
+- **Truncated Newton.** Large bound-constrained problems with many variables, as in data fitting and parameter estimation.
+
 ## History
 
 Kenneth Levenberg (1944) and Donald Marquardt (1963) proposed damping the Gauss-Newton step. Jorge Moré (1978) gave the trust-region implementation in MINPACK, written with Burton Garbow and Kenneth Hillstrom at Argonne. It remains the standard, and SciPy calls it unchanged. C. Voglis and I. Lagaris (2004) proposed the rectangular trust-region dogleg that SciPy calls dogbox.

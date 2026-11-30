@@ -27,6 +27,15 @@ result matters more than the error in a norm. This entry covers the classical po
 (nearest, multilinear, bicubic, tricubic, B-spline), the kernel methods of signal processing
 (Lanczos, all-phase), and Fourier interpolation for periodic fields.
 
+## Where it is used
+
+Data on a regular grid are interpolated millions of times a second in practice.
+
+- **Lookup tables.** Engine maps, aerodynamic coefficients and sensor calibrations stored on grids are interpolated at the operating point by controllers and simulators.
+- **Images.** Resizing and rotating pictures uses bilinear or bicubic interpolation.
+- **Earth science.** Elevation, temperature and wind fields are sampled on latitude-longitude grids and queried at arbitrary locations.
+- **Higher dimensions.** Multilinear and spline interpolation in 3-D and 4-D for volumetric and time-dependent data.
+
 ## History
 
 Linear interpolation in two variables was used with tables of functions of two arguments long

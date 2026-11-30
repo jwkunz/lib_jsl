@@ -21,6 +21,14 @@ memorises its training data and a shallow one is crude: small changes in the dat
 forest** grows hundreds of deep trees on bootstrap resamples of the data, each choosing among a random subset of features
 at every split, and averages them. The averaging removes most of the variance while keeping the flexibility.
 
+## Where it is used
+
+Decision trees give predictions that people can read.
+
+- **Credit, insurance and medicine.** Rules such as "if income is below X and the account is under two years old" are easy to audit and explain.
+- **Engineering diagnosis.** Classifying a machine's condition from vibration and temperature features.
+- **Random forests.** Averaging many randomised trees gives a strong all-round classifier and regressor for tabular data, with a built-in estimate of which features matter (used in remote sensing and bioinformatics).
+
 ## History
 
 James Morgan and John Sonquist (1963) introduced tree-structured "automatic interaction detection" for survey data. Leo

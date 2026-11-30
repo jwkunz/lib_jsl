@@ -23,6 +23,14 @@ rewritten for given points. This entry provides SciPy's set of them:
 - `romb` for $2^k + 1$ equally spaced samples;
 - `cumulative_trapezoid` and `cumulative_simpson` for the running integral at every sample, such as velocity from sampled acceleration.
 
+## Where it is used
+
+Often the function is not a formula, only a table of measurements.
+
+- **Experimental data.** Integrating accelerometer data to velocity and position, flow rate to volume, power to energy.
+- **Running integrals.** Cumulative integrals give charge from current, distance from speed and cumulative distribution functions from densities.
+- **Unequal sampling.** Data from logs and sensors that do not sample at fixed intervals.
+
 ## History
 
 The trapezoid rule is ancient. Thomas Simpson popularised the parabolic rule in 1743, though Bonaventura Cavalieri and James Gregory had

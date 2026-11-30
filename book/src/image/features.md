@@ -19,6 +19,15 @@ To stitch panoramas, track objects or recognise a scene, one image's points must
 **blobs** and corners, together with a characteristic **scale**. A descriptor then summarises the neighbourhood at that scale as a vector that changes little under rotation, scaling and changes of brightness. Matching compares descriptors.
 The **Laplacian of Gaussian** finds blobs and their sizes. **SIFT** combines a difference-of-Gaussian detector with a descriptor of gradient histograms. **SURF** approximates both with box filters on an integral image, for speed.
 
+## Where it is used
+
+Local features turn a picture into landmarks that can be recognised again.
+
+- **Panoramas.** Phone cameras stitch overlapping photographs by matching SIFT-like features.
+- **Robotics and augmented reality.** Visual odometry and SLAM track a camera by following features from frame to frame.
+- **Object recognition and photogrammetry.** Building 3-D models from photographs of a monument or a drone survey.
+- **Medical and remote sensing.** Registering scans taken at different times.
+
 ## History
 
 Tony Lindeberg (1994, 1998) showed how to select a feature's scale automatically: take the scale at which a derivative response, multiplied by the right power of $\sigma$, peaks. David Lowe's scale-invariant feature transform

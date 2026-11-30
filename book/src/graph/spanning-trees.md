@@ -18,6 +18,15 @@
 A **spanning tree** of a connected graph is a set of $V - 1$ edges that connects every vertex without cycles. A **minimum spanning tree** (MST) has the smallest total weight. It is the cheapest way to wire a network, and appears inside clustering ([single linkage](../unsupervised/hierarchical.md) is an MST cut into pieces), approximation algorithms and image segmentation. Two greedy algorithms find it. **Kruskal's** adds edges from cheapest to dearest, skipping any that would close a cycle. **Prim's** grows one tree from a root by always adding the cheapest edge leaving it.
 Kruskal's needs to know quickly whether two vertices are already connected, which is the job of the **union-find** (disjoint-set) structure. For a disconnected graph both return a minimum spanning **forest**, one tree per component.
 
+## Where it is used
+
+A minimum spanning tree is the cheapest way to connect everything.
+
+- **Network design.** Laying cable, pipe or road to connect towns, or wiring a circuit board, at least total length.
+- **Clustering.** Cutting the longest edges of a spanning tree gives single-linkage clusters (see [hierarchical clustering](../unsupervised/hierarchical.md)).
+- **Approximation.** Spanning trees give good approximate solutions to the travelling-salesman problem.
+- **Union-find.** The disjoint-set structure is used for connectivity questions in image labelling, percolation simulations and compilers.
+
 ## History
 
 Otakar Borůvka (1926) solved the problem to plan Moravia's electrical network. Vojtěch Jarník (1930) gave the vertex-growing algorithm, rediscovered by Robert Prim (1957) at Bell Labs and by Edsger Dijkstra (1959). Joseph Kruskal (1956) published the edge-sorting algorithm while a graduate student. The union-find structure was introduced by Bernard Galler and Michael Fischer (1964). Robert Tarjan (1975) proved that with union by rank and path compression its operations cost $O(\alpha(n))$ amortised, where $\alpha$, the inverse Ackermann function, is below 5 for any conceivable $n$.

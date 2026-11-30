@@ -28,6 +28,16 @@ method converts the constrained problem into a sequence of unconstrained ones, e
 unconstrained method, and updates multiplier estimates between them. It is simpler and more
 forgiving, at the price of more function evaluations.
 
+## Where it is used
+
+Most engineering design is optimisation under constraints.
+
+- **Design.** Minimising weight or cost of a structure subject to stress and deflection limits; maximising the volume of a box for a fixed surface area.
+- **Process and power systems.** Optimal power flow in electricity grids, and chemical process operation within safety and quality limits.
+- **Control.** Model predictive control solves a constrained optimisation at every step.
+- **Finance and statistics.** Portfolio optimisation with budget constraints, and maximum-likelihood estimation with parameter constraints.
+- **Derivative-free methods.** COBYLA and COBYQA handle black-box simulators without gradients.
+
 ## History
 
 Lagrange introduced his multipliers in the *Mécanique analytique* (1788) for mechanical systems with

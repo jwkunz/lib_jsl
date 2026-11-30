@@ -21,6 +21,15 @@ have any shape, their number is found rather than given, and points in sparse re
 into a cluster. **DBSCAN** uses one density threshold. **HDBSCAN** considers every threshold at once and keeps the clusters that
 persist longest, which handles clusters of different densities.
 
+## Where it is used
+
+Density-based clustering finds groups of any shape without being told how many there are.
+
+- **Geospatial analysis.** Finding hotspots of crime, accidents or disease cases, and clustering GPS traces.
+- **Anomaly detection.** Points not in any cluster are noise, useful in fraud detection and sensor monitoring.
+- **Astronomy and physics.** Clusters of stars or particles of irregular shape.
+- **Image analysis.** Grouping points in a point cloud (for example from lidar) into objects.
+
 ## History
 
 Martin Ester, Hans-Peter Kriegel, Jörg Sander and Xiaowei Xu at the University of Munich published DBSCAN in 1996 for spatial

@@ -26,6 +26,15 @@ step, and the shape of a diffused interface.
 The difficulty is that these functions are probabilities: values near 0 and near 1 both matter,
 and the complement $1 - P$ must be computed directly, not by subtraction, when $P$ is close to 1.
 
+## Where it is used
+
+Incomplete gamma and beta functions and the error function are cumulative distribution functions.
+
+- **Statistics.** The normal CDF is an error function; the chi-square CDF is a regularised incomplete gamma function, and the t and F CDFs are incomplete beta functions, so every p-value of the statistics chapters is one of these.
+- **Communications.** The bit error rate of a modulation in Gaussian noise is a Q-function, an error function in disguise.
+- **Heat conduction.** The temperature in a semi-infinite solid after a sudden change at the surface is an error function.
+- **Reliability engineering.** Poisson and gamma lifetime probabilities.
+
 ## History
 
 The incomplete gamma function was studied by Legendre and named and analysed by Friedrich Prym

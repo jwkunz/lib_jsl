@@ -27,6 +27,15 @@ The same principle underlies [Gaussian quadrature](gaussian-quadrature.md) and t
 This entry covers its use for differential equations: **Fourier** methods for periodic problems,
 where the FFT makes them extremely fast, and **Chebyshev** collocation for problems on an interval.
 
+## Where it is used
+
+Spectral methods reach high accuracy with few unknowns when the solution is smooth.
+
+- **Fluid dynamics and weather.** Turbulence simulations and global weather and climate models use Fourier and spherical-harmonic expansions.
+- **Quantum mechanics and optics.** Schrodinger-equation solvers and beam-propagation methods.
+- **Boundary value problems.** Chebyshev collocation solves two-point problems to near machine precision with a small matrix.
+- **Contrast with finite elements.** Global polynomials give fast convergence for smooth problems, but need simple geometry.
+
 ## History
 
 Spectral ideas go back to Joseph Fourier, who solved the heat equation in his *Théorie analytique de

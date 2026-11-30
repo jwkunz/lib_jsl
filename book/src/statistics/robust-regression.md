@@ -24,6 +24,15 @@ This entry fills in the everyday tools that sit around the [descriptive statisti
 - **The Box-Cox transform.** It chooses the power $\lambda$ that makes positive data most nearly normal.
 - **Distances.** `pdist`, `cdist` and `squareform` with 13 metrics, following `scipy.spatial.distance`. They are the input to clustering and multidimensional scaling.
 
+## Where it is used
+
+Outliers can ruin a least-squares line, and robust methods resist them.
+
+- **Calibration and measurement.** Fitting a line to sensor data that contain a few bad readings.
+- **Theil-Sen and related estimators.** Estimating a trend (drift of a clock or a sensor) when some points are contaminated.
+- **Uncertainty.** Standard errors and confidence intervals of the slope and intercept.
+- **Summaries.** Further descriptive measures for data that are not well behaved.
+
 ## History
 
 Least squares was published by Adrien-Marie Legendre (1805) and justified probabilistically by Carl Friedrich Gauss (1809). Its weakness, that one gross

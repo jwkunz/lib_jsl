@@ -26,6 +26,15 @@ remaining freedom as in an unconstrained method. This entry covers four, followi
 - **BVLS** (`lsq_linear`) for linear least squares with bounds.
 - **NNLS** for the most common special case, $\mathbf x \ge 0$.
 
+## Where it is used
+
+Physical parameters usually have limits, and the optimiser should respect them.
+
+- **Parameter estimation.** Fitting a model whose parameters must be positive, such as rate constants, masses, resistances and concentrations.
+- **Engineering design.** Dimensions and settings limited by manufacturing or by physics.
+- **Robust fitting.** Loss functions that limit the influence of outliers in calibration and tracking.
+- **Machine learning.** L-BFGS-B trains many models with bounds on their parameters.
+
 ## History
 
 Charles Lawson and Richard Hanson's book *Solving Least Squares Problems* (1974) gave the active-set NNLS algorithm still used by

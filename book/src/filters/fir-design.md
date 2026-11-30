@@ -23,6 +23,15 @@ can achieve. Their cost is length: matching a sharp IIR filter takes many more t
 - **frequency sampling** specifies the response on a dense grid and inverts the DFT;
 - **Parks-McClellan** finds the taps that minimise the largest weighted error, an equiripple design that is optimal in that sense.
 
+## Where it is used
+
+FIR filters are always stable and can have exactly linear phase, so they are the default when the shape of a waveform must be preserved.
+
+- **Audio.** Crossovers, equalisers and sample-rate converters are FIR filters, often designed by windows or Parks-McClellan.
+- **Communications.** Pulse-shaping filters (root-raised-cosine) and channel-selection filters in digital radios.
+- **Biomedical signals.** ECG and EEG processing uses linear-phase filters so that the timing of features such as the QRS complex is not distorted.
+- **Image processing.** Many 2-D filters are separable FIR kernels.
+
 ## History
 
 The window method is as old as digital filtering. James Kaiser (1966) introduced the Bessel-function window that bears his name,

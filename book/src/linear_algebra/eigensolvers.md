@@ -27,6 +27,15 @@ orthonormal basis of eigenvectors, and their eigenvalues are perfectly condition
 $\delta$ moves them by at most $\delta$. General matrices can have complex eigenvalues, may lack a full set of eigenvectors,
 and their eigenvalues can be extraordinarily sensitive to perturbations.
 
+## Where it is used
+
+Dense eigensolvers are the engines behind many other chapters.
+
+- **Quantum chemistry and physics.** The energy levels of a molecule or lattice are eigenvalues of its Hamiltonian matrix.
+- **Structural dynamics and control.** Modal analysis of structures, and stability analysis of linear systems.
+- **Data science.** PCA, spectral clustering, and the singular value decomposition use symmetric eigensolvers.
+- **Signal processing.** Direction-finding algorithms such as MUSIC use eigendecomposition of a covariance matrix.
+
 ## History
 
 Wallace Givens (1954) reduced symmetric matrices to tridiagonal form by rotations, and Alston Householder

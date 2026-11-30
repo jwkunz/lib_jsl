@@ -29,6 +29,16 @@ The constraints define a convex **polyhedron**, and a linear function on a polyh
 minimum (if it has one) at a **vertex**. The **simplex method** moves from vertex to adjacent vertex,
 improving the objective at each step, until no neighbour is better.
 
+## Where it is used
+
+Linear programming is the foundation of operations research.
+
+- **Production and logistics.** Choosing quantities to produce, routes for trucks or blends of ingredients at the lowest cost within capacity limits.
+- **Energy.** Scheduling power plants and blending fuels.
+- **Network flows and assignment.** Special cases include shortest paths and maximum flow.
+- **Engineering.** Chebyshev (minimax) filter design and approximation reduces to linear programming.
+- **Nutrition and finance.** The diet problem, and portfolios with linear constraints.
+
 ## History
 
 Leonid Kantorovich formulated linear programming in 1939 to plan production at a Leningrad

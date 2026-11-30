@@ -25,6 +25,15 @@ and exclusive-ors, scrambled by an addition and a rotation. It is seeded through
 generator that spreads any 64-bit seed over the larger state. Neither is cryptographically secure: an
 observer can reconstruct the state from a few outputs. For keys and tokens, use an operating-system source.
 
+## Where it is used
+
+A good generator is invisible; a bad one invalidates a simulation.
+
+- **Scientific simulation.** Monte Carlo codes need long, reproducible streams that pass statistical tests.
+- **Reproducibility.** A seeded generator lets a collaborator regenerate your experiment exactly.
+- **Parallel computing.** Independent streams for many processors.
+- **Games and security.** Games use fast generators; cryptography requires special ones, which these are not.
+
 ## History
 
 John von Neumann's middle-square method (1946), squaring a number and keeping its middle digits, was

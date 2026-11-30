@@ -21,6 +21,15 @@ the cost of filtering the input once. With decimation by $M$ the bank is **criti
 and suppresses aliasing between channels. A **synthesis** bank reverses the process. Channelisers of this kind sit in every wideband radio receiver,
 spectrum monitor and radio telescope correlator.
 
+## Where it is used
+
+A filter bank splits a wideband signal into many narrow channels efficiently.
+
+- **Software-defined radio and radio astronomy.** A polyphase filter bank channelises the whole band into thousands of channels for spectrometers and receivers.
+- **Communications.** Multicarrier systems (FBMC, OFDM-like) and satellite transponders that separate many users.
+- **Audio coding.** MP3 and AAC split sound into subbands before quantising each according to how audible it is.
+- **Cost.** The polyphase structure with an FFT is far cheaper than separate filters.
+
 ## History
 
 Maurice Bellanger and J. L. Daguet (1974) introduced the polyphase network with an FFT to build transmultiplexers for telephony, which

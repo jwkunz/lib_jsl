@@ -23,6 +23,16 @@ inverts $\int dt/\sqrt{1 - t^2}$, gives the **Jacobian elliptic functions** $\op
 generalisations of the trigonometric functions that describe the motion of a pendulum and of a
 rigid body, nonlinear waves (cnoidal waves) and elliptic filters.
 
+## Where it is used
+
+Elliptic integrals measure curved things exactly.
+
+- **Pendulums.** The period of a pendulum swinging through a large angle is a complete elliptic integral.
+- **Geometry.** The circumference of an ellipse, and arc lengths of many curves.
+- **Electromagnetics.** The magnetic field and inductance of circular loops and coils.
+- **Filters.** Elliptic (Cauer) filters are designed with Jacobian elliptic functions, giving the sharpest cutoff for a given order.
+- **Mechanics.** Motion of a rigid body and large-amplitude oscillators.
+
 ## History
 
 Giulio Fagnano (1718) found that arcs of the lemniscate could be doubled by algebraic operations,

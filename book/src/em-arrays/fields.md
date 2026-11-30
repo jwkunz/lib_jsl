@@ -19,6 +19,14 @@ Antennas, arrays and solvers all produce or consume **fields**: vectors attached
 its polarisation basis (Cartesian, spherical, cylindrical, or circular), and for phasors the frequency and **time convention**. Each domain carries **quadrature weights** with the Jacobian included, so every integral, from radiated power to overlap integrals, is a weighted sum. Fields can be
 converted between bases, interpolated onto other grids, rotated and translated, and differentiated (gradient, divergence, curl, Laplacians) in their native curvilinear coordinates.
 
+## Where it is used
+
+Electromagnetic simulations and measurements produce fields on grids; this entry is how those samples are handled consistently.
+
+- **Antenna and scattering measurements.** Near-field scanners record fields over a plane or sphere around an antenna, and integrate them to find power and gain.
+- **Simulation post-processing.** Output of finite-element and FDTD solvers (field maps, current densities) is integrated, differentiated and converted between coordinate systems and polarisation bases.
+- **Education.** Visualising a dipole's field, a waveguide mode or a plane wave on a grid builds intuition for Maxwell's equations.
+
 ## History
 
 James Clerk Maxwell's equations (1865), in Oliver Heaviside's vector form (1880s), and John Henry Poynting's theorem on energy flow (1884) are the physics. Two conventions for phasors have coexisted since the start of AC circuit theory. Engineers write $e^{+j\omega t}$, following Charles Steinmetz (1893), and physicists write $e^{-i\omega t}$. Every formula's signs depend on the choice, and

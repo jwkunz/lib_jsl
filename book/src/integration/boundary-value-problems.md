@@ -29,6 +29,15 @@ mesh, requires the differential equation to hold at chosen points, and solves th
 system of equations, refining the mesh where the approximation is poor. Shooting is simple and very
 accurate when it works; collocation is the robust method for difficult problems.
 
+## Where it is used
+
+Many engineering problems fix conditions at both ends of an interval, not at the start.
+
+- **Structures and heat flow.** The deflection of a loaded beam, the temperature along a fin or a pipe wall, and the shape of a hanging cable are boundary value problems.
+- **Fluid mechanics.** Boundary-layer profiles (the Blasius equation) and flow in channels are solved by shooting or collocation.
+- **Quantum mechanics.** The allowed energies of a particle in a potential well are eigenvalues of a two-point problem.
+- **Optimal control.** The necessary conditions for the best trajectory of a rocket or robot form a two-point boundary value problem.
+
 ## History
 
 Shooting is as old as numerical ballistics, which is the origin of its name: firing tables were

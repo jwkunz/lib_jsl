@@ -18,6 +18,14 @@
 A radio link's **budget** adds and subtracts decibels: transmit power, antenna gains, and the losses along the way. In free space, the **Friis** formula gives the received power exactly. Near the ground, the wave reflected from the earth interferes with the direct one, and beyond a crossover distance the power falls as $d^{-4}$ instead of $d^{-2}$. In cities, buildings scatter and shadow the signal, and **empirical models** such as Okumura-Hata fit
 measurements. Paths with several echoes form a **multipath channel**, whose frequency response fades. Above a few gigahertz, oxygen, water vapour, clouds and rain **absorb** the signal. For radar the path is travelled twice, and the **radar equation** gives the echo power from a target's cross-section.
 
+## Where it is used
+
+Before building a radio link, an engineer predicts whether the signal will arrive strong enough.
+
+- **Link budgets.** Satellite TV, deep-space communication, microwave backhaul and Wi-Fi planning all add up transmit power, antenna gains, path loss and noise to decide the margin.
+- **Cell planning.** Path-loss and multipath models for cities and buildings decide where to put base stations.
+- **Weather and atmosphere.** Rain fading, ionospheric delay and refraction explain why a satellite link may fail in a storm or a GPS position drifts.
+
 ## History
 
 Harald Friis of Bell Labs published his transmission formula in 1946. Ground reflection and the two-ray model were understood from the 1930s, when VHF links first ran over flat terrain. Yoshihisa Okumura's 1968 measurement campaign around Tokyo gave curves for urban propagation, and Masaharu Hata (1980) fitted them with the formulas used in cellular planning ever since (extended to 2 GHz by COST 231). The radar equation was developed during the Second World War, and later systematised by Louis Ridenour (1947) and

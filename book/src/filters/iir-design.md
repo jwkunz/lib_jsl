@@ -23,6 +23,14 @@ ripples and attenuations carry over unchanged. The price is a nonlinear warping 
 **prewarping** the critical frequencies before the analogue design. SciPy's `butter`, `cheby1`, `cheby2`, `ellip` and `bessel`, and their
 order-selection companions, follow this recipe, and the library reproduces them.
 
+## Where it is used
+
+IIR filters reach a sharp cutoff with far fewer coefficients than FIR filters, which matters when computing power or power consumption is limited.
+
+- **Embedded systems.** Sensor conditioning in a microcontroller (accelerometer smoothing, motor-current filtering, ECG baseline removal) uses low-order IIR filters.
+- **Audio.** Equalisers, tone controls and crossovers are built from IIR sections.
+- **Control.** Digital controllers use discretised versions of analogue compensators, designed with the bilinear transform.
+
 ## History
 
 Arnold Tustin (1947) introduced the substitution $s = \frac{2}{T}\frac{z - 1}{z + 1}$ to simulate continuous control systems on sampled data. When digital filtering began at Bell

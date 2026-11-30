@@ -31,6 +31,14 @@ $$
 
 The library follows SciPy's names and conventions for all of them.
 
+## Where it is used
+
+Matrix functions and equations are central to linear systems theory.
+
+- **Linear dynamics.** The matrix exponential $e^{At}$ is the state-transition matrix that solves $\dot{\mathbf x} = A\mathbf x$; it discretises a continuous-time system.
+- **Control.** Lyapunov equations test stability and measure energy; Riccati equations give optimal controllers (LQR) and Kalman filters.
+- **Model reduction and vibrations.** Sylvester equations arise in decoupling and in balanced truncation.
+
 ## History
 
 The exponential series $e^A = I + A + A^2/2! + \cdots$ is as old as matrices, but computing it well is not: in "Nineteen dubious ways

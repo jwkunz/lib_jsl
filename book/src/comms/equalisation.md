@@ -22,6 +22,14 @@ down-converts and resamples. The channel's filtering smears each symbol into its
 (DFE) combines a linear filter on the received samples with a filter on its own past decisions. It cancels the interference those
 decisions cause without amplifying noise as a purely linear equaliser would.
 
+## Where it is used
+
+A real channel smears, delays, shifts and distorts a signal, and a receiver has to undo that.
+
+- **Wireless and cellular.** Multipath reflections off buildings make symbols overlap; equalisers (or OFDM, which sidesteps the problem) keep 4G/5G and Wi-Fi links usable in cities and indoors.
+- **Wired links.** DSL, cable modems and high-speed serial links on circuit boards use adaptive equalisers to cancel the dispersion of the line.
+- **Radio design.** The channel models of this entry (Doppler, power-amplifier nonlinearity, noise) let an engineer test a receiver in software before building the radio.
+
 ## History
 
 Telephone-line data modems in the 1960s were limited by ISI. Robert Lucky (1965) at Bell Labs built the first automatic, adaptive equalisers,

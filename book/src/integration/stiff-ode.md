@@ -31,6 +31,15 @@ step needs one LU factorisation and a few linear solves; they are robust at loos
 equation by Newton's method; at higher orders they are the most efficient choice for large stiff
 systems at moderate to tight tolerances.
 
+## Where it is used
+
+Stiff solvers keep a simulation from taking absurdly tiny steps.
+
+- **Chemistry and combustion.** Radicals that react in nanoseconds coexist with products that change over seconds.
+- **Electronics.** Circuits mixing fast switching and slow thermal or battery dynamics.
+- **Process engineering and pharmacokinetics.** Drug concentration models with fast absorption and slow elimination.
+- **Method-of-lines PDEs.** Discretising diffusion in space produces large stiff systems.
+
 ## History
 
 Stiffness was recognised by Charles Curtiss and Joseph Hirschfelder in 1952, working on the

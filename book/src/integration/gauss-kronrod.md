@@ -28,6 +28,14 @@ while peaks, kinks and integrable singularities attract panels until they are re
 the algorithm inside QUADPACK, `scipy.integrate.quad`, the GNU Scientific Library and MATLAB's
 `quadgk`, and it is the right first choice when you know little about your integrand.
 
+## Where it is used
+
+Adaptive Gauss-Kronrod is the default way to compute a one-dimensional integral to a given accuracy.
+
+- **Everyday scientific computing.** `quad` in SciPy and MATLAB's `integral` are built on it; it computes areas under measured and modelled curves, normalisation constants of densities and moments of distributions.
+- **Engineering.** Energy from a power curve, charge from a current waveform, work from a force-displacement curve.
+- **Integrands with trouble spots.** Peaks, kinks and mild singularities are found and refined automatically, with an error estimate returned.
+
 ## History
 
 Gauss's rules (1814) have one awkward property: the nodes of the $n$-point rule and the

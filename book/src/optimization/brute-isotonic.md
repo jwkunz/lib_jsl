@@ -21,6 +21,14 @@ Three small tools from `scipy.optimize`:
 - **`isotonic_regression`** finds the non-decreasing (or non-increasing) sequence closest to the data in weighted least squares. It is used for dose-response curves, for calibrating classifier scores into probabilities, and wherever a relationship is known to be monotone but its shape is not.
 - **`approx_fprime`** and **`check_grad`** compute forward-difference gradients. Their main use is to catch errors in hand-coded gradients before handing them to a gradient-based optimiser.
 
+## Where it is used
+
+Simple tools that are often exactly what is needed.
+
+- **Brute force.** A coarse search over a grid of a few parameters finds a good starting point for a local optimiser, and verifies that a result is not stuck in a poor local minimum.
+- **Isotonic regression.** Fitting a monotone curve, such as a calibration curve (the response of a sensor must increase with the input), dose-response relationships and probability calibration of classifiers.
+- **Gradient checks.** Comparing analytic derivatives with finite differences to find bugs in model code.
+
 ## History
 
 Isotonic regression was introduced by Miriam Ayer, H. Daniel Brunk and colleagues (1955) for estimating monotone probabilities from bioassays. Their pool-adjacent-violators algorithm (PAVA) is still the method of choice. Richard Barlow, David Bartholomew, John Bremner and Brunk's book (1972) developed the theory of order-restricted inference. Grid search is as old as numerical computation. Checking derivatives by finite differences has been standard practice since at least the 1960s, when optimisation codes first asked their users for gradients.

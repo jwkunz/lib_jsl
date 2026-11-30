@@ -29,6 +29,14 @@ integrands. There are two important exceptions: the trapezoid rule is exponentia
 smooth *periodic* functions, and adaptive subdivision can isolate a kink or a jump that ruins
 every fixed rule.
 
+## Where it is used
+
+The trapezoid and Simpson rules are the integration formulas most people meet first, and for good reason.
+
+- **Measured data.** Integrating a sampled signal (power from voltage and current, distance from speed, area under a curve) is a trapezoid sum.
+- **Foundation for better methods.** Romberg integration and adaptive quadrature are built from these rules.
+- **Teaching error analysis.** The error terms show how accuracy depends on step size and smoothness.
+
 ## History
 
 The trapezoid rule is far older than calculus. In 2016 the historian of science Mathieu

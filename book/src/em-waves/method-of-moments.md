@@ -18,6 +18,14 @@
 The [antenna models](../em-arrays/antennas.md) assumed a current and computed its field. The **method of moments** reverses this: it finds the current that makes the field satisfy the boundary condition on the conductor, zero tangential electric field except at the feed. For a straight thin wire this is **Hallén's integral equation** for the current $I(z)$. The method expands the unknown current in simple basis functions, here triangles, and enforces the equation at matching points.
 The result is a dense linear system. Its solution gives the current, and from it the input impedance, the radiated power and the pattern, including the effects that the sinusoidal assumption misses: finite radius, the feed region, and the shift of resonance below half a wavelength.
 
+## Where it is used
+
+The method of moments computes the actual current on a conductor instead of assuming one.
+
+- **Antenna design.** Codes such as NEC, widely used by radio amateurs and antenna engineers, are method-of-moments solvers for wire antennas: Yagi-Uda beams, dipoles over ground, loop antennas.
+- **EMC and radar.** The current induced on a cable or aircraft by an incoming wave, and the field it re-radiates.
+- **A model for many fields.** Turning an integral equation into a matrix equation by expanding in basis functions is the same idea as the finite element method, applied to integral operators.
+
 ## History
 
 Erik Hallén (1938) at the Royal Institute of Technology in Stockholm formulated the integral equation for the current on a cylindrical antenna and solved it iteratively. Ronold King and others developed approximate solutions in the 1940s and 50s. With digital computers, Roger Harrington's *Field Computation by Moment Methods* (1968) unified the approach as a projection of operator equations onto finite bases, and Jack Richmond and others applied it to wires. The

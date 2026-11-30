@@ -21,6 +21,14 @@ resolution needs many frequencies, but not the FFT's evenly spaced bins around t
 $z$-transform on any arc or spiral of equally spaced points, again with FFTs. The same machinery computes **continuous Fourier integrals** of sampled functions at
 chosen frequencies.
 
+## Where it is used
+
+Not every spectrum needs a full FFT.
+
+- **Tone detection.** The Goertzel algorithm detects a few frequencies: DTMF touch-tone decoding in telephones, and detecting a particular carrier or a power-line harmonic.
+- **Zoomed spectra.** The chirp-z transform evaluates a narrow band on a fine grid, as in vibration analysis around a machine's rotation frequency and in radar Doppler processing.
+- **Fourier integrals.** Computing the continuous transform of a function at chosen frequencies.
+
 ## History
 
 Gerald Goertzel (1958) described the recursion for evaluating single terms of a trigonometric series, and it became the standard

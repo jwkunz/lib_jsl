@@ -18,6 +18,15 @@
 At high frequencies a pair of wires is not just a connection but a **transmission line**: a guide for waves travelling in both directions. A line is characterised by its **characteristic impedance** $Z_0$ and **propagation constant** $\gamma = \alpha + j\beta$. A load $Z_L$ that differs from $Z_0$ reflects part of the incident wave, with **reflection coefficient** $\Gamma = (Z_L - Z_0)/(Z_L + Z_0)$. The incident and reflected waves
 form a **standing wave**, and the impedance seen at the line's input changes with its length. The **Smith chart** draws all this as rotations in the $\Gamma$ plane. Matching networks such as quarter-wave transformers and stubs cancel the reflection. For general circuits, **two-port parameters** (impedance, admittance, chain and scattering) describe any linear network by four numbers per frequency.
 
+## Where it is used
+
+Any wire that is long compared to the wavelength behaves as a transmission line, and the Smith chart is the engineer's map of what it does.
+
+- **Antenna matching.** Choosing a matching network so that a radio's power reaches the antenna instead of reflecting back.
+- **High-speed digital design.** PCB traces and cables for USB, Ethernet and DRAM need controlled impedance to avoid reflections.
+- **RF measurements.** Vector network analysers display reflection coefficients on a Smith chart to tune amplifiers, filters and antennas.
+- **Two-port networks.** S-parameters and ABCD matrices describe amplifiers, filters and cables in a cascade.
+
 ## History
 
 Oliver Heaviside derived the telegrapher's equations (1876–87) and showed that adding inductance to telephone cables makes them distortionless. Michael Pupin and George Campbell made that practical with loading coils around 1900. Phillip Smith of Bell Labs published his chart in 1939, a graphical calculator that remains the RF engineer's map. During the Second World War, the MIT Radiation Laboratory's microwave work led Robert Dicke, Carol Montgomery and Edward Purcell to describe

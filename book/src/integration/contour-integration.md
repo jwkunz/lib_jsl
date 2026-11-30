@@ -26,6 +26,15 @@ The library integrates along **contours** built from straight lines, circular ar
 arbitrary parametrised curves, with an adaptive Gauss-Kronrod rule on each piece. On top of this
 are the classical tools: residues, Cauchy's formula for derivatives and the winding number.
 
+## Where it is used
+
+Integrals in the complex plane turn up where real-variable methods fail or are slow.
+
+- **Signal processing and control.** Inverse Laplace and Z-transforms, and stability checks via the argument principle (Nyquist criterion), are contour integrals.
+- **Physics.** Residues evaluate integrals in scattering theory, statistical mechanics and electromagnetics.
+- **Numerical analysis.** Cauchy's formula gives derivatives and matrix functions to high accuracy, and the trapezoid rule on a circle converges geometrically.
+- **Counting roots.** The number of zeros of a function inside a region is a contour integral.
+
 ## History
 
 Complex integration grew out of attempts to evaluate real definite integrals. In 1814 Augustin-

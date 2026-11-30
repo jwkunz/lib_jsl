@@ -28,6 +28,15 @@ and the only practical one in hundreds.
 For smooth integrands the error then falls nearly like $1/N$. Randomising the sequence, as the
 library does, restores an honest error estimate.
 
+## Where it is used
+
+When the number of variables is large, random sampling beats grids.
+
+- **Finance.** Pricing derivatives and measuring risk involve expectations over many correlated variables.
+- **Physics and engineering.** Radiative transfer, neutron transport, rendering of images by path tracing and reliability analysis of systems with uncertain inputs.
+- **Bayesian statistics.** Posterior expectations are integrals over many parameters.
+- **Quasi-Monte Carlo.** Low-discrepancy points improve the convergence rate for smooth integrands, as in computer graphics and finance.
+
 ## History
 
 The idea of estimating a number by random experiment is old. In 1777 Georges-Louis Leclerc, Comte

@@ -30,6 +30,16 @@ spherical coordinates, for scattering by spheres and the quantum states of atoms
 functions**, solutions of $y'' = xy$, describe the transition from oscillation to decay at a turning
 point: the light near a caustic, the rainbow, and the quantum particle in a uniform field.
 
+## Where it is used
+
+Bessel functions are the natural functions of anything round or cylindrical.
+
+- **Waves in cylinders.** Modes of circular waveguides and optical fibres, vibrations of a drum, and sound in a pipe.
+- **Heat and diffusion.** Temperature in a cylinder or disc, and diffusion in pipes.
+- **Signal processing.** The Kaiser window uses a modified Bessel function; FM spectra have Bessel-function sidebands.
+- **Electromagnetics.** Fields of a wire, antenna patterns of circular apertures, and the skin effect in conductors.
+- **Airy functions.** Quantum tunnelling, optics near a caustic and the rainbow.
+
 ## History
 
 Daniel Bernoulli met the function now called $J_0$ in 1732, describing the oscillations of a hanging

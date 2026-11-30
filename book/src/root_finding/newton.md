@@ -37,6 +37,15 @@ root trapped in an interval, and from a poor starting point they can wander off,
 They are best used when a good starting guess is available, or to finish off after a bracketing
 method has done the rough work.
 
+## Where it is used
+
+Newton's method is the fastest general way to solve a smooth equation.
+
+- **Power systems and circuits.** The Newton-Raphson power-flow calculation and DC operating point of a nonlinear circuit are Newton iterations.
+- **Calculators and libraries.** Square roots and reciprocals have been computed by Newton's method since antiquity; floating-point units still use variants.
+- **Optimisation.** Applied to the gradient, it becomes the Newton method for minimisation.
+- **Secant method.** When derivatives are not available, the secant method gives nearly the same speed.
+
 ## History
 
 Newton described his method in *De analysi* (written in 1669, published in 1711), solving the cubic

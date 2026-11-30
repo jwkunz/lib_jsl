@@ -28,6 +28,15 @@ annihilates off-diagonal entries by rotations; and the **QR algorithm**, the bas
 eigensolvers. The [next entry](eigensolvers.md) describes how production codes make the QR algorithm
 fast.
 
+## Where it is used
+
+Eigenvalues describe the natural behaviour of a system.
+
+- **Vibrations.** Natural frequencies and mode shapes of a bridge, aircraft wing or engine are eigenvalues and eigenvectors of its stiffness and mass matrices.
+- **PageRank and networks.** Power iteration on the web's link matrix ranks pages by importance.
+- **Stability.** A linear system is stable if the eigenvalues of its matrix are in the left half-plane (or inside the unit circle for discrete time).
+- **Data analysis.** Principal components are eigenvectors of a covariance matrix.
+
 ## History
 
 Carl Gustav Jacobi (1846) diagonalised symmetric matrices by plane rotations, to compute the secular

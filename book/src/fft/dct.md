@@ -25,6 +25,14 @@ The cosine and sine transforms are also the eigenvector bases of the second-diff
 conditions, so they diagonalise Poisson's equation on rectangles and appear in [spectral methods](../integration/spectral-methods.md)
 (the Chebyshev transform is a DCT-I).
 
+## Where it is used
+
+The cosine transform is the FFT's cousin for real data, and it is everywhere in compression.
+
+- **Images and video.** JPEG, MPEG and H.264/H.265 split pictures into blocks and quantise their DCT coefficients, because most of the energy sits in a few low-frequency terms.
+- **Audio.** MP3 and AAC use the modified DCT to compress sound.
+- **Numerical methods.** The DCT and DST diagonalise the second-difference matrix with Neumann or Dirichlet boundaries, so they solve Poisson and heat equations fast (see [spectral methods](../integration/spectral-methods.md)).
+
 ## History
 
 Nasir Ahmed proposed the cosine transform in 1972 as an approximation of the optimal Karhunen-Loève transform for correlated signals,
